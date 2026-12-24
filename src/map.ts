@@ -662,8 +662,10 @@ export function mapTools(textWidth: TextWidth) {
       for (const [i, t] of shown.entries()) {
         const to = widths[i % columns]! - side;
         let name = wrap(t.name, size, 700, to, WORDS);
+        // A name that must keep its end may still break inside a word.
+        if (cutting) name ??= wrapAnywhere(t.name, size, 700, to);
         const full = name?.length;
-        if (cutting && (n === 1 || long[i])) name = clip(name ?? wrapAnywhere(t.name, size, 700, to), lines, size, 700, to);
+        if (cutting && (n === 1 || long[i])) name = clip(name!, lines, size, 700, to);
         const where = parts ? wrap(t.where, whereSize, 500, to, WORDS) : [];
         if (!name || !where || name.length > lines) return null;
         items.push({ name, where, cut: name.length !== full && name[name.length - 1]!.endsWith("…") });

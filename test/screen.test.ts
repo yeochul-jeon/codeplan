@@ -451,6 +451,12 @@ describe("the headline", () => {
     }
   });
 
+  test("a name of 60 characters or fewer that can break keeps its end: it breaks inside a word before a task leaves", () => {
+    const name = `Go ${"x".repeat(38)}`;
+    const { items } = mapTools(fakeWidth).headline(Array.from({ length: 6 }, () => ({ name, where: "a part" })), 1038, 70);
+    expect(items.map((t) => [t.name.length, t.name.join("").replaceAll(" ", ""), t.cut])).toEqual(Array(6).fill([2, name.replaceAll(" ", ""), false]));
+  });
+
   test("one task has the largest letters and says in which parts it is; more tasks have smaller ones", () => {
     const one = seen(open(doing(["Pay"])));
     expect(one).toEqual([{ size: 40, name: ["Pay"], where: "in Part a", title: null }]);
