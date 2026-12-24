@@ -11,28 +11,28 @@
       "start": "src/cli.ts",
       "paths": ["src/bin.ts", "src/cli.ts", "src/index.ts"],
       "uses": [
-        { "to": "settings", "why": "to read codeplan.json", "evidence": ["src/cli.ts:272#cbd0e4f2"] },
-        { "to": "draft", "why": "to run the draft command", "evidence": ["src/cli.ts:672#3cdd9f28"] },
+        { "to": "settings", "why": "to read codeplan.json", "evidence": ["src/cli.ts:271#cbd0e4f2"] },
+        { "to": "draft", "why": "to run the draft command", "evidence": ["src/cli.ts:670#3cdd9f28"] },
         {
           "to": "reports",
           "why": "to print summary, snapshot, report and history",
-          "evidence": ["src/cli.ts:532#a592687b", "src/cli.ts:492#821d5613", "src/cli.ts:522#b45b644d"]
+          "evidence": ["src/cli.ts:530#a592687b", "src/cli.ts:490#821d5613", "src/cli.ts:520#b45b644d"]
         },
         {
           "to": "imports",
           "why": "to find which part imports which",
-          "evidence": ["src/cli.ts:196#f9c6f719", "src/cli.ts:221#1ccb8be9"]
+          "evidence": ["src/cli.ts:195#f9c6f719", "src/cli.ts:220#1ccb8be9"]
         },
-        { "to": "counting", "why": "to count the files and lines of each part", "evidence": ["src/cli.ts:186#4dd09b32"] },
+        { "to": "counting", "why": "to count the files and lines of each part", "evidence": ["src/cli.ts:185#4dd09b32"] },
         {
           "to": "plan-check",
           "why": "to read plan.json, get its findings and judge evidence stamps",
-          "evidence": ["src/cli.ts:277#3542d986", "src/cli.ts:185#ad17b0f8", "src/cli.ts:197#b95b3c49", "src/cli.ts:260#2f415136"]
+          "evidence": ["src/cli.ts:276#3542d986", "src/cli.ts:184#ad17b0f8", "src/cli.ts:196#b95b3c49", "src/cli.ts:259#2f415136"]
         },
         {
           "to": "page",
           "why": "to make the page that update writes and check compares",
-          "evidence": ["src/cli.ts:323#8555f75a", "src/cli.ts:324#d1ce29f5", "src/cli.ts:341#6a63ffcc"]
+          "evidence": ["src/cli.ts:322#8555f75a", "src/cli.ts:323#d1ce29f5"]
         }
       ]
     },
@@ -122,14 +122,14 @@
       "id": "page",
       "name": "Page",
       "zone": "src",
-      "about": "Makes the HTML page: the plane layout of parts, zones and lines, the raised picture, and the frame with the viewer code. It gets its inputs from {cli} and reads no file.",
+      "about": "Makes the HTML page: the plane layout of parts, zones and lines, and the frame with the viewer code. It gets its inputs from {cli} and reads no file.",
       "start": "src/page.ts",
-      "paths": ["src/layout.ts", "src/raised.ts", "src/page.ts"],
+      "paths": ["src/layout.ts", "src/page.ts"],
       "uses": [
         {
           "to": "counting",
           "why": "for the sort order of zone names",
-          "evidence": ["src/layout.ts:6#62023e7a", "src/raised.ts:23#62023e7a"]
+          "evidence": ["src/layout.ts:6#62023e7a"]
         }
       ]
     },
