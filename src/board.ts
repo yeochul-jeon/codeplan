@@ -350,7 +350,7 @@ export const BOARD = `
 // which the width of the window decides.
 export const BOARD_HELP = `
   const linked = stages.find((s) => s.t.number);
-  const loose = stages.find((s) => !s.task && !s.ended);
+  const loose = stages.find((s) => !s.t.number && !s.ended);
   const barLine = line("In a long stage, a bar has the numbers instead.");
   const samples = (...strips) => el("span", "track", strips);
   const boardHelp = [
@@ -363,7 +363,7 @@ export const BOARD_HELP = `
       line("blocked: cannot go on now.", cell("blocked")),
       line("to do: not begun.", cell("todo")),
       linked && line("Number: the task of this stage, as on the map.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
-      loose && line("Dot: a stage that is not linked to a task.", mark(loose))),
+      loose && line("Dot: a stage that is not linked to an open task.", mark(loose))),
     timed.length > 0 && topic("Dates",
       line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
       line("Line: today.", samples(strip("today", "50%"))),

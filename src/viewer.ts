@@ -491,7 +491,7 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
         el("p", null, thing.planned ? [el("b", null, "planned"), thing.files ? [", ", n] : " (no files yet)"] : n, thing.state && ", " + (thing.state === "outside" ? "outside the plan" : thing.state)),
         thing.about && el("p", null, thing.about),
         list("uses", "Uses " + thing.uses.length, thing.uses.map(link), thing.uses.some((id) => part[id]) && "solid"),
-        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link), "dashed"),
+        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link), thing.usedBy.some((id) => !thing.uses.includes(id)) && "dashed"),
         list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status${also(" + t.stuck")})])),
       ];
     } else if (chosen.kind === "task") {

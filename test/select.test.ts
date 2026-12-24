@@ -91,6 +91,11 @@ describe("the info pane", () => {
   test("nothing is said of a ring when no box gets one", () => {
     const v = open("#part=a", undefined, { externals: MADE.externals, parts: [part("a", { uses: ["db"] })] });
     expect([info(v), v.state().rings]).toEqual([["500 lines, 3 files", "Uses 1", "Database outside the repository"], ["chosen a"]]);
+    // Each uses the other, so the ring is solid; with one more there is a dashed one.
+    const both = [part("a", { uses: ["b"] }), part("b", { uses: ["a"] })];
+    const w = open("#part=a", undefined, { parts: both });
+    expect([info(w), w.state().rings]).toEqual([["500 lines, 3 files", "Uses 1 solid ring on the map", "B", "Used by 1", "B"], ["uses b", "chosen a"]]);
+    expect(info(open("#part=a", undefined, { parts: [...both, part("c", { uses: ["a"] })] }))).toContain("Used by 2 dashed ring on the map");
   });
 
   test("a task: status, files, the files that are not there, and its parts", () => {
@@ -108,7 +113,7 @@ describe("the info pane", () => {
     });
     const lists = (hash: string, n: number) => open(hash, undefined, made(n)).all(".info details").map((e) => [e.getAttribute("data-list"), e.hasAttribute("open"), e.children[0]!.textContent]);
     expect(lists("#part=a", 6)).toEqual([]);
-    expect(lists("#part=a", 7)).toEqual([["uses", false, "Uses 7 solid ring on the map"], ["used-by", false, "Used by 7 dashed ring on the map"]]);
+    expect(lists("#part=a", 7)).toEqual([["uses", false, "Uses 7 solid ring on the map"], ["used-by", false, "Used by 7"]]);
     expect(lists("#task=t", 6)).toEqual([]);
     expect(lists("#task=t", 7)).toEqual([["missing", false, "7 files not there yet"]]);
   });

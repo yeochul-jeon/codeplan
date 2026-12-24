@@ -83,7 +83,7 @@ const BOARD: [Need, string][] = [
   ["always", "blocked: cannot go on now."],
   ["always", "to do: not begun."],
   ["linked", "Number: the task of this stage, as on the map."],
-  ["loose", "Dot: a stage that is not linked to a task."],
+  ["loose", "Dot: a stage that is not linked to an open task."],
   ["dates", "Dates"],
   ["dates", "Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done."],
   ["dates", "Line: today."],
@@ -113,6 +113,7 @@ describe("the lines", () => {
   test.each<[string, Made, Need[], Need[]]>([
     ["no tasks", { parts: ALONE, progress: progress([]) }, [], []],
     ["no items yet", { parts: ALONE, tasks: [task("one", "todo")], progress: progress([{ id: "s", name: "S", task: "one", items: [] }]) }, TASKS, ["linked"]],
+    ["an empty stage of a task that is done", { parts: ALONE, tasks: [task("one", "done")], progress: progress([{ id: "s", name: "S", task: "one", items: [] }]) }, ["tasks", "file"], ["loose"]],
     ["a task and one item", { parts: ALONE, tasks: [task("one", "doing")], progress: LINKED }, TASKS, ["linked"]],
     ["only done tasks, a stage that ended", { parts: ALONE, tasks: [task("one", "done")], progress: progress([{ id: "s", name: "S", items: items("s", "done"), ...DATES }]) }, ["tasks", "file"], ["dates"]],
     ["a planned part, nothing related", { parts: [{ ...ALONE[0]!, planned: true }], progress: progress([{ id: "s", name: "S", items: items("s", "todo") }]) }, ["planned"], ["loose"]],

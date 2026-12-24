@@ -1985,7 +1985,7 @@ var BOARD = `
 `;
 var BOARD_HELP = `
   const linked = stages.find((s) => s.t.number);
-  const loose = stages.find((s) => !s.task && !s.ended);
+  const loose = stages.find((s) => !s.t.number && !s.ended);
   const barLine = line("In a long stage, a bar has the numbers instead.");
   const samples = (...strips) => el("span", "track", strips);
   const boardHelp = [
@@ -1998,7 +1998,7 @@ var BOARD_HELP = `
       line("blocked: cannot go on now.", cell("blocked")),
       line("to do: not begun.", cell("todo")),
       linked && line("Number: the task of this stage, as on the map.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
-      loose && line("Dot: a stage that is not linked to a task.", mark(loose))),
+      loose && line("Dot: a stage that is not linked to an open task.", mark(loose))),
     timed.length > 0 && topic("Dates",
       line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
       line("Line: today.", samples(strip("today", "50%"))),
@@ -2653,7 +2653,7 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
         el("p", null, thing.planned ? [el("b", null, "planned"), thing.files ? [", ", n] : " (no files yet)"] : n, thing.state && ", " + (thing.state === "outside" ? "outside the plan" : thing.state)),
         thing.about && el("p", null, thing.about),
         list("uses", "Uses " + thing.uses.length, thing.uses.map(link), thing.uses.some((id) => part[id]) && "solid"),
-        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link), "dashed"),
+        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link), thing.usedBy.some((id) => !thing.uses.includes(id)) && "dashed"),
         list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status${also(" + t.stuck")})])),
       ];
     } else if (chosen.kind === "task") {
