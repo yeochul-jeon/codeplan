@@ -14,7 +14,6 @@ import { basename, join } from "node:path";
 import { expect } from "vitest";
 import { check, run } from "../src/cli.js";
 import { tempDir } from "./helpers.js";
-import { expectRaised, expectRaisedPage } from "./raised-helpers.js";
 import { openViewer } from "./viewer-dom.js";
 
 export const MARK = "<!doctype html><!-- codeplan page -->";
@@ -69,15 +68,6 @@ export interface Block {
     externals: { id: string; x: number; y: number; w: number; h: number; label: Box }[];
     edges: { from: string; to: string; points: [number, number][] }[];
     connectors: { scenario: string; step: number; points: [number, number][] }[];
-  };
-  raised: {
-    width: number;
-    height: number;
-    projection: { x: number[]; y: number[] };
-    zones: { name: string; x: number; y: number; w: number; h: number; title: Box }[];
-    parts: { id: string; x: number; y: number; w: number; h: number; z: number; label: Box & { wrap?: string[] } }[];
-    externals: { id: string; x: number; y: number; w: number; h: number; label: Box }[];
-    order: string[];
   };
 }
 interface Box {
@@ -414,7 +404,7 @@ export function expectPage(repo: string, pagePath: string): Block {
   for (const m of raw.matchAll(/\\u([0-9a-fA-F]{4})/g)) {
     if (["003c", "003e", "0026", "2028", "2029"].includes(m[1]!.toLowerCase())) expect(m[1]).toBe(m[1]!.toLowerCase());
   }
-  expect(keysOf(block)).toEqual(["format", "plan", "measure", "orphans", "unwatched", "tasks", "layout", "raised"]);
+  expect(keysOf(block)).toEqual(["format", "plan", "measure", "orphans", "unwatched", "tasks", "layout"]);
   expect(block.format).toBe(2);
   expect(keysOf(block.measure)).toEqual(["parts", "files", "lines"]);
   for (const p of block.measure.parts) expect(keysOf(p)).toEqual(["id", "files", "lines"]);
@@ -430,8 +420,11 @@ export function expectPage(repo: string, pagePath: string): Block {
   expect(block.orphans).toEqual(result.measurement.orphans);
   expect(block.unwatched).toBe(result.measurement.unwatched.length);
   expectLayout(block);
-  expectRaised(block);
-  expectRaisedPage(page, openViewer(join(repo, pagePath)));
+  // Nothing in the picture reacts to a pointer or a key: the frame around it
+  // has the listeners.
+  const drawn = openViewer(join(repo, pagePath)).plane.all();
+  expect(drawn.filter((e) => e.listeners.size > 0 || e.hasAttribute("tabindex"))).toEqual([]);
+  expect(drawn.filter((e) => e.name === "g" || e.name === "polygon")).toEqual([]);
 
   const outside = page.replace(raw, "");
   for (const net of [/(?:src|href)\s*=\s*["']?\s*\/\//i, /url\(\s*["']?\/\//i, /@import/i, /<link[^>]*stylesheet/i, /fetch\(/, /XMLHttpRequest/]) {

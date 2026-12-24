@@ -128,45 +128,6 @@ is missing or not a whole number from 1 to the number of steps opens step
 replaces the address fragment without adding to the browser history; Esc
 removes it.
 
-## The raised picture
-
-The page holds two pictures of the same plan: the plane picture described
-above and the raised picture. A picture button above the picture shows one
-or the other. Its text is the name of the picture that is not showing:
-`raised` or `plane`. The page opens with the plane picture.
-
-In the raised picture each part is a raised rectangle:
-
-- It stands on a rectangle of the same size as the part's rectangle in the
-  plane picture.
-- Its height comes from the part's line count: the more lines, the higher.
-  A planned part and a part with no lines have the lowest height.
-- You see its top and two of its sides. The label is on the top and has the
-  same lines as in the plane picture, a long name on two lines too. A
-  planned part has dashed lines.
-
-An external is a flat rectangle with its label. A zone is a line around the
-rectangles its parts stand on, filled with the zone's colour from the plane
-picture, with the zone's name inside the line. No raised rectangle covers
-another one or a label.
-
-The raised picture has no lines for uses, no connectors and no highlight.
-Where its shapes are comes from the parts, their counts and the externals
-alone, so changing `uses`, scenarios or tasks does not change it. The places
-are not the places of the plane picture.
-
-Showing the raised picture ends an open walk-through and a chosen task.
-Choosing a scenario or a task while the raised picture shows goes to the
-plane picture and opens it there. No shape in the raised picture reacts to
-the pointer or a key, and Esc does nothing while it shows. Zooming and
-moving work as in the plane picture. The list of zones stays under the
-picture.
-
-The address carries the picture: `#picture=raised` opens the page with the
-raised picture. A fragment with a `scenario` or `task` key opens the plane
-picture, whatever `picture` says. The button replaces the fragment without
-adding to the browser history, and going to the plane picture removes it.
-
 ## Zooming and moving
 
 The picture sits in a frame as wide as the page. It opens as wide as the
@@ -194,14 +155,13 @@ cannot go further that way, the page scrolls. A drag with the mouse moves
 the picture once the pointer has moved 4 pixels. Text in the picture cannot
 be selected.
 
-Showing the other picture, and a change of the window width, open the
-picture as it opened at first; a change of the window height alone does
-not. When a step of a walk-through is outside the frame, the frame scrolls
-once: by the least that brings the step's rectangle 16 pixels inside, or,
-when the rectangle is too large for that, to put it in the middle, or its
-left and top sides at the left and top of the frame. The view is not kept:
-the address, the browser history and the page file do not change, and the
-page opens afresh each time.
+A change of the window width opens the picture as it opened at first; a
+change of the window height alone does not. When a step of a walk-through
+is outside the frame, the frame scrolls once: by the least that brings the
+step's rectangle 16 pixels inside, or, when the rectangle is too large for
+that, to put it in the middle, or its left and top sides at the left and
+top of the frame. The view is not kept: the address, the browser history
+and the page file do not change, and the page opens afresh each time.
 
 ## Themes
 
@@ -218,14 +178,14 @@ Every colour on the page is one of these tokens:
 | `--cp-bg` | page and picture background |
 | `--cp-text` | the names in labels and the step text |
 | `--cp-text-dim` | the lines of counts in labels, the word `external` in labels, the lines below the picture, the filled length of a task's bar, the list of a task's files that are not there |
-| `--cp-part-fill` | part rectangles, the tops of raised rectangles |
+| `--cp-part-fill` | part rectangles |
 | `--cp-part-line` | part rectangle borders |
 | `--cp-ext-fill` | external rectangles |
 | `--cp-ext-line` | external rectangle borders |
 | `--cp-zone-fill` | nothing on the page; it is still defined |
 | `--cp-zone-line` | zone frame borders |
 | `--cp-zone-title` | zone names |
-| `--cp-part-side` | the sides of raised rectangles |
+| `--cp-part-side` | nothing on the page; it is still defined |
 | `--cp-edge` | lines for uses and their arrows |
 | `--cp-connector` | connectors |
 | `--cp-active` | highlighted borders and lines, the border of a chosen task |

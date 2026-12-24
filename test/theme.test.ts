@@ -17,10 +17,8 @@ const ZONE_TOKENS = COLOURS.map((c) => `--cp-zone-${c}`);
 const PAGE_TOKENS = [...TOKENS, ...ZONE_TOKENS];
 const TEXT_PAIRS = [
   ["text", "bg"], ["text", "part-fill"], ["text", "ext-fill"], ["text-dim", "bg"], ["control-text", "control-fill"],
-  // The raised picture.
   ["text", "part-side"], ["zone-title", "bg"],
   ...COLOURS.map((c) => ["zone-title", `zone-${c}`]),
-  // A label box of the raised picture can lie on a zone colour.
   ...COLOURS.map((c) => ["text", `zone-${c}`]),
   // The lines of counts and the external line of a label.
   ["text-dim", "part-fill"], ["text-dim", "ext-fill"], ["text-dim", "part-side"],
@@ -124,14 +122,12 @@ describe("the name lines of labels", () => {
     const matches = (el: { getAttribute(k: string): string | null }) =>
       bold.some((selector) => selector.slice(1).split(".").every((c) => (el.getAttribute("class") ?? "").split(" ").includes(c)));
     const v = openViewer(pageFile(WALK));
-    for (const picture of [v.plane, v.raised]) {
-      const labels = picture.children.filter((e) => e.name === "svg" && e.children[0]?.getAttribute("class")?.startsWith("label"));
-      expect(labels.length).toBe(4);
-      for (const box of labels) {
-        const [name, ...rest] = box.children;
-        expect(matches(name!), name!.textContent).toBe(true);
-        for (const line of rest) expect(matches(line), line.textContent).toBe(false);
-      }
+    const labels = v.plane.children.filter((e) => e.name === "svg" && e.children[0]?.getAttribute("class")?.startsWith("label"));
+    expect(labels.length).toBe(4);
+    for (const box of labels) {
+      const [name, ...rest] = box.children;
+      expect(matches(name!), name!.textContent).toBe(true);
+      for (const line of rest) expect(matches(line), line.textContent).toBe(false);
     }
   });
 
@@ -172,20 +168,18 @@ describe("the name lines of labels", () => {
       return best?.[1];
     };
     const v = openViewer(file);
-    for (const picture of [v.plane, v.raised]) {
-      const boxes = picture.children.filter((e) => e.name === "svg" && e.children[0]?.name === "text");
-      const texts = boxes.map((b) => b.children.map((t) => [t.textContent, t.getAttribute("class"), fillOf(t)]));
-      expect(texts).toEqual(expect.arrayContaining([
-        [["Ledger", "label name", "var(--cp-text)"], ["external", "label", "var(--cp-text-dim)"]],
-        [["Later", "label name", "var(--cp-text)"], ["0 lines", "label", "var(--cp-text-dim)"], ["planned", "label", "var(--cp-text-dim)"]],
-        [["store", "zone-title name", "var(--cp-zone-title)"]],
-      ]));
-      // Four parts, one external and one zone.
-      expect(texts.length).toBe(6);
-      for (const box of texts) {
-        for (const [, cls, fill] of box) {
-          expect(fill).toBe(cls === "label" ? "var(--cp-text-dim)" : cls === "label name" ? "var(--cp-text)" : "var(--cp-zone-title)");
-        }
+    const boxes = v.plane.children.filter((e) => e.name === "svg" && e.children[0]?.name === "text");
+    const texts = boxes.map((b) => b.children.map((t) => [t.textContent, t.getAttribute("class"), fillOf(t)]));
+    expect(texts).toEqual(expect.arrayContaining([
+      [["Ledger", "label name", "var(--cp-text)"], ["external", "label", "var(--cp-text-dim)"]],
+      [["Later", "label name", "var(--cp-text)"], ["0 lines", "label", "var(--cp-text-dim)"], ["planned", "label", "var(--cp-text-dim)"]],
+      [["store", "zone-title name", "var(--cp-zone-title)"]],
+    ]));
+    // Four parts, one external and one zone.
+    expect(texts.length).toBe(6);
+    for (const box of texts) {
+      for (const [, cls, fill] of box) {
+        expect(fill).toBe(cls === "label" ? "var(--cp-text-dim)" : cls === "label name" ? "var(--cp-text)" : "var(--cp-zone-title)");
       }
     }
   });
@@ -211,7 +205,7 @@ describe("zone colours", () => {
     }
   });
 
-  // The zone rectangles of the plane picture and the items of the list of
+  // The zone rectangles of the picture and the items of the list of
   // zones, each as [zone, colour].
   const drawn = (file: string, hash = "") => {
     const v = openViewer(file, hash);
@@ -235,29 +229,6 @@ describe("zone colours", () => {
     const seven = drawn(zonedPage(["z1", "z2", "z3", "z4", "z5", "z6", "z7"]));
     expect(seven.items.map((i) => i[1])).toEqual(["1", "2", "3", "4", "5", "6", "1"]);
     expect(seven.rects.find((r) => r[0] === "z7")).toEqual(["z7", "1"]);
-  });
-
-  test("the list stays with the raised picture, with the same items", () => {
-    const file = zonedPage(["b", "a"]);
-    const { v, items } = drawn(file);
-    const picture = v.doc.byId.get("tools")!.children.find((c) => c.getAttribute("data-role") === "picture")!;
-    const listed = () => v.zones.children.map((e) => [e.getAttribute("data-zone"), e.getAttribute("data-colour"), e.textContent]);
-    picture.dispatch("click");
-    expect(v.picture().shown).toBe("raised");
-    expect([v.zones.hasAttribute("hidden"), listed()]).toEqual([false, items]);
-    picture.dispatch("click");
-    expect([v.zones.hasAttribute("hidden"), listed()]).toEqual([false, items]);
-    const opened = drawn(file, "#picture=raised");
-    expect([opened.v.picture().shown, opened.v.zones.hasAttribute("hidden"), opened.items]).toEqual(["raised", false, items]);
-  });
-
-  test("the zones of the raised picture have the colours of the plane picture", () => {
-    for (const zones of [["b", "", "a", "b"], ["z1", "z2", "z3", "z4", "z5", "z6", "z7"]]) {
-      const { v, rects } = drawn(zonedPage(zones));
-      const grounds = v.raised.children.filter((e) => e.name === "polygon" && e.getAttribute("class") === "zone");
-      expect(grounds.length).toBe(rects.length);
-      expect(grounds.map((e) => [e.getAttribute("data-zone"), e.getAttribute("data-colour")]).sort()).toEqual([...rects].sort());
-    }
   });
 
   test("a step of a walk-through leaves the zone colours as they are", () => {
@@ -345,10 +316,6 @@ describe("theme tokens", () => {
       expect(css).toMatch(rule);
     }
     expect(FRAME.head).toContain('<div id="tools"></div>');
-    // The zones of the raised picture are filled too: the colour rules match
-    // any element of class zone, and no rule takes the fill away there.
-    expect(css).not.toMatch(/#raised \.zone/);
-    for (const c of COLOURS) expect(css).toContain(`.zone[data-colour="${c}"]`);
   });
 });
 

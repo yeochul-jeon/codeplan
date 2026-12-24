@@ -1,19 +1,17 @@
 // A part name wider than the label box takes two lines: where it is split,
-// the label box and the part's rectangle, the same lines in both pictures,
-// and the four lines of text on the page.
-import { readFileSync } from "node:fs";
+// the label box and the part's rectangle, and the four lines of text on the
+// page.
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { run } from "../src/cli.js";
 import { lines, makeRepo } from "./helpers.js";
 import { expectPage, width, type Block } from "./page-helpers.js";
-import { expectRaised, expectRaisedPage } from "./raised-helpers.js";
 import { openViewer } from "./viewer-dom.js";
 
 const PAGE = "docs/codeplan/codeplan.html";
 
 // A page with one part for each name, each with a few lines.
-function written(names: string[]): { block: Block; file: string; page: string } {
+function written(names: string[]): { block: Block; file: string } {
   const tree: Record<string, string> = { "package.json": lines(1) };
   names.forEach((_, i) => (tree[`src/p${i}/f.ts`] = lines(5 + i)));
   tree["docs/codeplan/plan.json"] = JSON.stringify({
@@ -26,9 +24,7 @@ function written(names: string[]): { block: Block; file: string; page: string } 
   const out = run(["update"], repo);
   expect(out.code, out.stderr).toBe(0);
   const block = expectPage(repo, PAGE);
-  expectRaised(block);
-  const file = join(repo, PAGE);
-  return { block, file, page: readFileSync(file, "utf8") };
+  return { block, file: join(repo, PAGE) };
 }
 
 describe("where a long name is split", () => {
@@ -47,12 +43,11 @@ describe("where a long name is split", () => {
     ["a".repeat(32) + " tail", "a".repeat(32), " tail"],
   ];
 
-  test("each name gives the lines of the table, in both pictures", () => {
+  test("each name gives the lines of the table", () => {
     const { block } = written(CASES.map((c) => c[0]));
     CASES.forEach(([name, first, second], i) => {
       const wrap = first === undefined ? undefined : [first, second];
       expect(block.layout.parts[i]!.label.wrap, name).toEqual(wrap);
-      expect(block.raised.parts[i]!.label.wrap, name).toEqual(wrap);
       if (wrap) {
         expect(width(wrap[0]!), name).toBeLessThanOrEqual(228);
         // The first line, the spaces it lost and the second line make the name.
@@ -68,33 +63,29 @@ describe("where a long name is split", () => {
     const at229 = "abcdefghijklmnopqrstuvwxyzabc" + "가나";
     expect([width(at228), width(at229)]).toEqual([228, 229]);
     const { block } = written([at228, at229]);
-    for (const parts of [block.layout.parts, block.raised.parts]) {
-      expect(Object.keys(parts[0]!.label)).toEqual(["x", "y", "w", "h"]);
-      expect([parts[0]!.label.w, parts[0]!.label.h]).toEqual([240, 56]);
-      expect(Object.keys(parts[1]!.label)).toEqual(["x", "y", "w", "h", "wrap"]);
-      expect([parts[1]!.label.w, parts[1]!.label.h]).toEqual([240, 72]);
-      expect(parts[1]!.w >= 240 && parts[1]!.h >= 72).toBe(true);
-    }
+    const { parts } = block.layout;
+    expect(Object.keys(parts[0]!.label)).toEqual(["x", "y", "w", "h"]);
+    expect([parts[0]!.label.w, parts[0]!.label.h]).toEqual([240, 56]);
+    expect(Object.keys(parts[1]!.label)).toEqual(["x", "y", "w", "h", "wrap"]);
+    expect([parts[1]!.label.w, parts[1]!.label.h]).toEqual([240, 72]);
+    expect(parts[1]!.w >= 240 && parts[1]!.h >= 72).toBe(true);
   });
 });
 
 describe("the label on the page", () => {
   test("a split name is drawn as two name lines above the counts; a name on one line as one", () => {
-    const { block, file, page } = written(["payment-gateway-adapter-for-legacy-card-network", "Cart"]);
+    const { block, file } = written(["payment-gateway-adapter-for-legacy-card-network", "Cart"]);
     const v = openViewer(file);
-    expectRaisedPage(page, v);
-    for (const picture of [v.plane, v.raised]) {
-      const boxes = picture.children.filter((e) => e.name === "svg" && e.children[0]?.getAttribute("class")?.startsWith("label"));
-      const texts = boxes.map((b) => b.children.map((t) => [t.textContent, t.getAttribute("class")]));
-      expect(texts).toEqual([
-        [
-          ["payment-gateway-adapter-for-", "label name"],
-          ["legacy-card-network", "label name"],
-          [`${block.measure.parts[0]!.lines} lines`, "label"],
-          ["1 files", "label"],
-        ],
-        [["Cart", "label name"], [`${block.measure.parts[1]!.lines} lines`, "label"], ["1 files", "label"]],
-      ]);
-    }
+    const boxes = v.plane.children.filter((e) => e.name === "svg" && e.children[0]?.getAttribute("class")?.startsWith("label"));
+    const texts = boxes.map((b) => b.children.map((t) => [t.textContent, t.getAttribute("class")]));
+    expect(texts).toEqual([
+      [
+        ["payment-gateway-adapter-for-", "label name"],
+        ["legacy-card-network", "label name"],
+        [`${block.measure.parts[0]!.lines} lines`, "label"],
+        ["1 files", "label"],
+      ],
+      [["Cart", "label name"], [`${block.measure.parts[1]!.lines} lines`, "label"], ["1 files", "label"]],
+    ]);
   });
 });

@@ -73,7 +73,7 @@ export class El {
 
 // The picture frame: its inner width is what the test gives, and its inner
 // height is the height the viewer sets, at most 80% of the window height
-// (max-height: 80vh). Its content is the picture that shows; a scroll
+// (max-height: 80vh). Its content is the picture; a scroll
 // position is cut to [0, content - inner size] when it is set.
 export class Frame extends El {
   width = 800;
@@ -158,7 +158,6 @@ export interface Viewer {
   location: { hash: string; pathname: string; search: string };
   history: { length: number; replaceState(state: unknown, title: string, url: string): void };
   plane: El;
-  raised: El;
   walk: El;
   legend: El;
   frame: Frame;
@@ -168,7 +167,7 @@ export interface Viewer {
   pointer(type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", event: Pointer): void;
   // The window changes size: the frame width and the window height.
   resize(width: number, height: number): void;
-  // The scale, scroll and height of the picture that shows, read from its
+  // The scale, scroll and height of the picture, read from its
   // width attribute and the frame.
   view(): { scale: number; left: number; top: number; height: number };
   block: Block;
@@ -176,9 +175,6 @@ export interface Viewer {
   // The fragment changes from outside (address bar, a link): hashchange.
   navigate(hash: string): void;
   theme(): { attr: string | null; text: string; button: El };
-  // The picture that shows (the SVG without the hidden attribute) and the
-  // picture button.
-  picture(): { shown: string; text: string; button: El };
   // data-theme on <html> after the first script alone, before the viewer ran.
   themeBeforeViewer: string | null;
   // The first script sits before <body>.
@@ -216,12 +212,11 @@ export function openViewer(
   frame.width = size.width;
   frame.windowHeight = size.height;
   doc.byId.set("view", frame);
-  for (const id of ["tools", "zones", "plane", "raised", "tasks", "walk", "legend", "codeplan-data"]) {
-    const el = new El(id === "plane" || id === "raised" ? "svg" : id === "codeplan-data" ? "script" : "div", doc);
+  for (const id of ["tools", "zones", "plane", "tasks", "walk", "legend", "codeplan-data"]) {
+    const el = new El(id === "plane" ? "svg" : id === "codeplan-data" ? "script" : "div", doc);
     doc.byId.set(id, el);
   }
   frame.appendChild(doc.byId.get("plane")!);
-  frame.appendChild(doc.byId.get("raised")!);
   doc.byId.get("codeplan-data")!.textContent = raw;
   const location = { hash, pathname: "/repo/docs/codeplan/codeplan.html", search: "" };
   const history = {
@@ -261,7 +256,6 @@ export function openViewer(
     location,
     history,
     plane,
-    raised: doc.byId.get("raised")!,
     walk,
     legend: doc.byId.get("legend")!,
     frame,
@@ -284,10 +278,7 @@ export function openViewer(
       for (const fn of windowListeners.get("resize") ?? []) fn();
     },
     view() {
-      const shown = (["plane", "raised"] as const).find((id) => !doc.byId.get(id)!.hasAttribute("hidden"))!;
-      const width = shown === "plane" ? block.layout.width : block.raised.width;
-      const svg = doc.byId.get(shown)!;
-      return { scale: Number(svg.getAttribute("width")) / width, left: frame.scrollLeft, top: frame.scrollTop, height: frame.clientHeight };
+      return { scale: Number(plane.getAttribute("width")) / block.layout.width, left: frame.scrollLeft, top: frame.scrollTop, height: frame.clientHeight };
     },
     press(key, modifiers = {}) {
       for (const fn of doc.listeners.get("keydown") ?? []) fn({ key, ...modifiers, preventDefault() {} });
@@ -295,11 +286,6 @@ export function openViewer(
     theme() {
       const button = doc.byId.get("tools")!.children.find((c) => c.getAttribute("data-role") === "theme")!;
       return { attr: doc.documentElement.getAttribute("data-theme"), text: button.textContent, button };
-    },
-    picture() {
-      const button = doc.byId.get("tools")!.children.find((c) => c.getAttribute("data-role") === "picture")!;
-      const shown = (["plane", "raised"] as const).filter((id) => !doc.byId.get(id)!.hasAttribute("hidden"));
-      return { shown: shown.join("+"), text: button.textContent, button };
     },
     navigate(hash) {
       location.hash = hash;

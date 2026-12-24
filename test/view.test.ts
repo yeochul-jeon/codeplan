@@ -1,12 +1,15 @@
 // The view of the picture: the first state, zoom buttons and keys, Ctrl or
 // Cmd with the wheel, the drag, when the first state comes back, and the
-// scroll to the rectangle of a scenario step. The pages are written from a
-// data block made here, so each picture has the size a test needs.
-import { writeFileSync } from "node:fs";
+// scroll to the rectangle of a scenario step; and a fragment with the
+// picture key of older pages. The pages are written from a data block made
+// here, so the picture has the size a test needs.
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { run } from "../src/cli.js";
 import { FRAME, pageHtml } from "../src/page.js";
-import { tempDir } from "./helpers.js";
+import { lines, makeRepo, plan, tempDir } from "./helpers.js";
+import { readBlock } from "./page-helpers.js";
 import { openViewer, type Viewer } from "./viewer-dom.js";
 
 interface Rect {
@@ -17,9 +20,8 @@ interface Rect {
   h: number;
 }
 
-// A page whose plane picture is W x H with the given part rectangles, and
-// whose raised picture is RW x RH with no shapes.
-function pageFile(o: { W: number; H: number; RW?: number; RH?: number; parts?: Rect[]; steps?: string[]; task?: string }): string {
+// A page whose picture is W x H with the given part rectangles.
+function pageFile(o: { W: number; H: number; parts?: Rect[]; steps?: string[]; task?: string }): string {
   const parts = o.parts ?? [];
   const label = (r: Rect) => ({ x: r.x, y: r.y, w: Math.min(r.w, 60), h: 20 });
   const data = {
@@ -46,15 +48,6 @@ function pageFile(o: { W: number; H: number; RW?: number; RH?: number; parts?: R
       edges: [],
       connectors: [],
     },
-    raised: {
-      width: o.RW ?? 600,
-      height: o.RH ?? 300,
-      projection: { x: [1, 0, 1, 8], y: [0, 1, -1, 8] },
-      zones: [],
-      parts: [],
-      externals: [],
-      order: [],
-    },
   };
   const file = join(tempDir(), "codeplan.html");
   writeFileSync(file, pageHtml(data as unknown as Parameters<typeof pageHtml>[0]));
@@ -71,7 +64,7 @@ function open(file: string, hash = "", storage = new Map<string, string>()): Vie
 }
 const button = (v: Viewer, role: string) => v.doc.byId.get("tools")!.children.find((c) => c.getAttribute("data-role") === role)!;
 const press = (v: Viewer, role: string) => button(v, role).dispatch("click");
-// The drawing point at (x, y) in the frame, for the plane picture.
+// The drawing point at (x, y) in the frame.
 function pointAt(v: Viewer, W: number, H: number, x: number, y: number): [number, number] {
   const { scale: s, left, top, height } = v.view();
   const gap = (f: number, l: number) => Math.max(0, (f - l * s) / 2);
@@ -89,19 +82,30 @@ const SMALL = { W: 100, H: 50 };
 // The fake DOM makes the frame and the list of zones itself, so the page's
 // own markup and rules for them are checked here.
 describe("the frame in the page", () => {
-  test("the frame holds both pictures, and the list of zones comes after it, before the tasks", () => {
+  test("the frame holds the picture, and the list of zones comes after it, before the tasks", () => {
     const head = FRAME.head;
-    const places = ['<div id="view">', '<svg id="plane"', '<svg id="raised"', "</svg>\n</div>", '<div id="zones"></div>', '<div id="tasks">'].map((t) => head.indexOf(t));
+    const places = ['<div id="view">', '<svg id="plane"', "</svg>\n</div>", '<div id="zones"></div>', '<div id="tasks">'].map((t) => head.indexOf(t));
     expect(places.every((p) => p >= 0)).toBe(true);
     expect([...places].sort((a, b) => a - b)).toEqual(places);
   });
 
-  test("the frame scrolls, keeps room for a scroll bar and is at most 80% of the window high; the pictures have no size of their own in CSS", () => {
+  test("the frame scrolls, keeps room for a scroll bar and is at most 80% of the window high; the picture has no size of its own in CSS", () => {
     const css = FRAME.head.slice(FRAME.head.indexOf("<style>"), FRAME.head.indexOf("</style>"));
     expect(css).toContain("#view { display: grid; max-height: 80vh; overflow: auto; scrollbar-gutter: stable; user-select: none;");
-    expect(css).toContain("#plane, #raised { display: block; margin: auto; background: transparent; }");
+    expect(css).toContain("#plane { display: block; margin: auto; background: transparent; }");
     expect(css).toContain("#zones:empty, #zones[hidden] { display: none; }");
-    expect(css).not.toMatch(/#plane, #raised \{[^}]*(width|height)/);
+    expect(css).not.toMatch(/#plane \{[^}]*(width|height)/);
+  });
+
+  test("five buttons above the picture, one picture, and nothing that moves", () => {
+    const v = open(pageFile(TALL));
+    expect(v.doc.byId.get("tools")!.children.map((c) => [c.name, c.getAttribute("data-role")])).toEqual([
+      ["button", "zoom-in"], ["button", "zoom-out"], ["button", "fit"], ["button", "fit-width"], ["button", "theme"],
+    ]);
+    const frame = FRAME.head + FRAME.tail;
+    expect(frame.split("<svg").length - 1).toBe(1);
+    expect(frame).not.toMatch(/raised|data-picture/i);
+    expect(frame).not.toMatch(/setInterval|requestAnimationFrame|setTimeout|transition|animation|@keyframes|scroll-behavior|smooth|scrollIntoView/);
   });
 });
 
@@ -352,7 +356,7 @@ describe("when the first state comes back", () => {
   // a stays in the frame at scale 1 with the scroll at (100, 100).
   const PLAN = { ...TALL, parts: [{ id: "a", x: 200, y: 200, w: 200, h: 100 }], steps: ["a"], task: "a" };
 
-  test("on a change of picture, and not when the plane picture is asked for again", () => {
+  test("not on choosing a scenario or a task, and not on a fragment", () => {
     const v = open(pageFile(PLAN));
     press(v, "zoom-in");
     const zoomed = v.view();
@@ -363,11 +367,8 @@ describe("when the first state comes back", () => {
     v.navigate("#scenario=nothing");
     expect(v.view().scale).toBe(zoomed.scale);
     expect(v.view().left).toBe(zoomed.left);
-    press(v, "picture");
-    expect(v.view()).toEqual({ scale: 800 / 600, left: 0, top: 0, height: 400 });
-    press(v, "zoom-in");
-    press(v, "picture");
-    expect(v.view()).toEqual({ scale: 0.8, left: 0, top: 0, height: 800 });
+    v.navigate("#picture=raised");
+    expect(v.view()).toEqual(zoomed);
   });
 
   test("on a change of the frame width, and not of the window height alone", () => {
@@ -377,24 +378,6 @@ describe("when the first state comes back", () => {
     expect(v.view()).toEqual({ scale: 1, left: 100, top: 100, height: 480 });
     v.resize(500, 600);
     expect(v.view()).toEqual({ scale: 0.5, left: 0, top: 0, height: 480 });
-  });
-
-  test("the raised picture has its own view; the hidden plane picture keeps its size", () => {
-    const v = open(pageFile({ ...TALL, RW: 2000, RH: 3000 }));
-    const plane = [v.plane.getAttribute("width"), v.plane.getAttribute("height")];
-    press(v, "picture");
-    expect(v.view()).toEqual({ scale: 0.4, left: 0, top: 0, height: 800 });
-    press(v, "zoom-in");
-    v.press("+");
-    v.wheel({ ctrlKey: true, deltaY: -100, clientX: 16, clientY: 40 });
-    expect(v.view().scale).toBeCloseTo(0.4 * 1.25 ** 3, 12);
-    const left = v.view().left;
-    v.pointer("pointerdown", { clientX: 416, clientY: 440 });
-    v.pointer("pointermove", { clientX: 316, clientY: 440 });
-    expect(v.view().left).toBe(left + 100);
-    press(v, "fit");
-    expect(v.view().scale).toBeCloseTo(800 / 3000, 12);
-    expect([v.plane.getAttribute("width"), v.plane.getAttribute("height")]).toEqual(plane);
   });
 });
 
@@ -453,16 +436,6 @@ describe("the rectangle of a scenario step", () => {
     expect(at(v)).toEqual([0, 0]);
   });
 
-  test("from the raised picture the plane picture opens in its first state and then the step rule applies", () => {
-    const v = open(pageFile({ ...PLAN, steps: ["b"] }));
-    press(v, "picture");
-    press(v, "zoom-in");
-    v.choose(1);
-    expect(v.picture().shown).toBe("plane");
-    expect(v.view().scale).toBe(0.8);
-    expect(at(v)).toEqual([0, 1696]);
-  });
-
   test("a change of the frame width during a walk-through gives the first state and then the step rule", () => {
     const v = open(pageFile(PLAN));
     v.choose(1);
@@ -472,5 +445,58 @@ describe("the rectangle of a scenario step", () => {
     expect(v.view().scale).toBe(0.5);
     // b at 0.5: from 1500 to 1550 in a frame 800 high.
     expect(at(v)).toEqual([0, 1500 - (800 - 16 - 50)]);
+  });
+});
+
+// Older pages had a second picture and wrote its name in the fragment. The
+// key is now like any key the page does not know.
+describe("a fragment with the picture key", () => {
+  const PLAN = {
+    ...TALL,
+    parts: [{ id: "a", x: 50, y: 100, w: 200, h: 100 }, { id: "b", x: 700, y: 3000, w: 200, h: 100 }],
+    steps: ["a", "b"],
+    task: "b",
+  };
+  const chosen = (v: Viewer) => v.doc.byId.get("tasks")!.all().filter((e) => e.getAttribute("aria-pressed") === "true").map((e) => e.getAttribute("data-task"));
+  const seen = (v: Viewer) => ({ ...v.state(), task: chosen(v), view: v.view() });
+
+  test.each(["#picture=raised", "#picture=plane", "#picture", "#other=1"])("opened with %s: the picture in its first state, nothing chosen, the fragment as it is", (hash) => {
+    const v = open(pageFile(PLAN), hash);
+    expect(seen(v)).toMatchObject({ step: "", rects: [], lines: [], selected: 0, task: [], hash, history: 1 });
+    expect(v.view()).toEqual({ scale: 0.8, left: 0, top: 0, height: 800 });
+  });
+
+  test("a scenario or a task beside it opens", () => {
+    const step = open(pageFile(PLAN), "#scenario=s&step=2&picture=raised");
+    expect(seen(step)).toMatchObject({ step: "2/2 b: x", rects: ["b"], task: [], hash: "#scenario=s&step=2&picture=raised" });
+    const task = open(pageFile(PLAN), "#task=t&picture=raised");
+    expect(seen(task)).toMatchObject({ step: "", rects: ["b"], task: ["t"], hash: "#task=t&picture=raised" });
+  });
+
+  test.each(["#scenario=s&step=2", "#task=t"])("a change to it leaves %s open, and an empty fragment ends it", (hash) => {
+    const v = open(pageFile(PLAN), hash);
+    press(v, "zoom-in");
+    const before = seen(v);
+    expect(before.rects).toEqual(["b"]);
+    v.navigate("#picture=raised");
+    expect(seen(v)).toEqual({ ...before, hash: "#picture=raised" });
+    v.navigate("");
+    expect(seen(v)).toMatchObject({ step: "", rects: [], task: [], hash: "" });
+  });
+
+  test("a page with the data of the second picture is outdated until update", () => {
+    const repo = makeRepo({ "package.json": lines(1), "src/a/f.ts": lines(3), "docs/codeplan/plan.json": plan({ a: ["src/a/**"] }) });
+    const file = join(repo, "docs/codeplan/codeplan.html");
+    expect(run(["update"], repo).code).toBe(0);
+    expect(run(["check"], repo).code).toBe(0);
+    const page = readFileSync(file, "utf8");
+    const { block, raw } = readBlock(page);
+    writeFileSync(file, page.replace(raw, () => JSON.stringify({ ...block, raised: { width: 1, height: 1 } })));
+    const out = run(["check"], repo);
+    expect(out.code).toBe(1);
+    expect(out.stdout + out.stderr).toMatch(/page.*outdated/);
+    expect(run(["update"], repo).code).toBe(0);
+    expect(run(["check"], repo).code).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(page);
   });
 });

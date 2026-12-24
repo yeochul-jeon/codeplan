@@ -13,7 +13,6 @@ import { planPath, readPlanFile, type PlanFile, type PlanPart } from "./plan.js"
 import { readSnapshot, reportText, snapshotText, takeSnapshot, type PageState, type Snapshot } from "./report.js";
 import { layOut } from "./layout.js";
 import { PAGE_MARK, pageHtml } from "./page.js";
-import { raisedPicture } from "./raised.js";
 import { cachedLines, judge } from "./stamp.js";
 import { mermaidText, summaryText } from "./summary.js";
 import { diagnosePlan, diagnostic, evidenceItems, planTasks, preparePlan, type Diagnostic, type EvidenceItem, type PlanTask } from "./validate.js";
@@ -338,7 +337,6 @@ function pageFor(plan: unknown, m: Measurement, tasks: PlanTask[]): string {
       return { id: task.id, marks: parts.map((p) => p.id).filter((id) => marked.has(id)), missing: task.missing };
     }),
     layout,
-    raised: raisedPicture(partInputs, externalInputs),
   });
 }
 
