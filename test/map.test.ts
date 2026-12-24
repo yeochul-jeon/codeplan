@@ -292,8 +292,8 @@ describe("many tasks being done", () => {
     }
   });
 
-  // Counting down from all of them takes longer than a test may.
-  test("of 10000 only as many are tried as the place can hold", () => {
+  // With the measuring of what cannot fit this would take hours.
+  test("10000 of them give some too", () => {
     expect(tools.headline(names(10000), 1038, 70).items.length).toBeGreaterThan(1);
   });
 
