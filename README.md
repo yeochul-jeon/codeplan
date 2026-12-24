@@ -174,10 +174,11 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - `draft` reads `roots` from the config file only as plain paths, not as
   globs.
 - The page loads nothing from outside and holds no absolute path or time.
-- The `codeplan.mjs` that replaced the picture with the map of parts writes
-  every page differently, so `check` reports each page as outdated until you
-  run `update`. The raised picture, zooming and the lines between parts are
-  no longer on the page; choose a part to see what it uses.
+- This `codeplan.mjs` writes every page differently from the ones before it,
+  also in a repository without a progress file, so `check` reports each page
+  as outdated until you run `update` once. The raised picture, zooming and
+  the lines between parts are no longer on the page; choose a part to see
+  what it uses.
 - The page places the boxes in the browser, so another font or window size
   can show them in other places.
 - An external that no part uses, no step is at and no text names is not on

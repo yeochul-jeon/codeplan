@@ -9,6 +9,8 @@ import { PAGE_COLOURS, THEMES } from "../src/page.js";
 import { diagnoseProgress, KNOWN as PROGRESS_KEYS } from "../src/progress.js";
 import { diagnosePlan, KNOWN, preparePlan, SEVERITY } from "../src/validate.js";
 import { lines, makeRepo, tempDir, writeTree } from "./helpers.js";
+import { pageOfData } from "./plans.js";
+import { openViewer } from "./viewer-dom.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const skill = join(root, "skill/codeplan");
@@ -66,6 +68,12 @@ describe("names in the code and in the docs", () => {
     expect(sorted(firstColumn(doc("page.md"), "## Themes"))).toEqual(sorted(tokens));
     const all = DOCS.flatMap((f) => [...read(f).matchAll(/--cp-[a-z0-9-]+/g)].map((m) => m[0]));
     for (const token of all) expect(tokens).toContain(token);
+  });
+  test("the states that the help on the page explains", () => {
+    const page = pageOfData({ parts: [{ id: "a", name: "A", lines: 1, files: 1 }], tasks: [{ id: "t", name: "T", status: "done", parts: ["a"] }] });
+    const help = openViewer(page).doc.body.querySelector("#help")!;
+    const named = help.querySelectorAll(".shaped").filter((e) => e.querySelector(".sample")).map((e) => e.querySelector("b")!.textContent.slice(0, -1));
+    expect(named).toEqual(firstColumn(doc("page.md"), "## Tasks"));
   });
   test("every --option named in the docs exists", () => {
     const named = DOCS.flatMap((f) => [...read(f).matchAll(/`(--[a-z][a-z-]*)/g)].map((m) => m[1]!));

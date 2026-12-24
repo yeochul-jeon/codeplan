@@ -42,7 +42,8 @@ node docs/codeplan/codeplan.mjs update
 node docs/codeplan/codeplan.mjs check
 ```
 
-The buttons `Map` and `Board` at the top of the page change the view. The
+The buttons `Map` and `Board` at the top of the page change the view, and
+`?` opens a help that says what is on it. The
 board has the stage `New valves` with `1 of 2`. `check` looks at the files and
 prints nothing of what is on the board; open the page to see it.
 

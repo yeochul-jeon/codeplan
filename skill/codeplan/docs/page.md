@@ -14,7 +14,8 @@ and `check` refuse to touch it.
 The page is a map with a list beside it. In a window narrower than 1366
 pixels the list is under the map.
 
-- Over the map: the names of the tasks that are `doing`, in large letters.
+- Over the map: the names of the tasks that are `doing`, in large letters,
+  and from two tasks on their number, as in `2 tasks doing`.
   When there is no such task, the name of the plan and the first sentence of
   its `about` are there. The line below has the number of tasks with each
   status and of parts in each state.
@@ -45,13 +46,28 @@ In a plan without tasks there are no states and no numbers. The areas of the
 zones have four colours, in turn, and the list has the zones and every step
 of every scenario.
 
+## The help
+
+The button `?` opens a help that says what the numbers, the boxes and the
+rings on this page mean, with the same shapes as on the page. It says only
+what the page has: without tasks, for example, nothing about tasks. The
+button is beside the theme button, or after `Board` when there is a progress
+file. Then the help has a part for each view, and the one of the view you see
+is first and open.
+
+In a wide window the help lies over the list beside the map, and on the board
+over its right side. In a narrow one it is at the foot of the window, in
+place of the info pane. The page can be used while it is open. Click `Close`
+or press Esc to close it. The button closes it too, where the help does not
+lie over it.
+
 ## The board
 
 When there is a [progress file](progress-file.md), the page has two views,
 and the buttons `Map` and `Board` at the top change between them. Beside the
 buttons, the map view also has the numbers of items that are `doing`,
-`blocked` and `done`, and the planned end. Without a progress file there are no buttons and the
-page is the map.
+`blocked` and `done`, and the planned end. Without a progress file these two
+buttons are not there and the page is the map.
 
 The board has, from the top:
 
@@ -132,12 +148,14 @@ a list that starts closed.
 Click a box, a task or a scenario to choose it. The boxes it has to do with
 keep their colour, the others lose it, and the info pane opens. One thing is
 chosen at a time. Click it again, click `Close` or press Esc to end the
-choice.
+choice. While the help is open, Esc closes the help and the choice stays;
+the next Esc ends it.
 
 - A part: the pane has its counts, its state, its `about`, what it uses,
   what uses it, and its tasks. On the map, a solid ring is around each part
   it uses and a dashed one around each part that uses it. Where both are
-  true the ring is solid. A use of itself is left out, and a repeated use is
+  true the ring is solid. The headings of the two lists say which ring is
+  theirs. A use of itself is left out, and a repeated use is
   shown once.
 - A task: the pane has its status, `<n> of <m> files` for the paths in
   `makes`, the files that are not there yet, and its parts.
@@ -200,11 +218,11 @@ Every colour on the page is one of these tokens:
 
 | Token | Used for |
 |---|---|
-| `--cp-page` | page background |
-| `--cp-panel` | zone areas, the list, the pane, boxes of parts outside the plan |
+| `--cp-page` | page background, the groups of `Now` |
+| `--cp-panel` | zone areas, the line over the map, the list, the pane, the help, the areas and items of the board, boxes of parts outside the plan |
 | `--cp-ink` | text, rings, the focus, the name of a part with several tasks one of which is `doing` |
 | `--cp-dim` | dim text, check marks, the dashed border of planned parts |
-| `--cp-line` | borders of boxes outside the plan and of buttons, boxes without their colour |
+| `--cp-line` | borders of boxes outside the plan and of buttons, lines in the list, boxes without their colour |
 | `--cp-done` | boxes of done parts, rows that are chosen or marked |
 | `--cp-on-task` | text and numbers on the colour of a task |
 | `--cp-task-1` | first task colour |
