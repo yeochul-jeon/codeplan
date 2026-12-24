@@ -36,6 +36,8 @@ export interface Made {
   scenarios?: { id: string; name: string; steps: { at: string; does: string }[] }[];
   orphans?: number;
   unwatched?: number;
+  // The value of a progress file. The statuses in tasks are not counted from it.
+  progress?: unknown;
 }
 
 export function pageOfData(made: Made): string {
@@ -60,6 +62,7 @@ export function pageOfData(made: Made): string {
     orphans: Array.from({ length: made.orphans ?? 0 }, (_, i) => `src/o${i}.ts`),
     unwatched: made.unwatched ?? 0,
     ...mapData(plan.parts, m, read, () => null),
+    ...(made.progress !== undefined && { progress: made.progress }),
   }));
   return file;
 }

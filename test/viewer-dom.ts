@@ -143,6 +143,12 @@ export class El {
   set className(text: string) {
     this.attrs.set("class", text);
   }
+  classList = {
+    toggle: (name: string, on: boolean) => {
+      const others = this.className.split(" ").filter((c) => c && c !== name);
+      this.className = [...others, ...(on ? [name] : [])].join(" ");
+    },
+  };
   get disabled() {
     return this.attrs.has("disabled");
   }
@@ -206,6 +212,12 @@ export class El {
   matches(selector: string) {
     return matchScore(this, selector) !== null;
   }
+  // Puts an element just before this one.
+  before(other: El) {
+    this.parentNode!.appendChild(other);
+    const list = this.parentNode!.childNodes;
+    list.splice(list.indexOf(this), 0, list.pop()!);
+  }
   prepend(...items: (El | string)[]) {
     const before = this.childNodes;
     this.childNodes = [];
@@ -232,8 +244,16 @@ export class El {
     if (this.name === "button") this.focus();
     this.dispatch("click");
   }
+  // Whether the style sheet leaves it and all around it a place.
+  get shown(): boolean {
+    return won(this.doc.rules, this, "display") !== "none" && (this.parentNode ? this.parentNode.shown : this === this.doc.documentElement);
+  }
+  getClientRects() {
+    return this.shown ? [this.getBoundingClientRect()] : [];
+  }
+  // As in a browser, what is not shown does not take the focus.
   focus(options?: { preventScroll?: boolean }) {
-    if (this.disabled) return;
+    if (this.disabled || !this.shown) return;
     const before = this.doc.activeElement;
     this.doc.activeElement = this;
     if (this.doc.activeElement !== before) {
@@ -246,21 +266,25 @@ export class El {
     this.doc.scrolls.push({ part: this.getAttribute("data-part"), options });
   }
   getBoundingClientRect() {
-    const { x, y, w, h } = boxOf(this);
+    // What is not shown has no size and no place.
+    const { x, y, w, h } = this.shown ? boxOf(this) : { x: 0, y: 0, w: 0, h: 0 };
     return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h };
   }
   get clientWidth() {
-    return this.doc.widthOf(this);
+    return this.shown ? this.doc.widthOf(this) : 0;
   }
-  // The info pane: 340 of content in 200, with a line of 3 over it.
+  // The info pane: 340 of content in 200, with a line of 3 over it. The row of
+  // buttons: 88 with the short summary in it, 40 without.
   get offsetHeight() {
+    if (!this.shown) return 0;
+    if (this.getAttribute("id") === "bar") return this.children.filter((e) => e.shown).length > 1 ? 88 : 40;
     return 200;
   }
   get clientHeight() {
-    return 197;
+    return this.shown ? 197 : 0;
   }
   get scrollHeight() {
-    return this.doc.contentHeight;
+    return this.shown ? this.doc.contentHeight : 0;
   }
   // A canvas, for the widths of texts.
   getContext() {
@@ -304,6 +328,8 @@ export class FakeDocument {
   // measures names, so it cannot leave this as it was; the numbers of the
   // steps are measured when a scenario is chosen.
   measured = 0;
+  // The rules of the page's style sheet that say what is shown.
+  rules: Rules = [];
   // What the viewer asks of the window's layout.
   widthOf: (el: El) => number = () => 0;
   topOf: (el: El) => number = () => 0;
@@ -395,6 +421,8 @@ export function openViewer(
   storage: Storage = new Map(),
   size: { width: number; height: number } = { width: 1440, height: 900 },
   width: typeof fakeWidth = fakeWidth,
+  // The day on which the page is opened; today when it is left out.
+  day?: string,
 ): Viewer {
   const page = readFileSync(pageFile, "utf8");
   const { block, raw } = readBlock(page);
@@ -402,6 +430,7 @@ export function openViewer(
   // The early theme script in the head, then the viewer at the end.
   if (scripts.length !== 2) throw new Error(`expected two scripts, found ${scripts.length}`);
   const doc = new FakeDocument(width);
+  doc.rules = rulesOf(page).filter((r) => r.name === "display");
   for (const id of ["tools", "app", "codeplan-data"]) {
     const el = new El(id === "codeplan-data" ? "script" : "div", doc);
     if (id !== "codeplan-data" && !page.includes(`<div id="${id}"></div>`)) throw new Error(`no ${id}`);
@@ -451,6 +480,13 @@ export function openViewer(
     scrollTo: (_x: number, y: number) => void (scroll.y = y),
     setTimeout: (fn: () => void, ms: number) => (waiting.set(++last, { at: now + ms, fn }), last),
     clearTimeout: (id: number) => void waiting.delete(id),
+    ...(day !== undefined && {
+      Date: class extends Date {
+        constructor(...args: [] | [string | number]) {
+          super(args[0] ?? `${day}T12:00:00`);
+        }
+      },
+    }),
   };
   const wide = () => context.innerWidth >= 1366;
   doc.widthOf = (el) => (el.name === "main" ? context.innerWidth - (wide() ? (context.innerWidth >= 1440 ? 368 : 294) : 0) : 0);
