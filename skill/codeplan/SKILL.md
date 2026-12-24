@@ -24,7 +24,7 @@ to this file:
 - [plan file](docs/plan-file.md): every field of `plan.json`
 - [diagnostics](docs/diagnostics.md): every finding of `check` and its fix
 - [commands](docs/commands.md): commands, options and exit codes
-- [page](docs/page.md): what the page draws, the walk-through and themes
+- [page](docs/page.md): what the page draws, choosing, scenarios and themes
 - [draft](docs/draft.md): how `draft` proposes parts
 - [summary](docs/summary.md): the plan as Markdown and mermaid
 - [CI](docs/ci.md): a pull request workflow with `snapshot` and `report`
@@ -303,20 +303,25 @@ the key.
 
 ## Reading the page
 
-Open `docs/codeplan/codeplan.html` in a browser from disk. Parts are
-rectangles sized by their lines, inside zone frames; externals sit below.
-Lines with arrows are uses; dashed lines join scenario steps that have no
-use between them.
+Open `docs/codeplan/codeplan.html` in a browser from disk. The names of the
+tasks that are `doing` are at the top. Below them is a map with a box for
+each part, inside an area for each zone; a part with more lines has a larger
+box, but compare the line counts, not the boxes. Beside the map is a list of
+the tasks and the scenarios.
 
-To follow a scenario, choose it in the select box under the picture, then
-use the buttons or the Left and Right arrow keys; Esc closes it. The address
-fragment `#scenario=<id>&step=<k>` opens a step directly, which is useful
-for links. The theme button switches between `auto`, `light` and `dark`.
+The fill of a box tells the state of its part: `now` has a task that is
+`doing`, `next` one that is `todo`, `done` only tasks that are `done`, and
+`outside` none. The number on a box is the number of an open task. It can
+change when the status of any task changes, so name a task by its name when
+you write about it.
 
-Tasks are listed under the picture, each with its status and, when it has
-`makes`, how many of those files are there. Choosing a task highlights its
-parts and lists the files that are not there yet; `#task=<id>` opens one
-directly. See [page](docs/page.md).
+Choose a part to see its description, what it uses and what uses it; choose
+a task to see how many of the files in its `makes` are there and which are
+not. For a scenario, use `Previous` and `Next` or the Left and Right arrow
+keys. Esc ends the choice. The address fragments `#part=<id>`, `#task=<id>`
+and `#scenario=<id>&step=<k>` open these directly, which is useful for links.
+The theme button switches between `auto`, `light` and `dark`. See
+[page](docs/page.md).
 
 The page is generated. Never edit it by hand; change the plan file and run
 `update`.

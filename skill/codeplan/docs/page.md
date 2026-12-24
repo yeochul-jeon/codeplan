@@ -11,97 +11,143 @@ and `check` refuse to touch it.
 
 ## What it draws
 
-The page is a map with a list beside it; in a window narrower than 1366
+The page is a map with a list beside it. In a window narrower than 1366
 pixels the list is under the map.
 
-- One box for each part, on the map. It has the name (or the id when the
-  name is empty), the line count and the file count, and, where there is
-  room, sentences from `about` and the names of the parts that use it and
-  that it uses. A planned part has a dashed border and the word `planned`
-  in place of the counts. A name with no place to break that does not fit
-  ends in `…`; the pane described below shows it in full.
-- An area for each `zone`, with its name and line count, around the boxes
-  of the zone's parts. The zones with the most lines come first.
-- Over the map: the tasks that are `doing`, or the plan's name when there
-  are none, and a line with the number of tasks and of parts in each state.
-- Under the map: the total line and file counts, the number of orphans and
-  of unwatched files when there are any, and the open tasks that no part
-  has a place for.
+- Over the map: the names of the tasks that are `doing`, in the largest
+  letters on the page. When there is no such task, the name of the plan and
+  the first sentence of its `about` are there. The line below has the number
+  of tasks with each status and of parts in each state.
+- On the map: an area for each `zone`, with its name and line count, and in
+  it a box for each part. The zones with the most lines come first.
+- Under the map: the total line and file counts, the number of orphan and
+  of unwatched files when there are any, and the numbers of the open tasks
+  with no place on the map.
+- In the list: the tasks, the scenarios, and the whole `about` of the plan
+  when it is longer than its first sentence. What you choose is shown there
+  too, in the info pane.
 
-The page places the boxes when it opens, to fit the window. A part with
-more lines has a larger box, but the size follows the lines only roughly:
-the count says how many there are. Where the boxes are comes from the
-parts, their zones, names and counts, the number of tasks on each part, and
-the window. The status and the name of a task move nothing, and neither do
-`uses`, externals and scenarios. Another font can move the boxes a little,
-so two computers may show the map a little differently. Text from the plan
-file is always shown as text, never as HTML.
+A box has the name of the part, or the id when the name is empty, and its
+line and file counts. Where there is room it also has sentences from `about`
+and the names of the parts that use it and that it uses. When all parts of a
+zone, three or more, have names with the same first words, those are on a
+small line of its own where it fits. A planned part has a dashed border and the word
+`planned` in place of the counts. A name that does not fit ends in `…`; the
+info pane has all of it. Text from the plan file is always shown as text,
+never as HTML.
+
+An external has no box. Its name is shown where a part uses it, where a step
+of a scenario is at it, and where a text names it. An external that none of
+them names is not on the page.
+
+In a plan without tasks there are no states and no numbers. The areas of the
+zones have four colours, in turn, and the list has the zones and every step
+of every scenario.
+
+## Where the boxes are
+
+The page places the boxes when it opens and again when the window changes
+size. A part with more lines has a larger box, but only roughly: a small
+part still gets room for its name, and a part with many open tasks gets room
+for their numbers. Compare the line counts, not the boxes.
+
+The places come from the parts with their zones, names and line counts, from
+which parts are planned, from the number of tasks, in all and on each part,
+and from the window. The status and the name of a task move no box, and
+neither do `uses`, externals and scenarios. The widths of the letters count
+too, so two computers with different fonts can show the boxes in slightly
+different places.
 
 ## Tasks
 
-A box shows what the tasks on its part are doing. The tasks on a part are
-those that name it in `parts` and those with a file in `makes` that the
-part owns, or would own when the file is made.
+The tasks on a part are those that name it in `parts` and those with a path
+in `makes` that the part owns, or would own when the file is made. A box
+shows the state of its part:
 
-| State | The box |
-|---|---|
-| `now`: a task on it is `doing` | filled with the colour of the task |
-| `next`: none is `doing`, one is `todo` | a pale colour with a thick border |
-| `done`: all are `done` | grey, with a check mark |
-| `outside`: no task is on it | a thin border |
+| State | When | The box |
+|---|---|---|
+| `now` | a task on it is `doing` | filled with the colour of the task |
+| `next` | none is `doing` and one is `todo` | a pale colour with a thick border |
+| `done` | all tasks on it are `done` | grey, with a check mark |
+| `outside` | no task is on it | a thin border |
 
-Each task that is not done has a number: the `doing` tasks first, then the
-`todo` tasks, in plan file order. The number changes when another task
-starts or ends, so use the name of a task when you write or talk about it.
-The colour of a task comes from its place in the plan file and from its
-parts, not from its status. There are four colours, so two tasks can have
-the same one; the number tells them apart. A part with two or more open
-tasks has a cell for each of them. In a plan without tasks the boxes have no
-state, and the areas of the zones have the four colours instead.
+A part with two or more open tasks (`doing` or `todo`) has a cell for each
+of them. A task that is `done` is not shown on a box with an open task; the
+info pane of the part has it.
 
-The names of the `doing` tasks are at the top of the page. The list has
-those that found no room there, then the `todo` tasks, and then the `done`
-tasks, in a list that starts closed.
+Each open task has a number: first the `doing` tasks, then the `todo` tasks,
+each in plan file order. When the status of a task changes, the numbers of
+other tasks can change with it. In a commit, a review or a chat, write the
+name of the task, not its number.
+
+A task also has one of four colours. It comes from the order of the tasks in
+the plan file and from the parts they are on, so a change of status leaves
+it as it is. It can change when a task before it is added, removed or moved,
+or gets other parts. There are only four colours, so tasks can share one; the
+number tells them apart. A task never has the colour of the three nearest
+tasks before it in the plan file that share a part with it. A task with no
+place on the map is grey.
+
+When there are more `doing` tasks than fit over the map, the others come
+first in the list. Then come the `todo` tasks, and then the `done` tasks in
+a list that starts closed.
 
 ## Choosing
 
-A click on a box, a task or a scenario chooses it. A pane shows more about
-it, and the boxes that it has nothing to do with lose their colour. A click
-on the same thing again, Esc or `Close` ends the choice. One thing is
-chosen at a time.
+Click a box, a task or a scenario to choose it. The boxes it has to do with
+keep their colour, the others lose it, and the info pane opens. One thing is
+chosen at a time. Click it again, click `Close` or press Esc to end the
+choice.
 
-- A part: its counts, `about`, the parts and externals it uses, the parts
-  that use it, and its tasks. On the map, what it uses has a solid ring and
-  what uses it a dashed one. A use of itself is left out, and a repeated use
-  is shown once.
-- A task: its status, `<n> of <m> files` for the paths in `makes`, the
-  files that are not there yet, and its parts.
-- A scenario: see below.
+- A part: the pane has its counts, its state, its `about`, what it uses,
+  what uses it, and its tasks. On the map, a solid ring is around each part
+  it uses and a dashed one around each part that uses it. Where both are
+  true the ring is solid. A use of itself is left out, and a repeated use is
+  shown once.
+- A task: the pane has its status, `<n> of <m> files` for the paths in
+  `makes`, the files that are not there yet, and its parts.
+- A scenario: see the next section.
 
-## Walking through a scenario
+The names of parts and tasks in the pane are buttons that choose them. A
+list of seven or more starts closed. In a narrow window the pane is at the
+foot of the window.
+
+While nothing is chosen, the pointer on a box marks the rows of its open
+tasks, and the pointer on a task marks its boxes. The keyboard does the same:
+Tab goes from button to button and Enter chooses.
+
+## Stepping through a scenario
 
 Choosing a scenario opens its first step. The boxes of all its steps keep
-their colour and have the numbers of the steps, and the box of the present
-step has a ring. The pane has the text of the step, `<k>/<n> <place name>:
-<does>`, where each `{id}` in `does` is replaced by that part's or
-external's name, and a list of the steps that you can click. An external
-has no box; the pane says that it is outside the repository.
+their colour and have the numbers of the steps, and a ring is around the box
+of the present step. The pane has the text of the step, `<k>/<n> <place
+name>: <does>`, where each `{id}` in `does` is replaced by that part's or
+external's name, and a list of the steps that you can click. A step at an
+external has no ring; the pane says that it is outside the repository.
 
-`Previous` and `Next` move to the step before and after; they cannot be
-used at the first and last step. The Left and Right arrow keys do the same.
-Keys pressed with Alt, Ctrl or Meta are left to the browser. A scenario with
-no steps opens with a line saying so. Nothing moves on its own; when the box
-of a step is not all in view, the page scrolls to it at once.
+`Previous` and `Next` go to the step before and after; they cannot be used
+at the first and last step. The Left and Right arrow keys do the same. Keys
+pressed with Alt, Ctrl or Meta are left to the browser. A scenario with no
+steps opens with a line saying so. Nothing moves on its own; when the box of
+a step is not all in view, the page scrolls to it at once.
 
 ## The address
 
-The address carries what is chosen: `#scenario=<id>&step=<k>` (k starts at
-1), `#task=<id>` or `#part=<id>`. Changing it later chooses anew. The page
-reads the first of the keys `scenario`, `task` and `part` that is there and
-no other. An unknown id or key is ignored. A `step` that is missing or not
-a whole number from 1 to the number of steps opens step 1. Choosing
-replaces the address fragment without adding to the browser history, and
-ending the choice removes it.
+The address says what is chosen, so a link can open it:
+
+| Fragment | Opens |
+|---|---|
+| `#part=<id>` | the part |
+| `#task=<id>` | the task |
+| `#scenario=<id>&step=<k>` | step k of the scenario; the first step is 1 |
+| `#scenario=<id>` | the first step |
+
+A `step` that is not a whole number from 1 to the number of steps opens the
+first step. The page looks for the keys `scenario`, `task` and `part` in
+this order and reads only the first one that is there. An unknown id or key
+opens nothing. When the address of an open page changes, an unknown id or
+key changes nothing, and an address without a fragment ends the choice.
+Choosing changes the address and adds nothing to the browser history.
 
 ## Themes
 
@@ -109,7 +155,8 @@ A theme button beside the plan's name switches between `auto`, `light` and
 `dark`. `auto` follows the system setting. The choice is kept in the
 browser's local storage under `codeplan-theme`, so it is per browser, not
 in the page file. If the storage cannot be used, the page opens in `auto`
-and the button still works for that visit.
+and the button still works for that visit. Nothing else is kept: what is
+chosen is in the address alone.
 
 Every colour on the page is one of these tokens:
 

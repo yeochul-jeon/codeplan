@@ -3,9 +3,10 @@
 English · [한국어](README.ko.md)
 
 codeplan keeps a plan of a repository beside its code and writes a page that
-shows the parts, which parts use which, and scenarios through them. The page
-also lists the tasks written in the plan, each with its status and how many
-of the files it is to make are there. Once the plan file is out of date, the
+shows the tasks being done and a map of the parts they are on. Choose a part
+on the page to see which parts it uses and which use it, a task to see how
+many of the files it is to make are there, or a scenario to follow it through
+the parts. Once the plan file is out of date, the
 `check` command exits non-zero. `check` can run in CI, where it stops a pull
 request, or without CI, from a pre-push hook or on a schedule.
 
@@ -153,7 +154,7 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 
 ## Known limits
 
-- The lines between parts are the uses people wrote in the plan file. In
+- The uses on the page are the ones people wrote in the plan file. In
   `.java` files and in JS and TS files, when a file of one part imports a
   file of another part and the plan has no use of it, `check` says so in an
   info line. It does not read the imports of `.kt`, `.vue`, `.svelte` and
@@ -176,6 +177,14 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - The `codeplan.mjs` that added bold names, two-line names and zone colours
   in the raised picture writes every page differently, so `check` reports
   each page as outdated until you run `update`.
+- The `codeplan.mjs` that added the map of tasks writes every page
+  differently, so `check` reports each page as outdated until you run
+  `update`. The raised picture, zooming and the lines between parts are no
+  longer on the page; choose a part to see what it uses.
+- The page places the boxes in the browser, so another font or window size
+  can show them in other places.
+- An external that no part uses, no step is at and no text names is not on
+  the page.
 
 ## Developing codeplan
 

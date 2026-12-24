@@ -2,13 +2,14 @@
 
 [English](README.md) · 한국어
 
-codeplan은 저장소의 계획을 코드 옆에 두고, part와 어느 part가 어느 part를
-쓰는지, part를 거치는 scenario를 보여 주는 page를 씁니다. page는 계획에
-적은 task도 나열하고, task마다 상태와 만들 파일 가운데 있는 파일 수를
-보여 줍니다. 계획 파일이 최신
-상태가 아니면 `check` 명령이 0이 아닌 코드로 끝납니다. `check`는 CI에서
-돌려 pull request를 막을 수도 있고, CI 없이 pre-push 훅에서나 정해진
-주기로 돌릴 수도 있습니다.
+codeplan은 저장소의 계획을 코드 옆에 두고, 지금 하는 task와 그
+task가 걸린 part의 지도를 보여 주는 page를 씁니다. page에서
+part를 고르면 그 part가 쓰는 part와 그 part를 쓰는 part를,
+task를 고르면 만들 파일 가운데 있는 파일 수를 볼 수 있고,
+scenario를 고르면 part를 거쳐 따라갈 수 있습니다. 계획 파일이 최신
+상태가 아니면 `check` 명령이 0이 아닌 코드로 끝납니다. `check`는
+CI에서 돌려 pull request를 막을 수도 있고, CI 없이
+pre-push 훅에서나 정해진 주기로 돌릴 수도 있습니다.
 
 계획에는 두 가지 내용이 있습니다. 사람이 쓰는 것: 저장소를 part로 나눈
 것과 각 part의 이름과 설명, 어느 part가 어느 part를 쓰는지, part가 쓰는
@@ -155,7 +156,7 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 
 ## 알려진 제한
 
-- part 사이의 선은 사람이 계획 파일에 쓴 uses입니다. `.java` 파일과 JS·TS
+- page에 보이는 uses는 사람이 계획 파일에 쓴 것입니다. `.java` 파일과 JS·TS
   파일에서 한 part의 파일이 다른 part의 파일을 import하는데 계획에 use가
   없으면 `check`가 info 줄로 알립니다. `.kt`, `.vue`, `.svelte`, `.astro`
   파일의 import는 읽지 않습니다. 별칭은 `tsconfig.json`이나
@@ -175,6 +176,14 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - 이름 굵게, 두 줄 이름, 높이 그림의 zone 색을 더한 `codeplan.mjs`는 모든
   page를 다르게 쓰므로, `update`를 돌릴 때까지 `check`가 page마다
   outdated로 알립니다.
+- task의 지도를 더한 `codeplan.mjs`는 모든 page를 다르게 쓰므로,
+  `update`를 돌릴 때까지 `check`가 page마다 outdated로 알립니다. 높이 그림,
+  확대·축소, part 사이의 선은 이제 page에 없습니다. part를 고르면 무엇을
+  쓰는지 보입니다.
+- page는 상자를 브라우저에서 놓으므로, 글꼴이나 창 크기가 다르면 상자의
+  자리가 다를 수 있습니다.
+- 어느 part도 쓰지 않고, 어느 step의 자리도 아니고, 어느 글에도 나오지
+  않는 external은 page에 없습니다.
 
 ## codeplan 개발
 

@@ -148,7 +148,8 @@ made (`task-path-unowned`). A `doing` task gets no finding about its count.
 An info finding does not change an exit code.
 
 Tasks change nothing else: not the watch set, not which part owns a file,
-not the counts of a part, and not the layout of the page.
+not the counts of a part. On the page, how many tasks there are and which
+parts they are on can move the boxes; their status and names do not.
 
 ## Rules
 
@@ -167,7 +168,7 @@ not the counts of a part, and not the layout of the page.
 - An unknown key is an error, except `note`, which any object may have. The
   tool keeps `note` but does not read it.
 - There are no fields for position, size, shape or colour. The page works
-  them out from the counts and the structure.
+  them out from the counts, the structure and the tasks.
 
 ## Stamps
 
@@ -205,7 +206,7 @@ array of strings.
 ## References in text
 
 In `about` (top level, part, external), `why` and `does`, `{id}` names a part
-or external. The page shows the name in its place during a walk-through.
+or external. The page shows the name in its place.
 Only `{` + an id + `}` is a reference; other braces are plain text. Braces in
 `name`, `zone` and `note` are never references.
 
