@@ -43,7 +43,8 @@ node docs/codeplan/codeplan.mjs check
 ```
 
 The buttons `Map` and `Board` at the top of the page change the view. The
-board has the stage `New valves` with `1 of 2`.
+board has the stage `New valves` with `1 of 2`. `check` looks at the files and
+prints nothing of what is on the board; open the page to see it.
 
 Run `update` after every change to the file, and commit both files.
 
@@ -97,7 +98,7 @@ only.
 | `format` | yes | The number `1`. |
 | `source` | no | What this file was made from, for example `tools/work.csv`. The board shows it at the foot. Leave it out of a file that people write by hand. |
 | `stages` | yes | The stages, in the order the board shows them. May be empty. |
-| `questions` | no | What somebody has to decide. Remove a question when it is answered. |
+| `questions` | no | What somebody has to decide. |
 | `note` | no | A note for people. |
 
 ### Stage
@@ -134,6 +135,10 @@ only.
 | `blocks` | no | The ids of the items that wait for the answer. |
 | `note` | no | A note for people. |
 
+When a question is answered, remove it. The items that waited for it can then
+start, unless something else holds them up. When deciding was an item of its
+own, set that item to `done` too.
+
 - An id has the form of the ids of the plan file: lowercase ASCII letters,
   digits and hyphens, with no hyphen at the start or end. `s3-1` is an id,
   `S3.1` is not.
@@ -144,6 +149,8 @@ only.
   or `questions`, is the same as leaving the key out. `null` is an error.
 - An unknown key is an error, except `note`. The tool does not use the text
   of a `note`, but the page file holds it.
+- An item has no key for the person who does it. A `note` can say who, but the
+  board does not show it.
 
 `check` reports what is wrong; see [diagnostics](diagnostics.md).
 
@@ -243,6 +250,10 @@ node tools/progress.mjs > docs/codeplan/progress.json && node docs/codeplan/code
   `progress-repeated-id`.
 - When the script fails, `update` does not run, and the progress file is cut
   short. Run the script again before you commit.
+
+When the original is a text that no script can read, move the statuses to the
+progress file, and leave in the text only where they are now. When both have
+them and they differ, the tool does not notice.
 
 ## When a merge has a conflict
 
