@@ -13,9 +13,10 @@ import { planPath, readPlanFile, type PlanFile, type PlanPart } from "./plan.js"
 import { readSnapshot, reportText, snapshotText, takeSnapshot, type PageState, type Snapshot } from "./report.js";
 import { mapData } from "./mapdata.js";
 import { PAGE_MARK, pageHtml } from "./page.js";
+import { diagnoseProgress, progressPath, taskStates } from "./progress.js";
 import { cachedLines, judge } from "./stamp.js";
 import { mermaidText, summaryText } from "./summary.js";
-import { diagnosePlan, diagnostic, evidenceItems, planTasks, preparePlan, type Diagnostic, type EvidenceItem, type PlanTask } from "./validate.js";
+import { diagnosePlan, diagnostic, evidenceItems, isObj, planTasks, preparePlan, type Diagnostic, type EvidenceItem, type PlanTask, type Status } from "./validate.js";
 
 export interface RunResult {
   code: number;
@@ -78,6 +79,10 @@ Commands:
   stamps  Print each evidence entry as one JSON line with its state, a
           line and that line's stamp. Writes nothing.
   help    Show this text.
+
+When progress.json is beside plan.json, the status of a task is counted from
+the items of its stages. An error in it stops what an error in the plan
+stops; draft, history and stamps do not read it.
 
 Options:
   --repo <dir>        Repository to read (default: the current directory).
@@ -181,10 +186,19 @@ export function check(repo: string, page: "compare" | "skip" | "note" = "compare
     const jsImports = config.languages.includes("js") ? { files: 0, notResolved: 0 } : null;
     return { kind: "measured", config, plan: null, measured: [], measurement, diagnostics, tasks: [], excluded: 0, jsImports, stamped: [], page: notCompared };
   }
+  const progressFile = readPlanFile(repo, progressPath(config.home));
+  if (progressFile.kind === "not-json") return { kind: "error", message: progressFile.message };
   const prepared = preparePlan(file.value);
   const measurement = measure(repo, config, prepared.parts);
   const isFile = (path: string) => isPlainFile(repo, path);
-  const tasks = planTasks(prepared, isFile);
+  // The progress file is checked first: the statuses are counted from it, and
+  // the findings on the tasks go by them.
+  const progress = progressFile.kind === "json" ? progressFile.value : undefined;
+  const listed = isObj(file.value) && (!("tasks" in file.value) || Array.isArray(file.value.tasks));
+  const inProgress = progress === undefined ? [] : diagnoseProgress(progress, listed ? new Set(planTasks(prepared, isFile).map((t) => t.id)) : null);
+  const broken = inProgress.some((d) => d.severity === "error");
+  const states: Map<string, Status> = progress === undefined || broken ? new Map() : taskStates(progress);
+  const tasks = planTasks(prepared, isFile, states);
   // The line counts of evidence files that are not measured, each read once.
   const otherLines = new Map<string, number | null>();
   // A file of stamped evidence: one read for its count and lines.
@@ -219,7 +233,8 @@ export function check(repo: string, page: "compare" | "skip" | "note" = "compare
     imports:
       judged && config.languages.includes("java") ? importFacts(measurement.owners, measurement.java) : null,
     js,
-  });
+    progress: progress === undefined ? undefined : { broken, states },
+  }).concat(inProgress);
   const result = {
     kind: "measured" as const,
     config,
@@ -240,7 +255,7 @@ export function check(repo: string, page: "compare" | "skip" | "note" = "compare
   ) {
     return { ...result, page: notCompared };
   }
-  const bytes = Buffer.from(pageFor(config, file.value, measurement, tasks), "utf8");
+  const bytes = Buffer.from(pageFor(config, withStates(file.value, states), measurement, tasks, progress), "utf8");
   const current = place.kind === "page" && place.bytes.equals(bytes);
   const state = place.kind === "absent" ? "missing" : current ? "ok" : "outdated";
   return { ...result, page: { path: config.page, bytes, current, state } };
@@ -273,13 +288,20 @@ function readInputs(repo: string): { config: Config; file: Exclude<PlanFile, { k
     if (e instanceof SettingsError) return e.message;
     throw e;
   }
-  const file = readPlanFile(repo, config.home);
+  const file = readPlanFile(repo, planPath(config.home));
   return file.kind === "not-json" ? file.message : { config, file };
+}
+
+// The plan with the counted statuses, as the page gets it.
+function withStates(plan: unknown, states: Map<string, Status>): unknown {
+  if (states.size === 0) return plan;
+  const { tasks } = plan as { tasks: { id: string }[] };
+  return { ...(plan as object), tasks: tasks.map((t) => (states.has(t.id) ? { ...t, status: states.get(t.id) } : t)) };
 }
 
 // The page for a plan with no error diagnostic: every part is an object
 // with a proper id, name and paths, and was measured, in plan order.
-function pageFor(config: Config, plan: unknown, m: Measurement, tasks: PlanTask[]): string {
+function pageFor(config: Config, plan: unknown, m: Measurement, tasks: PlanTask[], progress: unknown): string {
   const { parts: planParts } = plan as { parts: PlanPart[] };
   const parts = m.parts.map((p) => ({ id: p.id, files: p.files, lines: p.lines }));
   return pageHtml({
@@ -293,6 +315,7 @@ function pageFor(config: Config, plan: unknown, m: Measurement, tasks: PlanTask[
     orphans: m.orphans,
     unwatched: m.unwatched.length,
     ...mapData(planParts, m, tasks, ownersIfMade(config, planParts)),
+    ...(progress !== undefined && { progress }),
   });
 }
 
@@ -308,7 +331,11 @@ function update(repo: string): RunResult {
   if (errors.length > 0) {
     let stderr = "";
     for (const d of errors) stderr += `${d.at}: ${d.code} [${d.severity}] ${d.message}\n`;
-    stderr += `update: the plan has errors, so ${page.path} was not written\n  fix: correct ${plan}, then run update again\n`;
+    // The place does not tell the file: plan.json can have a key "progress".
+    const inProgress = errors.filter((d) => d.code.startsWith("progress-")).length;
+    const files = [...(inProgress < errors.length ? [plan] : []), ...(inProgress > 0 ? [progressPath(config.home)] : [])].join(" and ");
+    const have = inProgress === 0 ? "the plan has" : `${files} ${inProgress < errors.length ? "have" : "has"}`;
+    stderr += `update: ${have} errors, so ${page.path} was not written\n  fix: correct ${files}, then run update again\n`;
     return { code: 2, stdout: "", stderr };
   }
   if (m.contested.length > 0) {
@@ -388,6 +415,12 @@ const FIXES: Record<string, string> = {
     "make the config valid JSON (comments and trailing commas are allowed), or correct the path in extends",
   "tsconfig-references-not-followed":
     "nothing has to change if no import path uses an alias of the referenced configs; otherwise write those paths or baseUrl in this config too",
+  "progress-shape":
+    "give the field at that place in progress.json the type and form of the progress format, or remove an unknown key",
+  "progress-repeated-id": "give each stage, item and question in progress.json an id of its own",
+  "progress-unknown-id": "name an existing item in after and blocks, and a task of the plan in task; or remove the id",
+  "progress-loop": "take entries out of after until these items can be put in an order",
+  "task-status-differs": "remove the status of the task from the plan file: its items give it",
 };
 
 const fixFor = (code: string, plan: string): string =>

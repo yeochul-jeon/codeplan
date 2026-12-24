@@ -1,0 +1,375 @@
+{
+ "made": "each command of runs with skill/codeplan/codeplan.mjs of commit e2e37b1, in this order, in a directory that holds files",
+ "repos": {
+  "bare": {
+   "files": {
+    "package.json": "x\n",
+    "src/one/a.ts": "x\nx\nx\n",
+    "docs/codeplan/plan.json": "{\"format\":1,\"name\":\"Bare\",\"about\":\"One part.\",\"parts\":[{\"id\":\"one\",\"name\":\"One\",\"about\":\"\",\"paths\":[\"src/one/**\"]}]}",
+    "records/1.json": "{\"snapshot\":1,\"rules\":1,\"config\":{\"languages\":[\"js\"],\"watch\":null,\"skip\":[],\"roots\":[],\"tests\":false},\"plan\":\"ok\",\"complete\":true,\"page\":\"ok\",\"parts\":[{\"id\":\"one\",\"paths\":[\"src/one/**\"],\"planned\":false,\"files\":1,\"lines\":10}],\"jsImports\":{\"files\":1,\"notResolved\":0,\"toCheck\":0},\"owned\":[{\"path\":\"src/one/a.ts\",\"part\":\"one\",\"pattern\":\"src/one/**\"}],\"orphans\":[],\"contested\":[],\"unwatched\":[],\"tasks\":[],\"diagnostics\":[]}",
+    "records/2.json": "{\n  \"snapshot\": 1,\n  \"rules\": 1,\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ],\n    \"watch\": null,\n    \"skip\": [],\n    \"roots\": [],\n    \"tests\": false\n  },\n  \"plan\": \"ok\",\n  \"complete\": true,\n  \"page\": \"ok\",\n  \"parts\": [\n    {\n      \"id\": \"one\",\n      \"paths\": [\n        \"src/one/**\"\n      ],\n      \"planned\": false,\n      \"files\": 1,\n      \"lines\": 3\n    }\n  ],\n  \"jsImports\": {\n    \"files\": 1,\n    \"notResolved\": 0,\n    \"toCheck\": 0\n  },\n  \"owned\": [\n    {\n      \"path\": \"src/one/a.ts\",\n      \"part\": \"one\",\n      \"pattern\": \"src/one/**\"\n    }\n  ],\n  \"orphans\": [],\n  \"contested\": [],\n  \"unwatched\": [],\n  \"tasks\": [],\n  \"diagnostics\": []\n}\n"
+   },
+   "page": "fc5c4fb1a4639f33b723da850cee698efc40e0fb0640105ea2ffdef8a7a75b1d",
+   "runs": [
+    {
+     "args": [
+      "check"
+     ],
+     "code": 1,
+     "stdout": "languages: js\nwatched files: 1\npart one: 1 files, 3 lines\ncheck: 0 orphan, 0 contested, 0 unwatched, 0 errors, 0 warnings, page outdated\n",
+     "stderr": "page outdated: docs/codeplan/codeplan.html differs from the page update would write now\n  fix: run update\n"
+    },
+    {
+     "args": [
+      "update"
+     ],
+     "code": 0,
+     "stdout": "update: wrote docs/codeplan/codeplan.html\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "update"
+     ],
+     "code": 0,
+     "stdout": "update: docs/codeplan/codeplan.html is up to date\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "check"
+     ],
+     "code": 0,
+     "stdout": "languages: js\nwatched files: 1\npart one: 1 files, 3 lines\ncheck: ok\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "check",
+      "--no-page"
+     ],
+     "code": 0,
+     "stdout": "languages: js\nwatched files: 1\npart one: 1 files, 3 lines\npage: not compared\ncheck: ok\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "summary"
+     ],
+     "code": 0,
+     "stdout": "# Bare\n\nOne part.\n\n## Parts\n\n| Part | Id | Zone | Files | Lines |\n|---|---|---|---|---|\n| One | one |  | 1 | 3 |\n\n### One\n\n## Diagram\n\n```mermaid\nflowchart LR\n  p0[\"One\"]\n```\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "summary",
+      "--mermaid"
+     ],
+     "code": 0,
+     "stdout": "flowchart LR\n  p0[\"One\"]\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "snapshot"
+     ],
+     "code": 0,
+     "stdout": "{\n  \"snapshot\": 1,\n  \"rules\": 1,\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ],\n    \"watch\": null,\n    \"skip\": [],\n    \"roots\": [],\n    \"tests\": false\n  },\n  \"plan\": \"ok\",\n  \"complete\": true,\n  \"page\": \"ok\",\n  \"parts\": [\n    {\n      \"id\": \"one\",\n      \"paths\": [\n        \"src/one/**\"\n      ],\n      \"planned\": false,\n      \"files\": 1,\n      \"lines\": 3\n    }\n  ],\n  \"jsImports\": {\n    \"files\": 1,\n    \"notResolved\": 0,\n    \"toCheck\": 0\n  },\n  \"owned\": [\n    {\n      \"path\": \"src/one/a.ts\",\n      \"part\": \"one\",\n      \"pattern\": \"src/one/**\"\n    }\n  ],\n  \"orphans\": [],\n  \"contested\": [],\n  \"unwatched\": [],\n  \"tasks\": [],\n  \"diagnostics\": []\n}\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "report"
+     ],
+     "code": 0,
+     "stdout": "## codeplan\n\ncheck: ok\n\n### JS and TS imports\n\n1 files read, 0 import paths not resolved, 0 imports to check.\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "stamps"
+     ],
+     "code": 0,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "draft"
+     ],
+     "code": 0,
+     "stdout": "{\n  \"plan\": {\n    \"format\": 1,\n    \"name\": \"\",\n    \"about\": \"\",\n    \"parts\": [\n      {\n        \"id\": \"src-one\",\n        \"name\": \"src-one\",\n        \"zone\": \"src\",\n        \"about\": \"\",\n        \"paths\": [\n          \"src/one/**\"\n        ]\n      }\n    ],\n    \"externals\": [],\n    \"scenarios\": []\n  },\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ]\n  },\n  \"measure\": {\n    \"parts\": [\n      {\n        \"id\": \"src-one\",\n        \"files\": 1,\n        \"lines\": 3\n      }\n    ],\n    \"files\": 1,\n    \"lines\": 3\n  },\n  \"sources\": {\n    \"languages\": \"detected\"\n  },\n  \"notes\": []\n}\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "report",
+      "--base",
+      "records/1.json"
+     ],
+     "code": 0,
+     "stdout": "## codeplan\n\ncheck: ok\n\n### JS and TS imports\n\n1 files read, 0 import paths not resolved, 0 imports to check. In the base: 1, 0, 0.\n\n### Changes\n\n| Part | Files | Lines | Change |\n|---|---|---|---|\n| one | 1 → 1 | 10 → 3 | changed |\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "history",
+      "records"
+     ],
+     "code": 0,
+     "stdout": "sha256 65caef7818d940edf95f1bfa09cf757618402b79f4fb050e83003ae78d295983",
+     "stderr": ""
+    }
+   ]
+  },
+  "quiet": {
+   "files": {
+    "package.json": "x\n",
+    "src/bake/oven.ts": "x\nx\nx\nx\nx\n",
+    "src/bake/dough.ts": "x\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\n",
+    "src/till/pay.ts": "x\nx\nx\n",
+    "src/till/bill.ts": "x\nx\nx\nx\nx\nx\nx\nx\nx\n",
+    "docs/codeplan/plan.json": "{\"format\":1,\"name\":\"Bakery\",\"about\":\"Bakes and sells. {bake} fills the shelf that {till} sells from.\",\"parts\":[{\"id\":\"bake\",\"name\":\"Oven room\",\"about\":\"Makes the bread.\",\"paths\":[\"src/bake/**\"],\"zone\":\"back\",\"uses\":[{\"to\":\"flour\",\"why\":\"to order flour\"}]},{\"id\":\"till\",\"name\":\"Till\",\"about\":\"Takes the money.\",\"paths\":[\"src/till/**\"],\"zone\":\"front\",\"uses\":[{\"to\":\"bake\",\"why\":\"to see the shelf\"}]}],\"externals\":[{\"id\":\"flour\",\"name\":\"Flour mill\",\"about\":\"Sends flour.\"}],\"scenarios\":[{\"id\":\"sale\",\"name\":\"One loaf\",\"steps\":[{\"at\":\"till\",\"does\":\"asks {bake} for a loaf\"},{\"at\":\"bake\",\"does\":\"gives it\"}]}],\"tasks\":[{\"id\":\"rye\",\"name\":\"Rye bread\",\"status\":\"doing\",\"parts\":[\"bake\"],\"makes\":[\"src/bake/rye.ts\"]},{\"id\":\"bills\",\"name\":\"Bills\",\"status\":\"done\",\"makes\":[\"src/till/bill.ts\"]},{\"id\":\"cards\",\"name\":\"Cards </script>\",\"status\":\"todo\",\"parts\":[\"till\",\"bake\"]},{\"id\":\"sign\",\"name\":\"\",\"status\":\"todo\",\"note\":\"a sign\"}]}",
+    "records/1.json": "{\"snapshot\":1,\"rules\":1,\"config\":{\"languages\":[\"js\"],\"watch\":null,\"skip\":[],\"roots\":[],\"tests\":false},\"plan\":\"ok\",\"complete\":true,\"page\":\"ok\",\"parts\":[{\"id\":\"bake\",\"paths\":[\"src/bake/**\"],\"planned\":false,\"files\":2,\"lines\":132},{\"id\":\"till\",\"paths\":[\"src/till/**\"],\"planned\":false,\"files\":2,\"lines\":12}],\"jsImports\":{\"files\":4,\"notResolved\":0,\"toCheck\":0},\"owned\":[{\"path\":\"src/bake/dough.ts\",\"part\":\"bake\",\"pattern\":\"src/bake/**\"},{\"path\":\"src/bake/oven.ts\",\"part\":\"bake\",\"pattern\":\"src/bake/**\"},{\"path\":\"src/till/bill.ts\",\"part\":\"till\",\"pattern\":\"src/till/**\"},{\"path\":\"src/till/pay.ts\",\"part\":\"till\",\"pattern\":\"src/till/**\"}],\"orphans\":[],\"contested\":[],\"unwatched\":[],\"tasks\":[{\"id\":\"rye\",\"status\":\"todo\",\"makes\":[\"src/bake/rye.ts\"],\"missing\":[\"src/bake/rye.ts\"]},{\"id\":\"bills\",\"status\":\"done\",\"makes\":[\"src/till/bill.ts\"],\"missing\":[]},{\"id\":\"cards\",\"status\":\"todo\",\"makes\":[],\"missing\":[]},{\"id\":\"sign\",\"status\":\"todo\",\"makes\":[],\"missing\":[]}],\"diagnostics\":[]}",
+    "records/2.json": "{\n  \"snapshot\": 1,\n  \"rules\": 1,\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ],\n    \"watch\": null,\n    \"skip\": [],\n    \"roots\": [],\n    \"tests\": false\n  },\n  \"plan\": \"ok\",\n  \"complete\": true,\n  \"page\": \"ok\",\n  \"parts\": [\n    {\n      \"id\": \"bake\",\n      \"paths\": [\n        \"src/bake/**\"\n      ],\n      \"planned\": false,\n      \"files\": 2,\n      \"lines\": 125\n    },\n    {\n      \"id\": \"till\",\n      \"paths\": [\n        \"src/till/**\"\n      ],\n      \"planned\": false,\n      \"files\": 2,\n      \"lines\": 12\n    }\n  ],\n  \"jsImports\": {\n    \"files\": 4,\n    \"notResolved\": 0,\n    \"toCheck\": 0\n  },\n  \"owned\": [\n    {\n      \"path\": \"src/bake/dough.ts\",\n      \"part\": \"bake\",\n      \"pattern\": \"src/bake/**\"\n    },\n    {\n      \"path\": \"src/bake/oven.ts\",\n      \"part\": \"bake\",\n      \"pattern\": \"src/bake/**\"\n    },\n    {\n      \"path\": \"src/till/bill.ts\",\n      \"part\": \"till\",\n      \"pattern\": \"src/till/**\"\n    },\n    {\n      \"path\": \"src/till/pay.ts\",\n      \"part\": \"till\",\n      \"pattern\": \"src/till/**\"\n    }\n  ],\n  \"orphans\": [],\n  \"contested\": [],\n  \"unwatched\": [],\n  \"tasks\": [\n    {\n      \"id\": \"rye\",\n      \"status\": \"doing\",\n      \"makes\": [\n        \"src/bake/rye.ts\"\n      ],\n      \"missing\": [\n        \"src/bake/rye.ts\"\n      ]\n    },\n    {\n      \"id\": \"bills\",\n      \"status\": \"done\",\n      \"makes\": [\n        \"src/till/bill.ts\"\n      ],\n      \"missing\": []\n    },\n    {\n      \"id\": \"cards\",\n      \"status\": \"todo\",\n      \"makes\": [],\n      \"missing\": []\n    },\n    {\n      \"id\": \"sign\",\n      \"status\": \"todo\",\n      \"makes\": [],\n      \"missing\": []\n    }\n  ],\n  \"diagnostics\": []\n}\n"
+   },
+   "page": "c09cff203e3a44748015a335f4d53a5ea973ee32455cde3dfeac0924fcf816af",
+   "runs": [
+    {
+     "args": [
+      "check"
+     ],
+     "code": 1,
+     "stdout": "languages: js\nwatched files: 4\npart bake: 2 files, 125 lines\npart till: 2 files, 12 lines\ncheck: 0 orphan, 0 contested, 0 unwatched, 0 errors, 0 warnings, page outdated\n",
+     "stderr": "page outdated: docs/codeplan/codeplan.html differs from the page update would write now\n  fix: run update\n"
+    },
+    {
+     "args": [
+      "update"
+     ],
+     "code": 0,
+     "stdout": "update: wrote docs/codeplan/codeplan.html\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "update"
+     ],
+     "code": 0,
+     "stdout": "update: docs/codeplan/codeplan.html is up to date\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "check"
+     ],
+     "code": 0,
+     "stdout": "languages: js\nwatched files: 4\npart bake: 2 files, 125 lines\npart till: 2 files, 12 lines\ncheck: ok\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "check",
+      "--no-page"
+     ],
+     "code": 0,
+     "stdout": "languages: js\nwatched files: 4\npart bake: 2 files, 125 lines\npart till: 2 files, 12 lines\npage: not compared\ncheck: ok\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "summary"
+     ],
+     "code": 0,
+     "stdout": "# Bakery\n\nBakes and sells. **Oven room** fills the shelf that **Till** sells from.\n\n## Parts\n\n| Part | Id | Zone | Files | Lines |\n|---|---|---|---|---|\n| Oven room | bake | back | 2 | 125 |\n| Till | till | front | 2 | 12 |\n\n### Oven room\n\nMakes the bread.\n\nUses:\n\n- **Flour mill**: to order flour\n\n### Till\n\nTakes the money.\n\nUses:\n\n- **Oven room**: to see the shelf\n\n## Externals\n\n| External | Id | About |\n|---|---|---|\n| Flour mill | flour | Sends flour. |\n\n## Scenarios\n\n### One loaf\n\n1. **Till**: asks **Oven room** for a loaf\n2. **Oven room**: gives it\n\n## Tasks\n\n| Task | Id | Status | Files | Parts |\n|---|---|---|---|---|\n| Rye bread | rye | doing | 0 of 1 | Oven room |\n| Bills | bills | done | 1 of 1 |  |\n| Cards \\</script\\> | cards | todo |  | Till, Oven room |\n| sign | sign | todo |  |  |\n\n## Diagram\n\n```mermaid\nflowchart LR\n  subgraph z0[\"back\"]\n    p0[\"Oven room\"]\n  end\n  subgraph z1[\"front\"]\n    p1[\"Till\"]\n  end\n  x0[(\"Flour mill\")]\n  p0 -->|\"to order flour\"| x0\n  p1 -->|\"to see the shelf\"| p0\n```\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "summary",
+      "--mermaid"
+     ],
+     "code": 0,
+     "stdout": "flowchart LR\n  subgraph z0[\"back\"]\n    p0[\"Oven room\"]\n  end\n  subgraph z1[\"front\"]\n    p1[\"Till\"]\n  end\n  x0[(\"Flour mill\")]\n  p0 -->|\"to order flour\"| x0\n  p1 -->|\"to see the shelf\"| p0\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "snapshot"
+     ],
+     "code": 0,
+     "stdout": "{\n  \"snapshot\": 1,\n  \"rules\": 1,\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ],\n    \"watch\": null,\n    \"skip\": [],\n    \"roots\": [],\n    \"tests\": false\n  },\n  \"plan\": \"ok\",\n  \"complete\": true,\n  \"page\": \"ok\",\n  \"parts\": [\n    {\n      \"id\": \"bake\",\n      \"paths\": [\n        \"src/bake/**\"\n      ],\n      \"planned\": false,\n      \"files\": 2,\n      \"lines\": 125\n    },\n    {\n      \"id\": \"till\",\n      \"paths\": [\n        \"src/till/**\"\n      ],\n      \"planned\": false,\n      \"files\": 2,\n      \"lines\": 12\n    }\n  ],\n  \"jsImports\": {\n    \"files\": 4,\n    \"notResolved\": 0,\n    \"toCheck\": 0\n  },\n  \"owned\": [\n    {\n      \"path\": \"src/bake/dough.ts\",\n      \"part\": \"bake\",\n      \"pattern\": \"src/bake/**\"\n    },\n    {\n      \"path\": \"src/bake/oven.ts\",\n      \"part\": \"bake\",\n      \"pattern\": \"src/bake/**\"\n    },\n    {\n      \"path\": \"src/till/bill.ts\",\n      \"part\": \"till\",\n      \"pattern\": \"src/till/**\"\n    },\n    {\n      \"path\": \"src/till/pay.ts\",\n      \"part\": \"till\",\n      \"pattern\": \"src/till/**\"\n    }\n  ],\n  \"orphans\": [],\n  \"contested\": [],\n  \"unwatched\": [],\n  \"tasks\": [\n    {\n      \"id\": \"rye\",\n      \"status\": \"doing\",\n      \"makes\": [\n        \"src/bake/rye.ts\"\n      ],\n      \"missing\": [\n        \"src/bake/rye.ts\"\n      ]\n    },\n    {\n      \"id\": \"bills\",\n      \"status\": \"done\",\n      \"makes\": [\n        \"src/till/bill.ts\"\n      ],\n      \"missing\": []\n    },\n    {\n      \"id\": \"cards\",\n      \"status\": \"todo\",\n      \"makes\": [],\n      \"missing\": []\n    },\n    {\n      \"id\": \"sign\",\n      \"status\": \"todo\",\n      \"makes\": [],\n      \"missing\": []\n    }\n  ],\n  \"diagnostics\": []\n}\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "report"
+     ],
+     "code": 0,
+     "stdout": "## codeplan\n\ncheck: ok\n\n### Tasks\n\n| Task | Status | Files |\n|---|---|---|\n| rye | doing | 0 of 1 |\n| bills | done | 1 of 1 |\n| cards | todo |  |\n| sign | todo |  |\n\n### JS and TS imports\n\n4 files read, 0 import paths not resolved, 0 imports to check.\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "stamps"
+     ],
+     "code": 0,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "draft"
+     ],
+     "code": 0,
+     "stdout": "{\n  \"plan\": {\n    \"format\": 1,\n    \"name\": \"\",\n    \"about\": \"\",\n    \"parts\": [\n      {\n        \"id\": \"src-bake\",\n        \"name\": \"src-bake\",\n        \"zone\": \"src\",\n        \"about\": \"\",\n        \"paths\": [\n          \"src/bake/**\"\n        ]\n      },\n      {\n        \"id\": \"src-till\",\n        \"name\": \"src-till\",\n        \"zone\": \"src\",\n        \"about\": \"\",\n        \"paths\": [\n          \"src/till/**\"\n        ]\n      }\n    ],\n    \"externals\": [],\n    \"scenarios\": []\n  },\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ]\n  },\n  \"measure\": {\n    \"parts\": [\n      {\n        \"id\": \"src-bake\",\n        \"files\": 2,\n        \"lines\": 125\n      },\n      {\n        \"id\": \"src-till\",\n        \"files\": 2,\n        \"lines\": 12\n      }\n    ],\n    \"files\": 4,\n    \"lines\": 137\n  },\n  \"sources\": {\n    \"languages\": \"detected\"\n  },\n  \"notes\": []\n}\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "report",
+      "--base",
+      "records/1.json"
+     ],
+     "code": 0,
+     "stdout": "## codeplan\n\ncheck: ok\n\n### Tasks\n\n| Task | Status | Files |\n|---|---|---|\n| rye | doing | 0 of 1 |\n| bills | done | 1 of 1 |\n| cards | todo |  |\n| sign | todo |  |\n\n### JS and TS imports\n\n4 files read, 0 import paths not resolved, 0 imports to check. In the base: 4, 0, 0.\n\n### Changes\n\n| Part | Files | Lines | Change |\n|---|---|---|---|\n| bake | 2 → 2 | 132 → 125 | changed |\n\n| Task | Status | Files | Change |\n|---|---|---|---|\n| rye | todo → doing | 0 of 1 → 0 of 1 | changed |\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "history",
+      "records"
+     ],
+     "code": 0,
+     "stdout": "sha256 7b1718c49a581483b9a57aeaeed7360fa462d4b678f85f119999c0804c496f77",
+     "stderr": ""
+    }
+   ]
+  },
+  "noisy": {
+   "files": {
+    "package.json": "x\n",
+    "src/pond/fish.ts": "import { rain } from \"../sky/rain\";\nexport const fish = rain;\n",
+    "src/sky/rain.ts": "export const rain = 1;\n",
+    "src/lost.ts": "x\nx\n",
+    "tools/net.js": "x\nx\nx\nx\n",
+    "codeplan.json": "{\"watch\":[\"src/**\"]}",
+    "docs/codeplan/plan.json": "{\"format\":1,\"name\":\"\",\"about\":\"\",\"parts\":[{\"id\":\"pond\",\"name\":\"Pond\",\"about\":\"See {frog}.\",\"paths\":[\"src/pond/**\"],\"start\":\"src/pond/none.ts\"},{\"id\":\"sky\",\"name\":\"Sky\",\"about\":\"\",\"paths\":[\"src/sky/**\"],\"uses\":[{\"to\":\"sky\",\"evidence\":[\"src/sky/rain.ts:1#00000000\",\"src/sky/rain.ts:9\",\"here\"]}]},{\"id\":\"bank\",\"name\":\"Bank\",\"about\":\"\",\"paths\":[\"src/bank/**\"]},{\"id\":\"reeds\",\"name\":\"Reeds\",\"about\":\"\",\"paths\":[\"src/reeds/**\"],\"planned\":true}],\"externals\":[{\"id\":\"moon\",\"name\":\"Moon\",\"about\":\"\"}],\"scenarios\":[{\"id\":\"dusk\",\"name\":\"Dusk\",\"steps\":[{\"at\":\"pond\",\"does\":\"\"},{\"at\":\"sky\",\"does\":\"\"}]},{\"id\":\"dawn\",\"name\":\"Dawn\",\"steps\":[]}],\"tasks\":[{\"id\":\"ice\",\"name\":\"Ice\",\"status\":\"done\",\"parts\":[\"reeds\"],\"makes\":[\"src/pond/ice.ts\",\"src/sky/rain.ts\"]},{\"id\":\"wind\",\"name\":\"Wind\",\"status\":\"todo\",\"makes\":[\"src/sky/rain.ts\",\"src/wind.ts\"]}]}",
+    "records/1.json": "{\"snapshot\":1,\"rules\":1,\"config\":{\"languages\":[\"js\"],\"watch\":[\"src/**\"],\"skip\":[],\"roots\":[],\"tests\":false},\"plan\":\"ok\",\"complete\":true,\"page\":\"ok\",\"parts\":[{\"id\":\"pond\",\"paths\":[\"src/pond/**\"],\"planned\":false,\"files\":1,\"lines\":9},{\"id\":\"sky\",\"paths\":[\"src/sky/**\"],\"planned\":false,\"files\":1,\"lines\":1},{\"id\":\"bank\",\"paths\":[\"src/bank/**\"],\"planned\":false,\"files\":0,\"lines\":0},{\"id\":\"reeds\",\"paths\":[\"src/reeds/**\"],\"planned\":true,\"files\":0,\"lines\":0}],\"jsImports\":{\"files\":2,\"notResolved\":0,\"toCheck\":0},\"stampEntries\":{\"entries\":1,\"elsewhere\":0,\"differs\":1,\"noLine\":0,\"noFile\":0},\"owned\":[{\"path\":\"src/pond/fish.ts\",\"part\":\"pond\",\"pattern\":\"src/pond/**\"},{\"path\":\"src/sky/rain.ts\",\"part\":\"sky\",\"pattern\":\"src/sky/**\"}],\"orphans\":[\"src/lost.ts\"],\"contested\":[],\"unwatched\":[\"tools/net.js\"],\"tasks\":[{\"id\":\"ice\",\"status\":\"todo\",\"makes\":[\"src/pond/ice.ts\",\"src/sky/rain.ts\"],\"missing\":[\"src/pond/ice.ts\"]},{\"id\":\"wind\",\"status\":\"todo\",\"makes\":[\"src/sky/rain.ts\",\"src/wind.ts\"],\"missing\":[\"src/wind.ts\"]}],\"diagnostics\":[{\"at\":\"parts[0].about\",\"code\":\"unknown-reference\",\"severity\":\"warning\",\"message\":\"part \\\"pond\\\": {frog} names no part or external\",\"fix\":\"write the id of an existing part or external in the braces\"},{\"at\":\"parts[0].start\",\"code\":\"start-missing\",\"severity\":\"warning\",\"message\":\"part \\\"pond\\\": src/pond/none.ts is not a file in the repository\",\"fix\":\"point start at a file in the repository\"},{\"at\":\"parts[0].uses\",\"code\":\"import-without-use\",\"severity\":\"info\",\"message\":\"part \\\"pond\\\": files of this part import files of part \\\"sky\\\" and the plan has no use of it, for example src/pond/fish.ts\",\"fix\":\"add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\"},{\"at\":\"parts[1].uses[0].to\",\"code\":\"self-use\",\"severity\":\"warning\",\"message\":\"part \\\"sky\\\": the part uses itself\",\"fix\":\"remove the use of the part itself\"},{\"at\":\"parts[1].uses[0].evidence[0]\",\"code\":\"evidence-stamp-differs\",\"severity\":\"info\",\"message\":\"part \\\"sky\\\": the line of evidence \\\"src/sky/rain.ts:1#00000000\\\" does not have its stamp\",\"fix\":\"read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\",\"entry\":{\"part\":\"sky\",\"to\":\"sky\",\"evidence\":\"src/sky/rain.ts:1#00000000\"}},{\"at\":\"parts[1].uses[0].evidence[1]\",\"code\":\"evidence-no-line\",\"severity\":\"info\",\"message\":\"part \\\"sky\\\": the file of evidence \\\"src/sky/rain.ts:9\\\" does not have that line\",\"fix\":\"write the line that shows the use as the file is now, or remove the evidence\"},{\"at\":\"parts[1].uses[0].evidence[2]\",\"code\":\"evidence-not-read\",\"severity\":\"info\",\"message\":\"part \\\"sky\\\": evidence \\\"here\\\" is not written as file:line\",\"fix\":\"write the evidence as a path from the repository root, a colon and a line number of 1 or more\"},{\"at\":\"parts[2].paths\",\"code\":\"empty-part\",\"severity\":\"warning\",\"message\":\"part \\\"bank\\\": its paths match no watched file\",\"fix\":\"correct the part's paths so they match files, or remove the part\"},{\"at\":\"externals[0]\",\"code\":\"unused-external\",\"severity\":\"warning\",\"message\":\"external \\\"moon\\\": no use or step names it\",\"fix\":\"name the external in a use or a step, or remove it\"},{\"at\":\"scenarios[0].steps[1].at\",\"code\":\"gap-in-scenario\",\"severity\":\"warning\",\"message\":\"scenario \\\"dusk\\\": no use links \\\"pond\\\" and \\\"sky\\\" in either direction\",\"fix\":\"add a use between the two steps' parts, or a step between them\"},{\"at\":\"scenarios[1].steps\",\"code\":\"short-scenario\",\"severity\":\"warning\",\"message\":\"scenario \\\"dawn\\\": a scenario needs two steps or more\",\"fix\":\"give the scenario two steps or more\"},{\"at\":\"tasks[0].status\",\"code\":\"task-done-missing\",\"severity\":\"info\",\"message\":\"task \\\"ice\\\": the status is done and 1 of 2 files in `makes` are in the repository\",\"fix\":\"make the files that are not there, take them out of makes, or set the status the task has now\"},{\"at\":\"tasks[1].status\",\"code\":\"task-todo-has-files\",\"severity\":\"info\",\"message\":\"task \\\"wind\\\": the status is todo and 1 of 2 files in `makes` are already in the repository\",\"fix\":\"nothing has to change; if the files are not what this task makes, correct makes\"},{\"at\":\"tasks[1].makes[1]\",\"code\":\"task-path-unowned\",\"severity\":\"info\",\"message\":\"task \\\"wind\\\": src/wind.ts would be a watched file that no part owns\",\"fix\":\"add a pattern for the path to a part's paths, or correct the path in makes\"}]}",
+    "records/2.json": "{\n  \"snapshot\": 1,\n  \"rules\": 1,\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ],\n    \"watch\": [\n      \"src/**\"\n    ],\n    \"skip\": [],\n    \"roots\": [],\n    \"tests\": false\n  },\n  \"plan\": \"ok\",\n  \"complete\": true,\n  \"page\": \"ok\",\n  \"parts\": [\n    {\n      \"id\": \"pond\",\n      \"paths\": [\n        \"src/pond/**\"\n      ],\n      \"planned\": false,\n      \"files\": 1,\n      \"lines\": 2\n    },\n    {\n      \"id\": \"sky\",\n      \"paths\": [\n        \"src/sky/**\"\n      ],\n      \"planned\": false,\n      \"files\": 1,\n      \"lines\": 1\n    },\n    {\n      \"id\": \"bank\",\n      \"paths\": [\n        \"src/bank/**\"\n      ],\n      \"planned\": false,\n      \"files\": 0,\n      \"lines\": 0\n    },\n    {\n      \"id\": \"reeds\",\n      \"paths\": [\n        \"src/reeds/**\"\n      ],\n      \"planned\": true,\n      \"files\": 0,\n      \"lines\": 0\n    }\n  ],\n  \"jsImports\": {\n    \"files\": 2,\n    \"notResolved\": 0,\n    \"toCheck\": 0\n  },\n  \"stampEntries\": {\n    \"entries\": 1,\n    \"elsewhere\": 0,\n    \"differs\": 1,\n    \"noLine\": 0,\n    \"noFile\": 0\n  },\n  \"owned\": [\n    {\n      \"path\": \"src/pond/fish.ts\",\n      \"part\": \"pond\",\n      \"pattern\": \"src/pond/**\"\n    },\n    {\n      \"path\": \"src/sky/rain.ts\",\n      \"part\": \"sky\",\n      \"pattern\": \"src/sky/**\"\n    }\n  ],\n  \"orphans\": [\n    \"src/lost.ts\"\n  ],\n  \"contested\": [],\n  \"unwatched\": [\n    \"tools/net.js\"\n  ],\n  \"tasks\": [\n    {\n      \"id\": \"ice\",\n      \"status\": \"done\",\n      \"makes\": [\n        \"src/pond/ice.ts\",\n        \"src/sky/rain.ts\"\n      ],\n      \"missing\": [\n        \"src/pond/ice.ts\"\n      ]\n    },\n    {\n      \"id\": \"wind\",\n      \"status\": \"todo\",\n      \"makes\": [\n        \"src/sky/rain.ts\",\n        \"src/wind.ts\"\n      ],\n      \"missing\": [\n        \"src/wind.ts\"\n      ]\n    }\n  ],\n  \"diagnostics\": [\n    {\n      \"at\": \"parts[0].about\",\n      \"code\": \"unknown-reference\",\n      \"severity\": \"warning\",\n      \"message\": \"part \\\"pond\\\": {frog} names no part or external\",\n      \"fix\": \"write the id of an existing part or external in the braces\"\n    },\n    {\n      \"at\": \"parts[0].start\",\n      \"code\": \"start-missing\",\n      \"severity\": \"warning\",\n      \"message\": \"part \\\"pond\\\": src/pond/none.ts is not a file in the repository\",\n      \"fix\": \"point start at a file in the repository\"\n    },\n    {\n      \"at\": \"parts[0].uses\",\n      \"code\": \"import-without-use\",\n      \"severity\": \"info\",\n      \"message\": \"part \\\"pond\\\": files of this part import files of part \\\"sky\\\" and the plan has no use of it, for example src/pond/fish.ts\",\n      \"fix\": \"add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\"\n    },\n    {\n      \"at\": \"parts[1].uses[0].to\",\n      \"code\": \"self-use\",\n      \"severity\": \"warning\",\n      \"message\": \"part \\\"sky\\\": the part uses itself\",\n      \"fix\": \"remove the use of the part itself\"\n    },\n    {\n      \"at\": \"parts[1].uses[0].evidence[0]\",\n      \"code\": \"evidence-stamp-differs\",\n      \"severity\": \"info\",\n      \"message\": \"part \\\"sky\\\": the line of evidence \\\"src/sky/rain.ts:1#00000000\\\" does not have its stamp\",\n      \"fix\": \"read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\",\n      \"entry\": {\n        \"part\": \"sky\",\n        \"to\": \"sky\",\n        \"evidence\": \"src/sky/rain.ts:1#00000000\"\n      }\n    },\n    {\n      \"at\": \"parts[1].uses[0].evidence[1]\",\n      \"code\": \"evidence-no-line\",\n      \"severity\": \"info\",\n      \"message\": \"part \\\"sky\\\": the file of evidence \\\"src/sky/rain.ts:9\\\" does not have that line\",\n      \"fix\": \"write the line that shows the use as the file is now, or remove the evidence\"\n    },\n    {\n      \"at\": \"parts[1].uses[0].evidence[2]\",\n      \"code\": \"evidence-not-read\",\n      \"severity\": \"info\",\n      \"message\": \"part \\\"sky\\\": evidence \\\"here\\\" is not written as file:line\",\n      \"fix\": \"write the evidence as a path from the repository root, a colon and a line number of 1 or more\"\n    },\n    {\n      \"at\": \"parts[2].paths\",\n      \"code\": \"empty-part\",\n      \"severity\": \"warning\",\n      \"message\": \"part \\\"bank\\\": its paths match no watched file\",\n      \"fix\": \"correct the part's paths so they match files, or remove the part\"\n    },\n    {\n      \"at\": \"externals[0]\",\n      \"code\": \"unused-external\",\n      \"severity\": \"warning\",\n      \"message\": \"external \\\"moon\\\": no use or step names it\",\n      \"fix\": \"name the external in a use or a step, or remove it\"\n    },\n    {\n      \"at\": \"scenarios[0].steps[1].at\",\n      \"code\": \"gap-in-scenario\",\n      \"severity\": \"warning\",\n      \"message\": \"scenario \\\"dusk\\\": no use links \\\"pond\\\" and \\\"sky\\\" in either direction\",\n      \"fix\": \"add a use between the two steps' parts, or a step between them\"\n    },\n    {\n      \"at\": \"scenarios[1].steps\",\n      \"code\": \"short-scenario\",\n      \"severity\": \"warning\",\n      \"message\": \"scenario \\\"dawn\\\": a scenario needs two steps or more\",\n      \"fix\": \"give the scenario two steps or more\"\n    },\n    {\n      \"at\": \"tasks[0].status\",\n      \"code\": \"task-done-missing\",\n      \"severity\": \"info\",\n      \"message\": \"task \\\"ice\\\": the status is done and 1 of 2 files in `makes` are in the repository\",\n      \"fix\": \"make the files that are not there, take them out of makes, or set the status the task has now\"\n    },\n    {\n      \"at\": \"tasks[1].status\",\n      \"code\": \"task-todo-has-files\",\n      \"severity\": \"info\",\n      \"message\": \"task \\\"wind\\\": the status is todo and 1 of 2 files in `makes` are already in the repository\",\n      \"fix\": \"nothing has to change; if the files are not what this task makes, correct makes\"\n    },\n    {\n      \"at\": \"tasks[1].makes[1]\",\n      \"code\": \"task-path-unowned\",\n      \"severity\": \"info\",\n      \"message\": \"task \\\"wind\\\": src/wind.ts would be a watched file that no part owns\",\n      \"fix\": \"add a pattern for the path to a part's paths, or correct the path in makes\"\n    }\n  ]\n}\n"
+   },
+   "page": "dd0f2963acfa66ed6f39ac4542ac02b94b2c8b31bc3957b40e17b49d440c18bb",
+   "runs": [
+    {
+     "args": [
+      "check"
+     ],
+     "code": 1,
+     "stdout": "languages: js\nwatched files: 3\npart pond: 1 files, 2 lines\npart sky: 1 files, 1 lines\npart bank: 0 files, 0 lines\npart reeds: 0 files, 0 lines\ncheck: 1 orphan, 0 contested, 1 unwatched, 0 errors, 7 warnings, page outdated\n",
+     "stderr": "orphan files: no part owns them (1)\n  fix: add a pattern to a part's paths in docs/codeplan/plan.json, or list them under skip in codeplan.json\n  src/lost.ts\nunwatched files: code outside the watch set (1)\n  fix: add a pattern for them under watch, or under skip, in codeplan.json\n  tools/net.js\npage outdated: docs/codeplan/codeplan.html differs from the page update would write now\n  fix: run update\nparts[0].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\nparts[0].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\nparts[0].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\nparts[1].uses[0].to: self-use [warning] part \"sky\": the part uses itself\nparts[1].uses[0].evidence[0]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1#00000000\" does not have its stamp\nparts[1].uses[0].evidence[1]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\nparts[1].uses[0].evidence[2]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\nparts[2].paths: empty-part [warning] part \"bank\": its paths match no watched file\nexternals[0]: unused-external [warning] external \"moon\": no use or step names it\nscenarios[0].steps[1].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\nscenarios[1].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\ntasks[0].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in `makes` are in the repository\ntasks[1].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in `makes` are already in the repository\ntasks[1].makes[1]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n  fix: unknown-reference: write the id of an existing part or external in the braces\n  fix: start-missing: point start at a file in the repository\n  fix: import-without-use: add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\n  fix: self-use: remove the use of the part itself\n  fix: evidence-stamp-differs: read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\n  fix: evidence-no-line: write the line that shows the use as the file is now, or remove the evidence\n  fix: evidence-not-read: write the evidence as a path from the repository root, a colon and a line number of 1 or more\n  fix: empty-part: correct the part's paths so they match files, or remove the part\n  fix: unused-external: name the external in a use or a step, or remove it\n  fix: gap-in-scenario: add a use between the two steps' parts, or a step between them\n  fix: short-scenario: give the scenario two steps or more\n  fix: task-done-missing: make the files that are not there, take them out of makes, or set the status the task has now\n  fix: task-todo-has-files: nothing has to change; if the files are not what this task makes, correct makes\n  fix: task-path-unowned: add a pattern for the path to a part's paths, or correct the path in makes\n"
+    },
+    {
+     "args": [
+      "update"
+     ],
+     "code": 0,
+     "stdout": "update: wrote docs/codeplan/codeplan.html\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "update"
+     ],
+     "code": 0,
+     "stdout": "update: docs/codeplan/codeplan.html is up to date\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "check"
+     ],
+     "code": 1,
+     "stdout": "languages: js\nwatched files: 3\npart pond: 1 files, 2 lines\npart sky: 1 files, 1 lines\npart bank: 0 files, 0 lines\npart reeds: 0 files, 0 lines\ncheck: 1 orphan, 0 contested, 1 unwatched, 0 errors, 7 warnings\n",
+     "stderr": "orphan files: no part owns them (1)\n  fix: add a pattern to a part's paths in docs/codeplan/plan.json, or list them under skip in codeplan.json\n  src/lost.ts\nunwatched files: code outside the watch set (1)\n  fix: add a pattern for them under watch, or under skip, in codeplan.json\n  tools/net.js\nparts[0].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\nparts[0].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\nparts[0].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\nparts[1].uses[0].to: self-use [warning] part \"sky\": the part uses itself\nparts[1].uses[0].evidence[0]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1#00000000\" does not have its stamp\nparts[1].uses[0].evidence[1]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\nparts[1].uses[0].evidence[2]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\nparts[2].paths: empty-part [warning] part \"bank\": its paths match no watched file\nexternals[0]: unused-external [warning] external \"moon\": no use or step names it\nscenarios[0].steps[1].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\nscenarios[1].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\ntasks[0].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in `makes` are in the repository\ntasks[1].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in `makes` are already in the repository\ntasks[1].makes[1]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n  fix: unknown-reference: write the id of an existing part or external in the braces\n  fix: start-missing: point start at a file in the repository\n  fix: import-without-use: add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\n  fix: self-use: remove the use of the part itself\n  fix: evidence-stamp-differs: read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\n  fix: evidence-no-line: write the line that shows the use as the file is now, or remove the evidence\n  fix: evidence-not-read: write the evidence as a path from the repository root, a colon and a line number of 1 or more\n  fix: empty-part: correct the part's paths so they match files, or remove the part\n  fix: unused-external: name the external in a use or a step, or remove it\n  fix: gap-in-scenario: add a use between the two steps' parts, or a step between them\n  fix: short-scenario: give the scenario two steps or more\n  fix: task-done-missing: make the files that are not there, take them out of makes, or set the status the task has now\n  fix: task-todo-has-files: nothing has to change; if the files are not what this task makes, correct makes\n  fix: task-path-unowned: add a pattern for the path to a part's paths, or correct the path in makes\n"
+    },
+    {
+     "args": [
+      "check",
+      "--no-page"
+     ],
+     "code": 1,
+     "stdout": "languages: js\nwatched files: 3\npart pond: 1 files, 2 lines\npart sky: 1 files, 1 lines\npart bank: 0 files, 0 lines\npart reeds: 0 files, 0 lines\npage: not compared\ncheck: 1 orphan, 0 contested, 1 unwatched, 0 errors, 7 warnings\n",
+     "stderr": "orphan files: no part owns them (1)\n  fix: add a pattern to a part's paths in docs/codeplan/plan.json, or list them under skip in codeplan.json\n  src/lost.ts\nunwatched files: code outside the watch set (1)\n  fix: add a pattern for them under watch, or under skip, in codeplan.json\n  tools/net.js\nparts[0].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\nparts[0].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\nparts[0].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\nparts[1].uses[0].to: self-use [warning] part \"sky\": the part uses itself\nparts[1].uses[0].evidence[0]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1#00000000\" does not have its stamp\nparts[1].uses[0].evidence[1]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\nparts[1].uses[0].evidence[2]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\nparts[2].paths: empty-part [warning] part \"bank\": its paths match no watched file\nexternals[0]: unused-external [warning] external \"moon\": no use or step names it\nscenarios[0].steps[1].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\nscenarios[1].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\ntasks[0].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in `makes` are in the repository\ntasks[1].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in `makes` are already in the repository\ntasks[1].makes[1]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n  fix: unknown-reference: write the id of an existing part or external in the braces\n  fix: start-missing: point start at a file in the repository\n  fix: import-without-use: add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\n  fix: self-use: remove the use of the part itself\n  fix: evidence-stamp-differs: read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\n  fix: evidence-no-line: write the line that shows the use as the file is now, or remove the evidence\n  fix: evidence-not-read: write the evidence as a path from the repository root, a colon and a line number of 1 or more\n  fix: empty-part: correct the part's paths so they match files, or remove the part\n  fix: unused-external: name the external in a use or a step, or remove it\n  fix: gap-in-scenario: add a use between the two steps' parts, or a step between them\n  fix: short-scenario: give the scenario two steps or more\n  fix: task-done-missing: make the files that are not there, take them out of makes, or set the status the task has now\n  fix: task-todo-has-files: nothing has to change; if the files are not what this task makes, correct makes\n  fix: task-path-unowned: add a pattern for the path to a part's paths, or correct the path in makes\n"
+    },
+    {
+     "args": [
+      "summary"
+     ],
+     "code": 0,
+     "stdout": "# codeplan\n\n## Parts\n\n| Part | Id | Zone | Files | Lines |\n|---|---|---|---|---|\n| Pond | pond |  | 1 | 2 |\n| Sky | sky |  | 1 | 1 |\n| Bank | bank |  | 0 | 0 |\n| Reeds | reeds |  | planned | planned |\n\n1 watched files belong to no part.\n\n1 code files are outside the watch set.\n\n### Pond\n\nSee {frog}.\n\n### Sky\n\nUses:\n\n- **Sky**\n\n### Bank\n\n### Reeds\n\n## Externals\n\n| External | Id | About |\n|---|---|---|\n| Moon | moon |  |\n\n## Scenarios\n\n### Dusk\n\n1. **Pond**\n2. **Sky**\n\n### Dawn\n\n## Tasks\n\n| Task | Id | Status | Files | Parts |\n|---|---|---|---|---|\n| Ice | ice | done | 1 of 2 | Reeds |\n| Wind | wind | todo | 1 of 2 |  |\n\n## Diagram\n\n```mermaid\nflowchart LR\n  p0[\"Pond\"]\n  p1[\"Sky\"]\n  p2[\"Bank\"]\n  p3[\"Reeds\"]\n  x0[(\"Moon\")]\n  p1 --> p1\n  classDef planned stroke-dasharray: 5 5\n  class p3 planned\n```\n",
+     "stderr": "parts[0].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\nparts[0].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\nparts[0].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\nparts[1].uses[0].to: self-use [warning] part \"sky\": the part uses itself\nparts[1].uses[0].evidence[0]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1#00000000\" does not have its stamp\nparts[1].uses[0].evidence[1]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\nparts[1].uses[0].evidence[2]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\nparts[2].paths: empty-part [warning] part \"bank\": its paths match no watched file\nexternals[0]: unused-external [warning] external \"moon\": no use or step names it\nscenarios[0].steps[1].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\nscenarios[1].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\ntasks[0].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in `makes` are in the repository\ntasks[1].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in `makes` are already in the repository\ntasks[1].makes[1]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n  fix: unknown-reference: write the id of an existing part or external in the braces\n  fix: start-missing: point start at a file in the repository\n  fix: import-without-use: add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\n  fix: self-use: remove the use of the part itself\n  fix: evidence-stamp-differs: read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\n  fix: evidence-no-line: write the line that shows the use as the file is now, or remove the evidence\n  fix: evidence-not-read: write the evidence as a path from the repository root, a colon and a line number of 1 or more\n  fix: empty-part: correct the part's paths so they match files, or remove the part\n  fix: unused-external: name the external in a use or a step, or remove it\n  fix: gap-in-scenario: add a use between the two steps' parts, or a step between them\n  fix: short-scenario: give the scenario two steps or more\n  fix: task-done-missing: make the files that are not there, take them out of makes, or set the status the task has now\n  fix: task-todo-has-files: nothing has to change; if the files are not what this task makes, correct makes\n  fix: task-path-unowned: add a pattern for the path to a part's paths, or correct the path in makes\n"
+    },
+    {
+     "args": [
+      "summary",
+      "--mermaid"
+     ],
+     "code": 0,
+     "stdout": "flowchart LR\n  p0[\"Pond\"]\n  p1[\"Sky\"]\n  p2[\"Bank\"]\n  p3[\"Reeds\"]\n  x0[(\"Moon\")]\n  p1 --> p1\n  classDef planned stroke-dasharray: 5 5\n  class p3 planned\n",
+     "stderr": "parts[0].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\nparts[0].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\nparts[0].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\nparts[1].uses[0].to: self-use [warning] part \"sky\": the part uses itself\nparts[1].uses[0].evidence[0]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1#00000000\" does not have its stamp\nparts[1].uses[0].evidence[1]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\nparts[1].uses[0].evidence[2]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\nparts[2].paths: empty-part [warning] part \"bank\": its paths match no watched file\nexternals[0]: unused-external [warning] external \"moon\": no use or step names it\nscenarios[0].steps[1].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\nscenarios[1].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\ntasks[0].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in `makes` are in the repository\ntasks[1].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in `makes` are already in the repository\ntasks[1].makes[1]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n  fix: unknown-reference: write the id of an existing part or external in the braces\n  fix: start-missing: point start at a file in the repository\n  fix: import-without-use: add a use of that part to this part's uses; nothing has to change if the plan is not to show that use\n  fix: self-use: remove the use of the part itself\n  fix: evidence-stamp-differs: read the line: if it still shows the use, write the stamp the stamps command gives; if not, write another line, remove the evidence or correct the use\n  fix: evidence-no-line: write the line that shows the use as the file is now, or remove the evidence\n  fix: evidence-not-read: write the evidence as a path from the repository root, a colon and a line number of 1 or more\n  fix: empty-part: correct the part's paths so they match files, or remove the part\n  fix: unused-external: name the external in a use or a step, or remove it\n  fix: gap-in-scenario: add a use between the two steps' parts, or a step between them\n  fix: short-scenario: give the scenario two steps or more\n  fix: task-done-missing: make the files that are not there, take them out of makes, or set the status the task has now\n  fix: task-todo-has-files: nothing has to change; if the files are not what this task makes, correct makes\n  fix: task-path-unowned: add a pattern for the path to a part's paths, or correct the path in makes\n"
+    },
+    {
+     "args": [
+      "snapshot"
+     ],
+     "code": 0,
+     "stdout": "sha256 c1d517d77827f882f0e22363c86be34e1e24e5f638743294bf6bb36f31945e5c",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "report"
+     ],
+     "code": 0,
+     "stdout": "## codeplan\n\ncheck: fails (7 warnings, 1 orphan files, 1 unwatched files)\n\n### Findings\n\n- parts\\[0\\].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\n- parts\\[0\\].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\n- parts\\[0\\].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\n- parts\\[1\\].uses\\[0\\].to: self-use [warning] part \"sky\": the part uses itself\n- parts\\[1\\].uses\\[0\\].evidence\\[0\\]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1\\#00000000\" does not have its stamp\n- parts\\[1\\].uses\\[0\\].evidence\\[1\\]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\n- parts\\[1\\].uses\\[0\\].evidence\\[2\\]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\n- parts\\[2\\].paths: empty-part [warning] part \"bank\": its paths match no watched file\n- externals\\[0\\]: unused-external [warning] external \"moon\": no use or step names it\n- scenarios\\[0\\].steps\\[1\\].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\n- scenarios\\[1\\].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\n- tasks\\[0\\].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in \\`makes\\` are in the repository\n- tasks\\[1\\].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in \\`makes\\` are already in the repository\n- tasks\\[1\\].makes\\[1\\]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n\n### Files in no part\n\n- src/lost.ts\n\n### Unwatched files\n\n- tools/net.js\n\n### Tasks\n\n| Task | Status | Files |\n|---|---|---|\n| ice | done | 1 of 2 |\n| wind | todo | 1 of 2 |\n\n### JS and TS imports\n\n2 files read, 0 import paths not resolved, 0 imports to check.\n\n### Evidence entries with a stamp\n\n1 evidence entries with a stamp, 0 with the stamp on one other line, 1 without the stamp on the written line, 0 with no such line, 0 with no such file.\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "stamps"
+     ],
+     "code": 0,
+     "stdout": "{\"at\":\"parts[1].uses[0].evidence[0]\",\"part\":\"sky\",\"to\":\"sky\",\"evidence\":\"src/sky/rain.ts:1#00000000\",\"state\":\"differs\",\"line\":1,\"stamp\":\"f04772cc\"}\n{\"at\":\"parts[1].uses[0].evidence[1]\",\"part\":\"sky\",\"to\":\"sky\",\"evidence\":\"src/sky/rain.ts:9\",\"state\":\"no-line\",\"line\":null,\"stamp\":null}\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "draft"
+     ],
+     "code": 0,
+     "stdout": "{\n  \"plan\": {\n    \"format\": 1,\n    \"name\": \"\",\n    \"about\": \"\",\n    \"parts\": [\n      {\n        \"id\": \"src\",\n        \"name\": \"src\",\n        \"zone\": \"src\",\n        \"about\": \"\",\n        \"paths\": [\n          \"src/**\"\n        ]\n      },\n      {\n        \"id\": \"src-pond\",\n        \"name\": \"src-pond\",\n        \"zone\": \"src\",\n        \"about\": \"\",\n        \"paths\": [\n          \"src/pond/**\"\n        ]\n      },\n      {\n        \"id\": \"src-sky\",\n        \"name\": \"src-sky\",\n        \"zone\": \"src\",\n        \"about\": \"\",\n        \"paths\": [\n          \"src/sky/**\"\n        ]\n      },\n      {\n        \"id\": \"tools\",\n        \"name\": \"tools\",\n        \"zone\": \"tools\",\n        \"about\": \"\",\n        \"paths\": [\n          \"tools/**\"\n        ]\n      }\n    ],\n    \"externals\": [],\n    \"scenarios\": []\n  },\n  \"config\": {\n    \"languages\": [\n      \"js\"\n    ]\n  },\n  \"measure\": {\n    \"parts\": [\n      {\n        \"id\": \"src\",\n        \"files\": 1,\n        \"lines\": 2\n      },\n      {\n        \"id\": \"src-pond\",\n        \"files\": 1,\n        \"lines\": 2\n      },\n      {\n        \"id\": \"src-sky\",\n        \"files\": 1,\n        \"lines\": 1\n      },\n      {\n        \"id\": \"tools\",\n        \"files\": 1,\n        \"lines\": 4\n      }\n    ],\n    \"files\": 4,\n    \"lines\": 9\n  },\n  \"sources\": {\n    \"languages\": \"detected\"\n  },\n  \"notes\": []\n}\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "report",
+      "--base",
+      "records/1.json"
+     ],
+     "code": 0,
+     "stdout": "## codeplan\n\ncheck: fails (7 warnings, 1 orphan files, 1 unwatched files)\n\n### Findings\n\n- parts\\[0\\].about: unknown-reference [warning] part \"pond\": {frog} names no part or external\n- parts\\[0\\].start: start-missing [warning] part \"pond\": src/pond/none.ts is not a file in the repository\n- parts\\[0\\].uses: import-without-use [info] part \"pond\": files of this part import files of part \"sky\" and the plan has no use of it, for example src/pond/fish.ts\n- parts\\[1\\].uses\\[0\\].to: self-use [warning] part \"sky\": the part uses itself\n- parts\\[1\\].uses\\[0\\].evidence\\[0\\]: evidence-stamp-differs [info] part \"sky\": the line of evidence \"src/sky/rain.ts:1\\#00000000\" does not have its stamp\n- parts\\[1\\].uses\\[0\\].evidence\\[1\\]: evidence-no-line [info] part \"sky\": the file of evidence \"src/sky/rain.ts:9\" does not have that line\n- parts\\[1\\].uses\\[0\\].evidence\\[2\\]: evidence-not-read [info] part \"sky\": evidence \"here\" is not written as file:line\n- parts\\[2\\].paths: empty-part [warning] part \"bank\": its paths match no watched file\n- externals\\[0\\]: unused-external [warning] external \"moon\": no use or step names it\n- scenarios\\[0\\].steps\\[1\\].at: gap-in-scenario [warning] scenario \"dusk\": no use links \"pond\" and \"sky\" in either direction\n- scenarios\\[1\\].steps: short-scenario [warning] scenario \"dawn\": a scenario needs two steps or more\n- tasks\\[0\\].status: task-done-missing [info] task \"ice\": the status is done and 1 of 2 files in \\`makes\\` are in the repository\n- tasks\\[1\\].status: task-todo-has-files [info] task \"wind\": the status is todo and 1 of 2 files in \\`makes\\` are already in the repository\n- tasks\\[1\\].makes\\[1\\]: task-path-unowned [info] task \"wind\": src/wind.ts would be a watched file that no part owns\n\n### Files in no part\n\n- src/lost.ts\n\n### Unwatched files\n\n- tools/net.js\n\n### Tasks\n\n| Task | Status | Files |\n|---|---|---|\n| ice | done | 1 of 2 |\n| wind | todo | 1 of 2 |\n\n### JS and TS imports\n\n2 files read, 0 import paths not resolved, 0 imports to check. In the base: 2, 0, 0.\n\n### Evidence entries with a stamp\n\n1 evidence entries with a stamp, 0 with the stamp on one other line, 1 without the stamp on the written line, 0 with no such line, 0 with no such file. In the base: 1, 0, 1, 0, 0.\n\nNo entry is newly reported or no longer reported. An entry whose finding changed is not listed.\n\nEntries are paired only when the part id, the `to` value and the evidence string are the same; writing any of them differently makes another entry. That an entry is no longer reported does not mean it was fixed.\n\n### Changes\n\n| Part | Files | Lines | Change |\n|---|---|---|---|\n| pond | 1 → 1 | 9 → 2 | changed |\n\n| Task | Status | Files | Change |\n|---|---|---|---|\n| ice | todo → done | 1 of 2 → 1 of 2 | changed |\n",
+     "stderr": ""
+    },
+    {
+     "args": [
+      "history",
+      "records"
+     ],
+     "code": 0,
+     "stdout": "sha256 39d0a03dfd27c60cee3f3974bc7529adb9e4e6b9ca48bb2dc10824893029bd0e",
+     "stderr": ""
+    }
+   ]
+  }
+ }
+}

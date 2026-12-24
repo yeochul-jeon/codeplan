@@ -1,7 +1,7 @@
 # Diagnostics
 
-`check` checks the plan file and prints one line for each finding, on
-standard error:
+`check` checks the plan file, and the progress file `progress.json` when there
+is one beside it, and prints one line for each finding, on standard error:
 
 ```text
 parts[1].uses[0].to: unknown-target [error] part "cart": "pay" is not a part or external
@@ -11,8 +11,11 @@ The line is `<at>: <code> [<severity>] <message>`. `at` is the place in the
 plan file, with array elements always written by index: `format`,
 `parts[2].paths`, `parts[2].paths[0]`, `parts[0].uses[1].to`,
 `scenarios[1].steps[0].at`, `externals[3]`, or `plan` for the file as a
-whole. The message names the nearest enclosing part, external, scenario or
-task by its id. After the lines comes one `fix:` line for each code that appeared.
+whole. A place in the progress file starts with `progress`:
+`progress.format`, `progress.stages[0].items[2].after[0]`,
+`progress.questions[1].by`, or `progress` for the file as a whole. The
+message names the nearest enclosing part, external, scenario, task, stage,
+item or question by its id. After the lines comes one `fix:` line for each code that appeared.
 
 An `error` makes `check` and `update` exit with 2; `update` then writes no
 page. A `warning` makes `check` exit with 1 and does not stop `update`. An
@@ -53,10 +56,16 @@ last line of `check`, and with nothing else to report that line is
 | `import-needs-check` | info | `parts[i].uses` | An import path of a JS or TS file of this part reaches a file of another part, but only when comments and strings are read too; the two parts are not an import pair and this part has no use of that part. The message names the first such file and its first such import path. | Look at the import in the file. Add a use of that part if the code uses it; nothing has to change if the import is commented out or is only text. |
 | `tsconfig-not-read` | info | `plan` | A `tsconfig.json` or `jsconfig.json` that a JS or TS file reads its aliases from, or a config it extends, is not JSON, or a relative `extends` names no file. | Make the config valid JSON (comments and trailing commas are allowed), or correct the path in `extends`. |
 | `tsconfig-references-not-followed` | info | `plan` | That config has `references`, and no `paths` or `baseUrl` of its own or from its `extends`. The configs that `references` names are not read, so in such a repository no import written with one of their aliases makes an import pair, and none of them is counted as not resolved. | Nothing has to change if no import path uses an alias of the referenced configs; otherwise write those `paths` or `baseUrl` in this config too. |
+| `progress-shape` | error | in the progress file: the key, or the place of a missing or unknown key | A value has the wrong type or form, a required key is missing, a key is unknown, `format` is not 1, the `status` of an item is not `todo`, `doing`, `blocked` or `done`, a date is not a day of the calendar written as `YYYY-MM-DD`, only one of `start` and `end` is there, or `end` is before `start`. | Give the key the type and form it must have, or remove it. |
+| `progress-repeated-id` | error | in the progress file: `id` of the second and later one with the same id | Two stages, items or questions share an id. They are taken in the order of the file: a stage, its items, the next stage, and the questions last. An id of the plan file can be used again. | Give each its own id. |
+| `progress-unknown-id` | error | `stages[i].task`, `items[i].after[j]` or `questions[i].blocks[j]` in the progress file | `task` names no task of the plan file, or an entry of `after` or `blocks` names no item. The id of a stage or a question is no item. | Write the id of an existing task or item, or remove it. |
+| `progress-loop` | warning | `progress.stages`, once for the file | No order of some items keeps every `after`: they come after each other, or one comes after itself. The message names the first five, with the items that come after them. | Take entries out of `after` until the items can be put in an order. |
+| `task-status-differs` | info | `tasks[i].status` | The task has a `status`, and the items of its stages in the progress file give another one. The one from the items is used. | Remove the `status` of the task: its items give it. |
 
 ## Evidence and imports
 
-The ten codes above are info lines: they do not change an exit code.
+The ten codes from `evidence-not-read` to `tsconfig-references-not-followed`
+are info lines: they do not change an exit code.
 
 - For each `evidence` string, `check` reports the first of the five
   evidence codes that holds, and nothing when none does.
@@ -223,6 +232,11 @@ elements. Findings at the same place go by code name. The config findings
 (`tsconfig-not-read`, `tsconfig-references-not-followed`) come before all
 others, by code name and then by the config's path.
 
+The findings in the progress file come after all those in the plan file, in
+the same way: `format`, `source`, `stages`, `questions`; in a stage `id`,
+`name`, `task`, `start`, `end`, `items`; in an item `id`, `name`, `status`,
+`after`, `waits`; in a question `id`, `text`, `who`, `by`, `blocks`.
+
 ## Broken items do not cause more findings
 
 Only the checks that depend on a broken field are skipped:
@@ -252,6 +266,15 @@ Only the checks that depend on a broken field are skipped:
 - `unused-external` is not reported while any `uses` or `steps` is not an
   array, or any use or step is broken. Errors in `why`, `does`,
   `evidence` or `note`, and unknown keys, do not count as broken here.
+- While the progress file has an error, no status is counted from it: each
+  task has the `status` written in the plan file, or none. A `status` that is
+  not there is then not reported, and there is no `task-status-differs`.
+- A stage, item or question with a `progress-repeated-id` cannot be named, and
+  the ids that it names itself are not looked up. The items in such a stage
+  are checked like any others.
+- `task` is not looked up when the plan file's `tasks` is not an array. The ids
+  in `after` and `blocks` are not looked up when `stages`, or the `items` of a
+  stage, is missing or not an array.
 
 ## Incomplete counting
 
@@ -259,9 +282,12 @@ When any part is left out of counting, `check` does not list orphans (they
 would be wrong); it prints one line saying that counting is incomplete
 instead. Contested and unwatched files are still listed.
 
-## A plan file that is not JSON
+## A plan file or progress file that is not JSON
 
 A plan file that cannot be read as JSON gives one error line and exit code 2,
 with no counts. A plan file whose top level is not an object gives one
 `bad-shape` at `plan`; no part is counted, so every watched file is an
 orphan.
+
+It is the same for a progress file that cannot be read as JSON. Without a
+plan file the progress file is not read.

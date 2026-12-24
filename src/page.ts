@@ -16,6 +16,8 @@ export interface PageData {
   tasks: MapData["tasks"];
   parts: MapData["parts"];
   zones: MapData["zones"];
+  // The value of the progress file, when there is one.
+  progress?: unknown;
 }
 
 // JSON for the data block: `<`, `>`, `&`, U+2028 and U+2029 written as

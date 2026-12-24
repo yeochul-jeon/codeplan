@@ -48,6 +48,11 @@ export const SEVERITY: Record<string, Severity> = {
   "import-needs-check": "info",
   "tsconfig-not-read": "info",
   "tsconfig-references-not-followed": "info",
+  "progress-shape": "error",
+  "progress-repeated-id": "error",
+  "progress-unknown-id": "error",
+  "progress-loop": "warning",
+  "task-status-differs": "info",
 };
 
 export function diagnostic(code: string, at: string, message: string): Diagnostic {
@@ -71,10 +76,10 @@ export const STATUSES = ["todo", "doing", "done"] as const;
 export type Status = (typeof STATUSES)[number];
 const isStatus = (v: unknown): v is Status => STATUSES.includes(v as Status);
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const validId = (v: unknown): v is string => typeof v === "string" && ID_FORM.test(v);
-const arrayOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+export type Obj = Record<string, unknown>;
+export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+export const validId = (v: unknown): v is string => typeof v === "string" && ID_FORM.test(v);
+export const arrayOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 // What the walk needs to know about the whole plan before it starts, and
 // the parts that measurement can use.
@@ -184,7 +189,8 @@ function taskPaths(task: Obj): string[] | null {
 export interface PlanTask {
   id: string;
   name: string;
-  // Null when the plan file's status is not one of the three.
+  // The counted one when the progress file gives it. Null when the plan
+  // file's status is not one of the three.
   status: Status | null;
   // The parts its `parts` names, in the written order, each once.
   parts: string[];
@@ -194,7 +200,8 @@ export interface PlanTask {
 }
 
 // The tasks with a proper id that is not a repeated one, in plan order.
-export function planTasks(prepared: PreparedPlan, isFile: (path: string) => boolean): PlanTask[] {
+// states: the statuses counted from the progress file.
+export function planTasks(prepared: PreparedPlan, isFile: (path: string) => boolean, states?: Map<string, Status>): PlanTask[] {
   if (!isObj(prepared.raw)) return [];
   const out: PlanTask[] = [];
   for (const task of arrayOf(prepared.raw.tasks)) {
@@ -203,7 +210,7 @@ export function planTasks(prepared: PreparedPlan, isFile: (path: string) => bool
     out.push({
       id: task.id,
       name: typeof task.name === "string" ? task.name : "",
-      status: isStatus(task.status) ? task.status : null,
+      status: states?.get(task.id) ?? (isStatus(task.status) ? task.status : null),
       parts: [...new Set(arrayOf(task.parts).filter((p): p is string => validId(p) && prepared.partIds.has(p)))],
       makes,
       missing: makes.filter((p) => !isFile(p)),
@@ -234,6 +241,9 @@ export interface MeasuredFacts {
   // What the JS and TS files import; null when they are not judged (no js
   // rules, a part that is not measured, or a contested file).
   js: JsFacts | null;
+  // The statuses counted from the progress file, none when it has an error;
+  // absent when there is no progress file.
+  progress?: { broken: boolean; states: Map<string, Status> };
 }
 
 // The evidence strings that check judges, in document order. `form` is
@@ -285,6 +295,44 @@ function evidenceFinding(text: string, facts: MeasuredFacts): [code: string, sen
   return sentence === undefined ? null : [`evidence-${state.startsWith("no-") ? "" : "stamp-"}${state}`, sentence];
 }
 
+// The checks of a field that plan.json and progress.json share, with the
+// codes of a wrong shape and of an id used again. `who` names the enclosing
+// item in messages.
+export function fieldChecks(shape: string, twice: string, emit: (code: string, at: string, message: string) => void) {
+  const missing = (at: string, who: string, key: string) =>
+    emit(shape, at, `${who}\`${key}\` is required`);
+  const string = (obj: Obj, key: string, at: string, who: string, required: boolean): boolean => {
+    if (!(key in obj)) {
+      if (required) missing(at, who, key);
+      return false;
+    }
+    if (typeof obj[key] !== "string") {
+      emit(shape, at, `${who}\`${key}\` must be a string`);
+      return false;
+    }
+    return true;
+  };
+  const rest = (obj: Obj, at: string, who: string, known: string[]) => {
+    const place = (key: string) => (at === "" ? key : `${at}.${key}`);
+    if ("note" in obj && typeof obj.note !== "string") {
+      emit(shape, place("note"), `${who}\`note\` must be a string`);
+    }
+    for (const key of Object.keys(obj).filter((k) => !known.includes(k)).sort(byCodeUnit)) {
+      emit(shape, place(key), `${who}unknown key \`${key}\``);
+    }
+  };
+  const id = (obj: Obj, at: string, kind: string, repeated: boolean): string => {
+    if (!("id" in obj)) missing(`${at}.id`, "", "id");
+    else if (!validId(obj.id)) {
+      emit(shape, `${at}.id`, `${kind} id must be lowercase letters, digits and inner hyphens`);
+    } else if (repeated) {
+      emit(twice, `${at}.id`, `${kind} "${obj.id}": the id is used by an earlier item`);
+    }
+    return validId(obj.id) ? `${kind} "${obj.id}": ` : "";
+  };
+  return { missing, string, rest, id };
+}
+
 export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diagnostic[] {
   const out: Diagnostic[] = [];
   const emit = (code: string, at: string, message: string) => out.push(diagnostic(code, at, message));
@@ -305,20 +353,7 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
   };
   const sharePackage = (a: string, b: string) => [...imports!.packages.get(a)!].some((p) => imports!.packages.get(b)!.has(p));
 
-  // Field helpers. `who` names the enclosing item in messages.
-  const missing = (at: string, who: string, key: string) =>
-    emit("bad-shape", at, `${who}\`${key}\` is required`);
-  const string = (obj: Obj, key: string, at: string, who: string, required: boolean): boolean => {
-    if (!(key in obj)) {
-      if (required) missing(at, who, key);
-      return false;
-    }
-    if (typeof obj[key] !== "string") {
-      emit("bad-shape", at, `${who}\`${key}\` must be a string`);
-      return false;
-    }
-    return true;
-  };
+  const { missing, string, rest, id } = fieldChecks("bad-shape", "repeated-id", emit);
   const text = (obj: Obj, key: string, at: string, who: string, required: boolean, refs: boolean) => {
     if (!string(obj, key, at, who, required) || !refs) return;
     const named = new Set<string>();
@@ -328,24 +363,6 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
       named.add(id);
       emit("unknown-reference", at, `${who}{${id}} names no part or external`);
     }
-  };
-  const rest = (obj: Obj, at: string, who: string, known: string[]) => {
-    const place = (key: string) => (at === "" ? key : `${at}.${key}`);
-    if ("note" in obj && typeof obj.note !== "string") {
-      emit("bad-shape", place("note"), `${who}\`note\` must be a string`);
-    }
-    for (const key of Object.keys(obj).filter((k) => !known.includes(k)).sort(byCodeUnit)) {
-      emit("bad-shape", place(key), `${who}unknown key \`${key}\``);
-    }
-  };
-  const id = (obj: Obj, at: string, kind: string, repeated: boolean): string => {
-    if (!("id" in obj)) missing(`${at}.id`, "", "id");
-    else if (!validId(obj.id)) {
-      emit("bad-shape", `${at}.id`, `${kind} id must be lowercase letters, digits and inner hyphens`);
-    } else if (repeated) {
-      emit("repeated-id", `${at}.id`, `${kind} "${obj.id}": the id is used by an earlier item`);
-    }
-    return validId(obj.id) ? `${kind} "${obj.id}": ` : "";
   };
 
   // Config findings come first; their place is the plan as a whole.
@@ -386,18 +403,25 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
     const paths = taskPaths(task);
     const there = (paths ?? []).filter((p) => facts.isFile(p)).length;
 
-    if (!("status" in task)) missing(`${at}.status`, who, "status");
-    else if (!isStatus(task.status)) {
+    const counted = repeated ? undefined : facts.progress?.states.get(task.id as string);
+    const status = counted ?? task.status;
+    if (!("status" in task)) {
+      // A progress file with an error may be what does not give it.
+      if (!counted && !facts.progress?.broken) missing(`${at}.status`, who, "status");
+    } else if (!isStatus(task.status)) {
       emit("bad-shape", `${at}.status`, `${who}\`status\` must be todo, doing or done`);
-    } else if (!repeated && paths !== null) {
-      if (task.status === "done" && there < paths.length) {
+    } else if (status !== task.status) {
+      emit("task-status-differs", `${at}.status`, `${who}the items in progress.json give ${status}, and that is used`);
+    }
+    if (!repeated && paths !== null && (isStatus(task.status) || !("status" in task))) {
+      if (status === "done" && there < paths.length) {
         emit(
           "task-done-missing",
           `${at}.status`,
           `${who}the status is done and ${there} of ${paths.length} files in \`makes\` are in the repository`,
         );
       }
-      if (task.status === "todo" && there >= 1) {
+      if (status === "todo" && there >= 1) {
         emit(
           "task-todo-has-files",
           `${at}.status`,

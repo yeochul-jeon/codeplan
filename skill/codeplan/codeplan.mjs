@@ -2637,7 +2637,12 @@ var SEVERITY = {
   "use-without-import": "info",
   "import-needs-check": "info",
   "tsconfig-not-read": "info",
-  "tsconfig-references-not-followed": "info"
+  "tsconfig-references-not-followed": "info",
+  "progress-shape": "error",
+  "progress-repeated-id": "error",
+  "progress-unknown-id": "error",
+  "progress-loop": "warning",
+  "task-status-differs": "info"
 };
 function diagnostic(code, at, message) {
   return { code, severity: SEVERITY[code], at, message };
@@ -2732,7 +2737,7 @@ function taskPaths(task) {
   if (!Array.isArray(task.makes)) return null;
   return [...new Set(task.makes.filter((p2) => typeof p2 === "string" && isPathForm(p2)))].sort(byCodeUnit2);
 }
-function planTasks(prepared, isFile) {
+function planTasks(prepared, isFile, states) {
   if (!isObj2(prepared.raw)) return [];
   const out = [];
   for (const task of arrayOf(prepared.raw.tasks)) {
@@ -2741,7 +2746,7 @@ function planTasks(prepared, isFile) {
     out.push({
       id: task.id,
       name: typeof task.name === "string" ? task.name : "",
-      status: isStatus(task.status) ? task.status : null,
+      status: states?.get(task.id) ?? (isStatus(task.status) ? task.status : null),
       parts: [...new Set(arrayOf(task.parts).filter((p2) => validId(p2) && prepared.partIds.has(p2)))],
       makes,
       missing: makes.filter((p2) => !isFile(p2))
@@ -2783,6 +2788,39 @@ function evidenceFinding(text, facts) {
   }[state];
   return sentence === void 0 ? null : [`evidence-${state.startsWith("no-") ? "" : "stamp-"}${state}`, sentence];
 }
+function fieldChecks(shape, twice, emit) {
+  const missing = (at, who, key) => emit(shape, at, `${who}\`${key}\` is required`);
+  const string = (obj, key, at, who, required) => {
+    if (!(key in obj)) {
+      if (required) missing(at, who, key);
+      return false;
+    }
+    if (typeof obj[key] !== "string") {
+      emit(shape, at, `${who}\`${key}\` must be a string`);
+      return false;
+    }
+    return true;
+  };
+  const rest = (obj, at, who, known) => {
+    const place = (key) => at === "" ? key : `${at}.${key}`;
+    if ("note" in obj && typeof obj.note !== "string") {
+      emit(shape, place("note"), `${who}\`note\` must be a string`);
+    }
+    for (const key of Object.keys(obj).filter((k) => !known.includes(k)).sort(byCodeUnit2)) {
+      emit(shape, place(key), `${who}unknown key \`${key}\``);
+    }
+  };
+  const id = (obj, at, kind, repeated) => {
+    if (!("id" in obj)) missing(`${at}.id`, "", "id");
+    else if (!validId(obj.id)) {
+      emit(shape, `${at}.id`, `${kind} id must be lowercase letters, digits and inner hyphens`);
+    } else if (repeated) {
+      emit(twice, `${at}.id`, `${kind} "${obj.id}": the id is used by an earlier item`);
+    }
+    return validId(obj.id) ? `${kind} "${obj.id}": ` : "";
+  };
+  return { missing, string, rest, id };
+}
 function diagnosePlan(prepared, facts) {
   const out = [];
   const emit = (code, at, message) => out.push(diagnostic(code, at, message));
@@ -2800,18 +2838,7 @@ function diagnosePlan(prepared, facts) {
     return found.sort(byCodeUnit2)[0];
   };
   const sharePackage = (a, b) => [...imports.packages.get(a)].some((p2) => imports.packages.get(b).has(p2));
-  const missing = (at, who, key) => emit("bad-shape", at, `${who}\`${key}\` is required`);
-  const string = (obj, key, at, who, required) => {
-    if (!(key in obj)) {
-      if (required) missing(at, who, key);
-      return false;
-    }
-    if (typeof obj[key] !== "string") {
-      emit("bad-shape", at, `${who}\`${key}\` must be a string`);
-      return false;
-    }
-    return true;
-  };
+  const { missing, string, rest, id } = fieldChecks("bad-shape", "repeated-id", emit);
   const text = (obj, key, at, who, required, refs) => {
     if (!string(obj, key, at, who, required) || !refs) return;
     const named = /* @__PURE__ */ new Set();
@@ -2821,24 +2848,6 @@ function diagnosePlan(prepared, facts) {
       named.add(id2);
       emit("unknown-reference", at, `${who}{${id2}} names no part or external`);
     }
-  };
-  const rest = (obj, at, who, known) => {
-    const place = (key) => at === "" ? key : `${at}.${key}`;
-    if ("note" in obj && typeof obj.note !== "string") {
-      emit("bad-shape", place("note"), `${who}\`note\` must be a string`);
-    }
-    for (const key of Object.keys(obj).filter((k) => !known.includes(k)).sort(byCodeUnit2)) {
-      emit("bad-shape", place(key), `${who}unknown key \`${key}\``);
-    }
-  };
-  const id = (obj, at, kind, repeated) => {
-    if (!("id" in obj)) missing(`${at}.id`, "", "id");
-    else if (!validId(obj.id)) {
-      emit("bad-shape", `${at}.id`, `${kind} id must be lowercase letters, digits and inner hyphens`);
-    } else if (repeated) {
-      emit("repeated-id", `${at}.id`, `${kind} "${obj.id}": the id is used by an earlier item`);
-    }
-    return validId(obj.id) ? `${kind} "${obj.id}": ` : "";
   };
   for (const finding of js?.configs ?? []) emit(finding.code, "plan", finding.message);
   if (raw.format !== 1) emit("bad-shape", "format", "`format` must be 1");
@@ -2873,18 +2882,24 @@ function diagnosePlan(prepared, facts) {
     string(task, "name", `${at}.name`, who, true);
     const paths = taskPaths(task);
     const there = (paths ?? []).filter((p2) => facts.isFile(p2)).length;
-    if (!("status" in task)) missing(`${at}.status`, who, "status");
-    else if (!isStatus(task.status)) {
+    const counted = repeated ? void 0 : facts.progress?.states.get(task.id);
+    const status = counted ?? task.status;
+    if (!("status" in task)) {
+      if (!counted && !facts.progress?.broken) missing(`${at}.status`, who, "status");
+    } else if (!isStatus(task.status)) {
       emit("bad-shape", `${at}.status`, `${who}\`status\` must be todo, doing or done`);
-    } else if (!repeated && paths !== null) {
-      if (task.status === "done" && there < paths.length) {
+    } else if (status !== task.status) {
+      emit("task-status-differs", `${at}.status`, `${who}the items in progress.json give ${status}, and that is used`);
+    }
+    if (!repeated && paths !== null && (isStatus(task.status) || !("status" in task))) {
+      if (status === "done" && there < paths.length) {
         emit(
           "task-done-missing",
           `${at}.status`,
           `${who}the status is done and ${there} of ${paths.length} files in \`makes\` are in the repository`
         );
       }
-      if (task.status === "todo" && there >= 1) {
+      if (status === "todo" && there >= 1) {
         emit(
           "task-todo-has-files",
           `${at}.status`,
@@ -3922,8 +3937,7 @@ import { join as join7 } from "node:path";
 function planPath(home) {
   return `${home}/plan.json`;
 }
-function readPlanFile(repo, home) {
-  const relative = planPath(home);
+function readPlanFile(repo, relative) {
   const file = join7(repo, relative);
   if (!existsSync3(file)) return { kind: "missing" };
   try {
@@ -3991,6 +4005,150 @@ function coloursOf(marks) {
   return colours;
 }
 
+// src/progress.ts
+var KNOWN2 = {
+  progress: ["format", "source", "stages", "questions", "note"],
+  stage: ["id", "name", "task", "start", "end", "items", "note"],
+  item: ["id", "name", "status", "after", "waits", "note"],
+  question: ["id", "text", "who", "by", "blocks", "note"]
+};
+var STATUSES2 = ["todo", "doing", "blocked", "done"];
+var LOOP_IDS = 5;
+var progressPath = (home) => `${home}/progress.json`;
+var isDate = (v) => {
+  if (typeof v !== "string" || !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
+  const time = Date.parse(v);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(v);
+};
+function diagnoseProgress(raw, taskIds) {
+  const out = [];
+  const emit = (code, at, message) => out.push(diagnostic(code, at, message));
+  const bad = (at, message) => emit("progress-shape", at, message);
+  const { missing, string, rest, id } = fieldChecks("progress-shape", "progress-repeated-id", emit);
+  if (!isObj2(raw)) {
+    bad("progress", "the progress must be a JSON object");
+    return out;
+  }
+  const items = /* @__PURE__ */ new Map();
+  const repeated = /* @__PURE__ */ new Set();
+  const seen = /* @__PURE__ */ new Set();
+  const take = (value) => {
+    if (!isObj2(value) || !validId(value.id)) return false;
+    if (seen.has(value.id)) repeated.add(value);
+    seen.add(value.id);
+    return !repeated.has(value);
+  };
+  let listed2 = Array.isArray(raw.stages);
+  for (const stage of arrayOf(raw.stages)) {
+    take(stage);
+    if (!isObj2(stage)) continue;
+    if (!Array.isArray(stage.items)) listed2 = false;
+    for (const item of arrayOf(stage.items)) if (take(item)) items.set(item.id, item);
+  }
+  for (const question of arrayOf(raw.questions)) take(question);
+  const list2 = (obj, key, at, who, kind, check2) => {
+    if (!Array.isArray(obj[key])) return bad(at, `${who}\`${key}\` must be an array`);
+    obj[key].forEach((item, i) => {
+      const place = `${at}[${i}]`;
+      if (isObj2(item)) check2(item, place, id(item, place, kind, repeated.has(item)));
+      else bad(place, `${who}${kind === "item" ? "an" : "a"} ${kind} must be an object`);
+    });
+  };
+  const date = (obj, key, at, who) => {
+    if (key in obj && !isDate(obj[key])) bad(`${at}.${key}`, `${who}\`${key}\` must be a date written as YYYY-MM-DD`);
+  };
+  const itemIds = (obj, key, at, who) => {
+    if (!(key in obj)) return;
+    if (!Array.isArray(obj[key])) return bad(`${at}.${key}`, `${who}\`${key}\` must be an array of item ids`);
+    const named = /* @__PURE__ */ new Set();
+    obj[key].forEach((to, i) => {
+      if (!validId(to)) bad(`${at}.${key}[${i}]`, `${who}an entry of \`${key}\` must be an id`);
+      else if (listed2 && !repeated.has(obj) && !named.has(to) && !items.has(to)) {
+        emit("progress-unknown-id", `${at}.${key}[${i}]`, `${who}"${to}" is not an item`);
+      }
+      named.add(to);
+    });
+  };
+  if (raw.format !== 1) bad("progress.format", "`format` must be 1");
+  string(raw, "source", "progress.source", "", false);
+  const loop = loopIds(items);
+  if (loop.length > 0) {
+    const more = loop.length - LOOP_IDS;
+    emit("progress-loop", "progress.stages", `no order of these items keeps every \`after\`: ${loop.slice(0, LOOP_IDS).join(", ")}${more > 0 ? ` and ${more} more` : ""}`);
+  }
+  if (!("stages" in raw)) missing("progress.stages", "", "stages");
+  else {
+    list2(raw, "stages", "progress.stages", "", "stage", (stage, at, who) => {
+      string(stage, "name", `${at}.name`, who, true);
+      if ("task" in stage) {
+        if (!validId(stage.task)) bad(`${at}.task`, `${who}\`task\` must be an id`);
+        else if (taskIds && !repeated.has(stage) && !taskIds.has(stage.task)) {
+          emit("progress-unknown-id", `${at}.task`, `${who}"${stage.task}" is not a task of the plan`);
+        }
+      }
+      const together = (key, other) => {
+        if (!(key in stage) && other in stage) bad(`${at}.${key}`, `${who}\`start\` and \`end\` go together`);
+        date(stage, key, at, who);
+      };
+      together("start", "end");
+      together("end", "start");
+      if (isDate(stage.start) && isDate(stage.end) && stage.end < stage.start) bad(`${at}.end`, `${who}\`end\` is before \`start\``);
+      if (!("items" in stage)) missing(`${at}.items`, who, "items");
+      else {
+        list2(stage, "items", `${at}.items`, who, "item", (item, at2, who2) => {
+          string(item, "name", `${at2}.name`, who2, true);
+          if (!("status" in item)) missing(`${at2}.status`, who2, "status");
+          else if (!STATUSES2.includes(item.status)) bad(`${at2}.status`, `${who2}\`status\` must be todo, doing, blocked or done`);
+          itemIds(item, "after", at2, who2);
+          string(item, "waits", `${at2}.waits`, who2, false);
+          rest(item, at2, who2, KNOWN2.item);
+        });
+      }
+      rest(stage, at, who, KNOWN2.stage);
+    });
+  }
+  if ("questions" in raw) {
+    list2(raw, "questions", "progress.questions", "", "question", (question, at, who) => {
+      string(question, "text", `${at}.text`, who, true);
+      string(question, "who", `${at}.who`, who, false);
+      date(question, "by", at, who);
+      itemIds(question, "blocks", at, who);
+      rest(question, at, who, KNOWN2.question);
+    });
+  }
+  rest(raw, "progress", "", KNOWN2.progress);
+  return out;
+}
+function loopIds(items) {
+  const before = new Map([...items].map(([id, item]) => [id, new Set(arrayOf(item.after).filter((to) => items.has(to)))]));
+  const next = /* @__PURE__ */ new Map();
+  for (const [id, ids] of before) {
+    for (const to of ids) {
+      if (!next.has(to)) next.set(to, []);
+      next.get(to).push(id);
+    }
+  }
+  const free = [...before.keys()].filter((id) => before.get(id).size === 0);
+  for (const id of free) {
+    before.delete(id);
+    for (const to of next.get(id) ?? []) {
+      before.get(to).delete(id);
+      if (before.get(to).size === 0) free.push(to);
+    }
+  }
+  return [...before.keys()];
+}
+function taskStates(raw) {
+  const found = /* @__PURE__ */ new Map();
+  for (const { task, items } of raw.stages) {
+    if (task === void 0 || items.length === 0) continue;
+    if (!found.has(task)) found.set(task, []);
+    for (const item of items) found.get(task).push(item.status);
+  }
+  const stateOf = (list2) => list2.every((s) => s === "done") ? "done" : list2.some((s) => s === "done" || s === "doing") ? "doing" : "todo";
+  return new Map([...found].map(([task, list2]) => [task, stateOf(list2)]));
+}
+
 // src/cli.ts
 var USAGE = `Usage: node codeplan.mjs <command> [--repo <dir>] [options]
        node codeplan.mjs history <records-dir>
@@ -4022,6 +4180,10 @@ Commands:
   stamps  Print each evidence entry as one JSON line with its state, a
           line and that line's stamp. Writes nothing.
   help    Show this text.
+
+When progress.json is beside plan.json, the status of a task is counted from
+the items of its stages. An error in it stops what an error in the plan
+stops; draft, history and stamps do not read it.
 
 Options:
   --repo <dir>        Repository to read (default: the current directory).
@@ -4109,10 +4271,17 @@ function check(repo, page = "compare") {
     const jsImports = config.languages.includes("js") ? { files: 0, notResolved: 0 } : null;
     return { kind: "measured", config, plan: null, measured: [], measurement: measurement2, diagnostics: diagnostics2, tasks: [], excluded: 0, jsImports, stamped: [], page: notCompared };
   }
+  const progressFile = readPlanFile(repo, progressPath(config.home));
+  if (progressFile.kind === "not-json") return { kind: "error", message: progressFile.message };
   const prepared = preparePlan(file.value);
   const measurement = measure(repo, config, prepared.parts);
   const isFile = (path) => isPlainFile(repo, path);
-  const tasks = planTasks(prepared, isFile);
+  const progress = progressFile.kind === "json" ? progressFile.value : void 0;
+  const listed2 = isObj2(file.value) && (!("tasks" in file.value) || Array.isArray(file.value.tasks));
+  const inProgress = progress === void 0 ? [] : diagnoseProgress(progress, listed2 ? new Set(planTasks(prepared, isFile).map((t) => t.id)) : null);
+  const broken = inProgress.some((d) => d.severity === "error");
+  const states = progress === void 0 || broken ? /* @__PURE__ */ new Map() : taskStates(progress);
+  const tasks = planTasks(prepared, isFile, states);
   const otherLines = /* @__PURE__ */ new Map();
   const stampedItems = evidenceItems(prepared).filter((item) => item.form?.stamp);
   const stamped = new Set(stampedItems.map((item) => item.form.path));
@@ -4142,8 +4311,9 @@ function check(repo, page = "compare") {
       return otherLines.get(path);
     },
     imports: judged && config.languages.includes("java") ? importFacts(measurement.owners, measurement.java) : null,
-    js
-  });
+    js,
+    progress: progress === void 0 ? void 0 : { broken, states }
+  }).concat(inProgress);
   const result2 = {
     kind: "measured",
     config,
@@ -4159,7 +4329,7 @@ function check(repo, page = "compare") {
   if (page === "skip" || place.kind === "other" || diagnostics.some((d) => d.severity === "error") || measurement.contested.length > 0) {
     return { ...result2, page: notCompared };
   }
-  const bytes = Buffer.from(pageFor(config, file.value, measurement, tasks), "utf8");
+  const bytes = Buffer.from(pageFor(config, withStates(file.value, states), measurement, tasks, progress), "utf8");
   const current = place.kind === "page" && place.bytes.equals(bytes);
   const state = place.kind === "absent" ? "missing" : current ? "ok" : "outdated";
   return { ...result2, page: { path: config.page, bytes, current, state } };
@@ -4190,10 +4360,15 @@ function readInputs(repo) {
     if (e instanceof SettingsError) return e.message;
     throw e;
   }
-  const file = readPlanFile(repo, config.home);
+  const file = readPlanFile(repo, planPath(config.home));
   return file.kind === "not-json" ? file.message : { config, file };
 }
-function pageFor(config, plan, m, tasks) {
+function withStates(plan, states) {
+  if (states.size === 0) return plan;
+  const { tasks } = plan;
+  return { ...plan, tasks: tasks.map((t) => states.has(t.id) ? { ...t, status: states.get(t.id) } : t) };
+}
+function pageFor(config, plan, m, tasks, progress) {
   const { parts: planParts } = plan;
   const parts = m.parts.map((p2) => ({ id: p2.id, files: p2.files, lines: p2.lines }));
   return pageHtml({
@@ -4206,7 +4381,8 @@ function pageFor(config, plan, m, tasks) {
     },
     orphans: m.orphans,
     unwatched: m.unwatched.length,
-    ...mapData(planParts, m, tasks, ownersIfMade(config, planParts))
+    ...mapData(planParts, m, tasks, ownersIfMade(config, planParts)),
+    ...progress !== void 0 && { progress }
   });
 }
 function update(repo) {
@@ -4224,8 +4400,11 @@ function update(repo) {
     let stderr = "";
     for (const d of errors) stderr += `${d.at}: ${d.code} [${d.severity}] ${d.message}
 `;
-    stderr += `update: the plan has errors, so ${page.path} was not written
-  fix: correct ${plan}, then run update again
+    const inProgress = errors.filter((d) => d.code.startsWith("progress-")).length;
+    const files = [...inProgress < errors.length ? [plan] : [], ...inProgress > 0 ? [progressPath(config.home)] : []].join(" and ");
+    const have = inProgress === 0 ? "the plan has" : `${files} ${inProgress < errors.length ? "have" : "has"}`;
+    stderr += `update: ${have} errors, so ${page.path} was not written
+  fix: correct ${files}, then run update again
 `;
     return { code: 2, stdout: "", stderr };
   }
@@ -4294,7 +4473,12 @@ var FIXES = {
   "use-without-import": "nothing has to change if the part uses the other without an import line; remove the use if it is no longer there",
   "import-needs-check": "look at the import path in the file: add a use of that part if the code uses it; nothing has to change if the import is commented out or is only text",
   "tsconfig-not-read": "make the config valid JSON (comments and trailing commas are allowed), or correct the path in extends",
-  "tsconfig-references-not-followed": "nothing has to change if no import path uses an alias of the referenced configs; otherwise write those paths or baseUrl in this config too"
+  "tsconfig-references-not-followed": "nothing has to change if no import path uses an alias of the referenced configs; otherwise write those paths or baseUrl in this config too",
+  "progress-shape": "give the field at that place in progress.json the type and form of the progress format, or remove an unknown key",
+  "progress-repeated-id": "give each stage, item and question in progress.json an id of its own",
+  "progress-unknown-id": "name an existing item in after and blocks, and a task of the plan in task; or remove the id",
+  "progress-loop": "take entries out of after until these items can be put in an order",
+  "task-status-differs": "remove the status of the task from the plan file: its items give it"
 };
 var fixFor = (code, plan) => code === "no-plan" ? `create ${plan} and give each part the paths it owns` : FIXES[code];
 function findingLines(diagnostics, plan) {

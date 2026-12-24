@@ -1,4 +1,5 @@
-// Reading <home>/plan.json. Its fields are checked in validate.ts.
+// Reading <home>/plan.json and the progress file beside it. The fields are
+// checked in validate.ts and progress.ts.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,8 +18,7 @@ export function planPath(home: string): string {
   return `${home}/plan.json`;
 }
 
-export function readPlanFile(repo: string, home: string): PlanFile {
-  const relative = planPath(home);
+export function readPlanFile(repo: string, relative: string): PlanFile {
   const file = join(repo, relative);
   if (!existsSync(file)) return { kind: "missing" };
   try {
