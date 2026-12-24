@@ -265,7 +265,7 @@ ${also("        stopAt(t, c, f),\n")}        title && el("span", { class: "title
   function heads(doing, h) {
     const wide = Math.round(h.badge * 1.3);
     return el("div", h.stacked ? "heads stacked" : "heads", apart(
-      doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
+      doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " ", el("span", null, "tasks doing")),
       el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, apart(h.items.map(({ name, where: at, cut }, i) => {
         const t = doing[i];
         return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing${also('" + t.stuck + "')}: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
@@ -410,10 +410,11 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
     const button = (attrs, text) => el("button", { type: "button", ...attrs }, text);
     const outside = () => el("small", null, "outside the repository");
     const link = (id) => (part[id] ? button({ class: "link", "data-go": id }, names[id]) : [names[id] + " ", outside()]);
-    const list = (key, head, items) => {
+    const list = (key, head, items, ring) => {
       if (!items.length) return null;
       const lines = el("ul", null, apart(items.map((x) => el("li", null, x))));
       const top = heading(head, key);
+      if (ring) top.append(" ", el("small", null, ring + " ring on the map"));
       return items.length > 6 && key ? el("details", { "data-list": key, open: open && open.has(key) ? "" : null }, apart(el("summary", null, top), lines)) : [top, lines];
     };
     const heading = (text, key) => el("h4", key && key !== "missing" ? key : null, text);
@@ -424,8 +425,8 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
       body = [
         el("p", null, thing.planned ? [el("b", null, "planned"), thing.files ? [", ", n] : " (no files yet)"] : n, thing.state && ", " + (thing.state === "outside" ? "outside the plan" : thing.state)),
         thing.about && el("p", null, thing.about),
-        list("uses", "Uses " + thing.uses.length, thing.uses.map(link)),
-        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link)),
+        list("uses", "Uses " + thing.uses.length, thing.uses.map(link), thing.uses.some((id) => part[id]) && "solid"),
+        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link), "dashed"),
         list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status${also(" + t.stuck")})])),
       ];
     } else if (chosen.kind === "task") {

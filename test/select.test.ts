@@ -77,8 +77,8 @@ describe("the info pane", () => {
     expect(v.texts(".info h2")).toEqual(["A"]);
     expect(info(v)).toEqual([
       "500 lines, 3 files, now", "Reads B from Database.",
-      "Uses 3", "B", "C", "Database outside the repository",
-      "Used by 2", "B", "D",
+      "Uses 3 solid ring on the map", "B", "C", "Database outside the repository",
+      "Used by 2 dashed ring on the map", "B", "D",
       "3 tasks", "1. First doing", "2. Second todo", "Old done",
     ]);
     expect(v.all(".info [data-go]").map((e) => e.getAttribute("data-go"))).toEqual(["b", "c", "b", "d"]);
@@ -86,6 +86,11 @@ describe("the info pane", () => {
     expect(v.one('[data-role="info"]').closest("[aria-live]")!.getAttribute("aria-live")).toBe("polite");
     // A planned part that has files, and a plan without tasks.
     expect(info(open("#part=p", undefined, { parts: [part("p", { planned: true, files: 1, lines: 1200 })] }))).toEqual(["planned, 1,200 lines, 1 file"]);
+  });
+
+  test("nothing is said of a ring when no box gets one", () => {
+    const v = open("#part=a", undefined, { externals: MADE.externals, parts: [part("a", { uses: ["db"] })] });
+    expect([info(v), v.state().rings]).toEqual([["500 lines, 3 files", "Uses 1", "Database outside the repository"], ["chosen a"]]);
   });
 
   test("a task: status, files, the files that are not there, and its parts", () => {
@@ -103,7 +108,7 @@ describe("the info pane", () => {
     });
     const lists = (hash: string, n: number) => open(hash, undefined, made(n)).all(".info details").map((e) => [e.getAttribute("data-list"), e.hasAttribute("open"), e.children[0]!.textContent]);
     expect(lists("#part=a", 6)).toEqual([]);
-    expect(lists("#part=a", 7)).toEqual([["uses", false, "Uses 7"], ["used-by", false, "Used by 7"]]);
+    expect(lists("#part=a", 7)).toEqual([["uses", false, "Uses 7 solid ring on the map"], ["used-by", false, "Used by 7 dashed ring on the map"]]);
     expect(lists("#task=t", 6)).toEqual([]);
     expect(lists("#task=t", 7)).toEqual([["missing", false, "7 files not there yet"]]);
   });

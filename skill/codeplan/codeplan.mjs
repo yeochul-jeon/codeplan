@@ -1985,6 +1985,9 @@ var BOARD_STYLE = `
 #bar.right.boarded { background: var(--cp-page); }
 @media (max-width: 1439px) { #bar.right { width: 294px; } }
 .wide aside { padding-top: 0; }
+.wide .pane:first-child { border-top: 1px solid var(--cp-line); }
+.wide .pane:first-child .info { padding-top: 14px; }
+.wide.plain .pane { margin-bottom: 16px; }
 .views { flex: none; display: flex; font-size: 13px; }
 .views button { padding: 3px 13px; border: 1px solid var(--cp-line); font-weight: 600; line-height: 20px; }
 .views button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
@@ -2015,9 +2018,11 @@ var BOARD_STYLE = `
 .wide.boarded { grid-template-rows: 40px minmax(0, 1fr); }
 .wide > h1 { padding: 0 18px; font-size: 15px; line-height: 40px; }
 :is(.wide > h1, .brief b, .narrow .ask p b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board { padding: 12px 18px 20px; background: var(--cp-panel); overflow-wrap: anywhere; --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
+.board { padding: 4px 8px 16px; background: var(--cp-page); overflow-wrap: anywhere; --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
 .wide > .board { grid-column: 1 / -1; overflow: auto; }
 ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${c}); --pale: var(--cp-pale-${c}); }`).join("\n")}
+.board :is(.figures, section) { padding: 7px 10px 8px; border-radius: 6px; background: var(--cp-panel); }
+.wide .dated > section { padding-top: 17px; }
 .board small { display: block; font-size: 12px; line-height: 1.25; color: var(--cp-dim); }
 .board h2 { font-size: 17px; line-height: 1.2; }
 .board h3 { margin: 9px 0 4px; font-size: 15px; }
@@ -2088,18 +2093,20 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .dated :is(.cells, .ratio, .none) { grid-column-end: 3; }
 .narrow .stage .track { grid-area: 2 / 3 / 3 / -1; }
 .now > p { margin-top: 8px; font-size: 19px; font-weight: 600; }
-.below { display: grid; gap: 0 26px; margin-top: 16px; }
-.below h2 { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
+.below { display: grid; gap: 8px; margin-top: 8px; }
+.decide h2 { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
 .wide .below { grid-template-columns: minmax(0, 3.5fr) minmax(0, 1fr); }
 .wide .now:last-child { grid-column: 1 / -1; }
-.groups { display: grid; gap: 0 26px; }
+.groups { display: grid; gap: 12px; margin-top: 4px; }
+[data-group] { padding: 0 6px 2px; border-radius: 6px; background: var(--cp-page); }
+.board [data-group] h3 { margin: 7px 0 5px; }
+[data-group] li { padding-bottom: 6px; }
 .wide .groups { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .narrow .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .narrow .broad { grid-column: 1 / -1; }
 .narrow .broad ul { columns: 2; column-gap: 26px; }
-.narrow .decide { margin-top: 16px; }
-.entry, .brief { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; align-items: start; width: 100%; padding: 4px 0; border-radius: 4px; }
-.brief { align-items: center; gap: 8px; padding: 2px 0; }
+.entry, .brief { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; width: 100%; padding: 5px 6px; border-radius: 4px; background: var(--cp-panel); }
+.brief { align-items: center; padding: 2px 0; }
 .brief b, .ask p b { font-size: 14px; }
 :is(.groups, .detail) li { break-inside: avoid; }
 .entry b { font-size: 15px; line-height: 1.2; font-weight: 500; }
@@ -2365,7 +2372,7 @@ ${also("        stopAt(t, c, f),\n")}        title && el("span", { class: "title
   function heads(doing, h) {
     const wide = Math.round(h.badge * 1.3);
     return el("div", h.stacked ? "heads stacked" : "heads", apart(
-      doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
+      doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " ", el("span", null, "tasks doing")),
       el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, apart(h.items.map(({ name, where: at, cut }, i) => {
         const t = doing[i];
         return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing${also('" + t.stuck + "')}: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
@@ -2512,10 +2519,11 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
     const button = (attrs, text) => el("button", { type: "button", ...attrs }, text);
     const outside = () => el("small", null, "outside the repository");
     const link = (id) => (part[id] ? button({ class: "link", "data-go": id }, names[id]) : [names[id] + " ", outside()]);
-    const list = (key, head, items) => {
+    const list = (key, head, items, ring) => {
       if (!items.length) return null;
       const lines = el("ul", null, apart(items.map((x) => el("li", null, x))));
       const top = heading(head, key);
+      if (ring) top.append(" ", el("small", null, ring + " ring on the map"));
       return items.length > 6 && key ? el("details", { "data-list": key, open: open && open.has(key) ? "" : null }, apart(el("summary", null, top), lines)) : [top, lines];
     };
     const heading = (text, key) => el("h4", key && key !== "missing" ? key : null, text);
@@ -2526,8 +2534,8 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
       body = [
         el("p", null, thing.planned ? [el("b", null, "planned"), thing.files ? [", ", n] : " (no files yet)"] : n, thing.state && ", " + (thing.state === "outside" ? "outside the plan" : thing.state)),
         thing.about && el("p", null, thing.about),
-        list("uses", "Uses " + thing.uses.length, thing.uses.map(link)),
-        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link)),
+        list("uses", "Uses " + thing.uses.length, thing.uses.map(link), thing.uses.some((id) => part[id]) && "solid"),
+        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link), "dashed"),
         list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status${also(" + t.stuck")})])),
       ];
     } else if (chosen.kind === "task") {
@@ -2816,7 +2824,9 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .plain .goal { font-size: 18px; font-weight: 600; }
 .busy h1 { font-size: 16px; }
 .busy .goal { font-size: 14px; color: var(--cp-dim); }
-aside .top { margin-bottom: 16px; }
+.wide aside .top { margin: 0 -16px; padding: 0 16px 14px; border-bottom: 1px solid var(--cp-line); }
+.wide .pane { margin: 0 -16px; }
+.wide.tasked aside > :is(h3, details) { margin-top: 16px; }
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
@@ -2830,9 +2840,11 @@ aside .top { margin-bottom: 16px; }
 .heads { flex: 1; display: flex; align-items: center; min-width: 0; }
 .narrow .heads { height: calc(100% - 72px); align-items: start; }
 .heads.stacked { display: block; }
-.heads p { flex: none; display: flex; align-items: baseline; gap: 7px; font-size: 19px; font-weight: 600; }
+.heads p { flex: none; display: flex; align-items: center; gap: 7px; font-size: 19px; font-weight: 600; }
 .heads p b { font-size: 54px; line-height: 1; letter-spacing: -.02em; }
-.stacked p { height: 28px; }
+.heads p span { width: min-content; line-height: 1.2; }
+.stacked p { height: 28px; align-items: baseline; }
+.stacked p span { width: auto; }
 .stacked p b { font-size: 28px; }
 .heads > div { display: grid; gap: 5px 18px; align-items: center; }
 .row.head { min-height: 0; margin: 0; padding: 0; }
@@ -2842,7 +2854,8 @@ aside .top { margin-bottom: 16px; }
 
 .summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 7px 0 9px; white-space: nowrap; }
 .summary b { font-size: 19px; font-variant-numeric: tabular-nums; }
-.tasked .summary { flex-wrap: nowrap; height: 24px; margin: 3px 0 4px; line-height: 24px; }
+.tasked .summary { box-sizing: content-box; flex-wrap: nowrap; height: 24px; margin: 12px -16px; padding: 4px 16px; line-height: 24px; background: var(--cp-panel); }
+.wide.tasked .summary { margin-left: -18px; padding-left: 18px; }
 .tasks { display: flex; align-items: baseline; font-size: 16px; margin-right: 18px; }
 .tasks b { font-size: 22px; }
 .tasks > * { margin-right: 9px; }
@@ -2945,7 +2958,10 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .told { margin: 4px 0 12px 6px; }
 .told li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--cp-done); overflow-wrap: anywhere; }
 
-.info { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--cp-ink); overflow-wrap: anywhere; }
+.info { overflow-wrap: anywhere; }
+.wide .info { padding: 14px 16px 16px; border-bottom: 1px solid var(--cp-line); }
+.wide .pane:first-child .info { padding-top: 0; }
+.wide.plain .info { margin-bottom: 16px; }
 .info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
 .info h2 { font-size: 20px; line-height: 1.2; }
 .info p { margin-top: 6px; }
@@ -2953,6 +2969,7 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .info summary h4 { display: inline; }
 .info li { margin-top: 3px; }
 .info small { color: var(--cp-dim); }
+.info h4 small { margin-left: 8px; font-size: 12px; font-weight: 400; }
 .uses::before, .used-by::before { content: ""; display: inline-block; width: 22px; margin-right: 7px; border-top: 3px solid var(--cp-ink); vertical-align: 4px; }
 .used-by::before { border-top-style: dashed; }
 .walk { display: flex; gap: 8px; margin-top: 8px; }
@@ -2962,7 +2979,7 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .info ol { margin-top: 10px; }
 .info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
 .info [aria-current] { background: var(--cp-done); font-weight: 700; }
-.narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; margin: 0; padding: 14px 16px; background: var(--cp-panel); border: 0; border-top: 3px solid var(--cp-ink); }
+.narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; padding: 14px 16px; background: var(--cp-panel); border-top: 3px solid var(--cp-ink); }
 `;
 var EARLY = `try { var t = localStorage.getItem("codeplan-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}`;
 var THEME_BUTTON = `  var root = document.documentElement;

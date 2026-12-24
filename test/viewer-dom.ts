@@ -63,7 +63,7 @@ function compound(el: El, text: string): Score | null {
       if (splitOutside(inner!, /,/).some((s) => compound(el, s)) !== (kind === "is")) return null;
       strongest(inner!).forEach((n, i) => (score[i]! += n));
     } else {
-      if (pseudo === "focus-visible" ? !(el.doc.byKeyboard && el.doc.activeElement === el) : pseudo === "enabled" ? el.disabled : pseudo === "disabled" ? !el.disabled : pseudo === "root" ? el.name !== "html" : true) return null;
+      if (pseudo === "focus-visible" ? !(el.doc.byKeyboard && el.doc.activeElement === el) : pseudo === "enabled" ? el.disabled : pseudo === "disabled" ? !el.disabled : pseudo === "root" ? el.name !== "html" : pseudo === "first-child" ? el.parentNode?.children[0] !== el : true) return null;
       score[1]++;
     }
   }

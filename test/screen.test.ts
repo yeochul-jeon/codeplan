@@ -541,7 +541,7 @@ describe("the headline", () => {
       expect(v.texts("aside [data-task] b"), String(width)).toEqual(names.slice(shown.length));
       expect(v.texts("aside h3")[0], String(width)).toBe(rest > 0 ? `${rest} more doing` : "0 to do");
       expect(v.texts('[data-role="summary"] > span')[0]!.startsWith("1 doing"), String(width)).toBe(names.length === 1);
-      expect(v.texts(".heads p")).toEqual(names.length === 1 ? [] : [`${names.length} doing`]);
+      expect(v.texts(".heads p")).toEqual(names.length === 1 ? [] : [`${names.length} tasks doing`]);
     }
   });
 
