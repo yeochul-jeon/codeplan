@@ -10,6 +10,13 @@
 //     the rings, the numbers of the steps and the info pane.
 //   - chosen is the one thing chosen, a part, a task or a scenario, and the
 //     fragment says the same.
+//   - What has something to do with the button under the pointer, or with
+//     the one that has the focus of the keyboard, gets data-hot while nothing
+//     is chosen: the rows of the open tasks of a part, the boxes of a task.
+//   - The numbers of the steps stand at a corner of a box, partly out of it.
+//     Of twelve places stamps takes the one that covers the least height of
+//     texts, of other boxes and their steps before its own. It counts every number as the
+//     largest, so they stay where they are from step to step.
 //   - kept runs a change that may remove the element with the focus and gives
 //     the focus to the element that stands for the same thing, or to the
 //     other step button when that one can no longer be used.
@@ -47,7 +54,7 @@ export const viewer = (themeButton: string) => `
     pen.font = weight + " " + size + 'px ${FONT}';
     return pen.measureText(text).width;
   };
-  const { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf } = (${MAP_TOOLS})(textWidth);
+  const { place, face, headline, count, numberWidth, checkHeight, sharedStart, weightOf, headOf } = (${MAP_TOOLS})(textWidth);
   const DIGITS = ${JSON.stringify(DIGITS)};
   const app = document.getElementById("app");
   const tools = document.getElementById("tools");
@@ -232,9 +239,21 @@ ${themeButton}
     return el("div", { class: "zone-name", title: width(size) > room + 16 ? z.name : null, style: put(r.x + 10, r.y + (head - size) / 2 + 1, "font-size:" + px(size) + ";max-width:" + room + "px") }, el("span", null, z.name), el("small", null, lines));
   }
 
-  const taskRow = (t, brief) =>
-    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, title: brief ? t.name : null, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
+  const taskRow = (t) =>
+    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
       t.number && badge(t, 46, 32, 22), el("span", null, el("b", null, t.name), t.number && el("small", null, where(t))));
+
+  function heads(doing, h) {
+    const wide = Math.round(h.badge * 1.3);
+    return el("div", h.stacked ? "heads stacked" : "heads",
+      doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
+      el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, h.items.map(({ name, where: at, cut }, i) => {
+        const t = doing[i];
+        return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
+          badge(t, wide, h.badge, Math.round(h.badge * 0.7)),
+          el("span", null, el("b", { style: letters(h.size, 1.15) }, rows(name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at))));
+      })));
+  }
 
   const sample = (state) =>
     el("svg", { class: "sample", viewBox: "0 0 22 16", "aria-hidden": "true" }, box("o " + state, 0, 0, 22, 16, 3),
@@ -275,15 +294,13 @@ ${themeButton}
     const down = scrollY;
     drawn = [innerWidth, innerHeight];
 
-    const goal = sentences(fill(plan.about))[0] || "";
+    const about = fill(plan.about).trim();
+    const goal = sentences(about)[0] || "";
     const top = el("div", "top", el("h1", null, title), el("p", { class: "goal", title: goal }, goal), tools);
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
-    const heads = doing.slice(0, some);
     const beside = doing.length > 0 && !narrow;
-    const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" },
-      doing.length > 0 && el("div", "heads", doing.length > 1 && el("p", null, el("b", null, doing.length), " doing"), el("div", null, heads.map((t) => taskRow(t, true)))),
-      !beside && top);
+    const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" }, !beside && top);
 
     const held = parts.filter((p) => p.state !== "outside").length;
     const summary = el("div", { class: "summary", "data-role": "summary" }, plain
@@ -306,21 +323,40 @@ ${themeButton}
 
     const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
     const main = el("main", null, slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, counts));
-    const heading = (text) => el("h3", null, text);
-    const aside = el("aside", null, beside && top, el("div", { class: "pane", "aria-live": "polite" }),
-      !plain && [
-        doing.length > heads.length && [heading(doing.length - heads.length + " more doing"), doing.slice(heads.length).map((t) => taskRow(t))],
-        !doing.length && heading("0 doing"),
-        heading(todo.length + " to do"), todo.map((t) => taskRow(t)),
-        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map((t) => taskRow(t))),
-      ],
-      scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name))]);
+    const aside = el("aside");
     app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
     app.replaceChildren(main, aside);
+    const W = main.clientWidth - (narrow ? 32 : 34);
+
+    let rest = [];
+    if (doing.length) {
+      const h = headline(doing.map((t) => ({ name: t.name, where: (doing.length === 1 && t.marks.length ? "in " : "") + where(t) })), W, room);
+      slot.prepend(heads(doing, h));
+      rest = doing.slice(h.items.length);
+    }
+    const heading = (text) => el("h3", null, text);
+    const more = about !== goal && el("p", "about-plan", about);
+    aside.append(...[
+      beside && top, el("div", { class: "pane", "aria-live": "polite" }),
+      !plain && [
+        rest.length > 0 && [heading(rest.length + " more doing"), rest.map(taskRow)],
+        !doing.length && heading("0 doing"),
+        heading(todo.length + " to do"), todo.map(taskRow),
+        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map(taskRow)),
+      ],
+      plain && [
+        more,
+        zones.length > 0 && [heading("Structure"), zones.map((z, i) => el("div", { class: "structure", "data-colour": (i % 4) + 1 }, el("i"), el("span", null, el("b", null, z.name), ", " + count(z.parts.length, "part")), el("span", null, count(z.lines, "line"))))],
+      ],
+      scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => [
+        el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name),
+        plain && el("ol", "told", s.steps.map((x, i) => el("li", null, el("span", "stamp", i + 1), el("span", null, el("b", null, names[x.at]), " " + fill(x.does))))),
+      ])],
+      !plain && more && [heading("About"), more],
+    ].flat(9).filter((x) => x));
 
     if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
     else {
-      const W = main.clientWidth - (narrow ? 32 : 34);
       const units = parts.reduce((s, p) => s + weightOf(p.lines), 0);
       const head = headOf({ zones });
       const free = innerHeight - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
@@ -392,6 +428,39 @@ ${themeButton}
     return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, el("div", "head", el("h2", null, head), button({ "data-role": "close" }, "Close")), body);
   }
 
+  const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
+  function hot(e) {
+    const button = !chosen.kind && e && e.closest("[data-part], [data-task]");
+    const p = button && part[button.getAttribute("data-part")];
+    const t = button && things.task[button.getAttribute("data-task")];
+    for (const row of app.querySelectorAll("[data-task]")) flag(row, "data-hot", p && p.open.some((x) => x.id === row.getAttribute("data-task")));
+    for (const box of app.querySelectorAll(".card")) flag(box, "data-hot", t && t.marks.includes(box.getAttribute("data-part")));
+  }
+
+  function stamps(ids) {
+    const cards = [...app.querySelectorAll(".card")];
+    const texts = !ids.length ? [] : [...cards.flatMap((c) => [...c.children].filter((e) => !e.matches(".steps"))), ...app.querySelectorAll(".zone-name > *")].map((e) => ({ e, r: e.getBoundingClientRect() }));
+    for (const card of cards) {
+      const row = card.querySelector(".steps");
+      const mine = ids.flatMap((id, i) => (id === card.getAttribute("data-part") ? [i + 1] : []));
+      row.replaceChildren(...mine.map((k) => el("span", { class: "stamp", "data-at": k, "aria-current": k === chosen.step ? "step" : null }, k)));
+      if (!mine.length) continue;
+      const box = card.getBoundingClientRect();
+      const wide = mine.reduce((s, k) => s + 3 + Math.max(26, textWidth(String(k), 15, 700) + 10), -3);
+      const low = box.height - 11;
+      const cost = ([side, out, y]) => {
+        const x = box.left + (side === "left" ? out : box.width - out - wide);
+        const deep = (r) => (x < r.right && x + wide > r.left ? Math.max(0, Math.min(r.bottom - box.top - y, y + 24 - r.top + box.top)) : 0);
+        return texts.reduce((s, { e, r }) => s + deep(r) * (e.parentNode === card ? 1 : 1000), 0);
+      };
+      const places = [["right", 6, low + 4], ["right", 6, low], ["right", -9, low + 4], ["right", -9, low], ["right", 6, -13], ["right", -9, -13], ["left", 6, low + 4], ["left", 6, low], ["left", -9, low + 4], ["left", -9, low], ["left", 6, -13], ["left", -9, -13]];
+      const [side, out, y] = places.map((place) => ({ place, cost: cost(place) })).sort((a, b) => a.cost - b.cost)[0].place;
+      row.setAttribute("style", side + ":" + out + "px;top:" + px(y));
+      const x = box.left + (side === "left" ? out : box.width - out - wide);
+      texts.push({ e: row, r: { left: x, right: x + wide, top: box.top + y, bottom: box.top + y + 24 } });
+    }
+  }
+
   function show(open) {
     const { kind, id } = chosen;
     const thing = kind && things[kind][id];
@@ -400,7 +469,7 @@ ${themeButton}
     const uses = kind === "part" ? thing.uses.filter((x) => part[x]) : [];
     const lit = new Set(kind === "part" ? [id, ...uses, ...thing.usedBy] : kind === "task" ? thing.marks : steps.map((s) => s.at));
     const on = (p, t) => !kind || (lit.has(p) && (kind !== "task" || !t || t === id || !thing.number));
-    const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
+    hot();
     for (const e of app.querySelectorAll("[data-of]")) flag(e, "data-off", !on(e.getAttribute("data-of"), e.getAttribute("data-by")));
     for (const e of app.querySelectorAll(".card")) {
       const p = part[e.getAttribute("data-part")];
@@ -408,8 +477,8 @@ ${themeButton}
       flag(e, "data-off", !on(p.id, p.open.length === 1 ? p.open[0].id : ""));
       e.setAttribute("aria-pressed", kind === "part" && id === p.id);
       for (const n of e.querySelectorAll("[data-by]")) flag(n, "data-off", !on(p.id, n.getAttribute("data-by")));
-      e.querySelector(".steps").replaceChildren(...steps.flatMap((s, i) => (s.at === p.id ? [el("span", { class: "stamp", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, i + 1)] : [])));
     }
+    stamps(steps.map((s) => s.at));
     const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => {
       const r = at.get(x);
       return box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": x });
@@ -473,6 +542,10 @@ ${themeButton}
     if (said("role") === "next") step(1);
     if (said("role") === "close") end();
   });
+  app.addEventListener("pointerover", (event) => hot(event.target));
+  app.addEventListener("pointerleave", () => hot());
+  app.addEventListener("focusin", (event) => hot(event.target.matches(":focus-visible") ? event.target : null));
+  app.addEventListener("focusout", () => hot());
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape") end();

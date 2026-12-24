@@ -62,7 +62,7 @@ describe("walking through a scenario", () => {
     const v = openViewer(page());
     expect(v.state()).toMatchObject(closed);
     expect(v.texts("[data-scenario]")).toEqual(["사기", "빈 것"]);
-    expect(v.texts("aside h3")).toEqual(["2 scenarios"]);
+    expect(v.texts("aside h3")).toEqual(["Structure", "2 scenarios"]);
     expect(v.all('[data-role="info"], [data-at], [data-role="prev"], [data-role="next"]')).toEqual([]);
   });
 
@@ -166,12 +166,12 @@ describe("walking through a scenario", () => {
     v.press("ArrowRight");
     expect(v.state().step).toBe("2/2 <i>Cart</i>: &amp; 그대로 </script>");
     expect(v.doc.title).toBe("<b>Shop</b>");
-    expect([v.texts("h1"), v.texts(".goal"), v.texts(".zone-name span"), v.texts("[data-scenario]"), v.texts(".row b")]).toEqual([["<b>Shop</b>"], [evil], ["</script><b>z</b>"], ["<i>s</i>"], [`<u>t</u> ${evil}`]]);
+    expect([v.texts("h1"), v.texts(".goal"), v.texts(".zone-name span"), v.texts("[data-scenario]"), v.all(".row").map((e) => e.getAttribute("aria-label"))]).toEqual([["<b>Shop</b>"], [evil], ["</script><b>z</b>"], ["<i>s</i>"], [`Task 1, doing: <u>t</u> ${evil}. <i>Cart</i>`]]);
     v.click('[data-part="cart"]');
     expect(v.one('[data-role="info"]').textContent).toContain(`<b>굵게</b> ${evil}`);
     const made = v.app.all().map((e) => e.name);
     for (const name of ["img", "u", "script"]) expect(made).not.toContain(name);
-    expect(v.all("b").every((e) => e.children.every((c) => c.name === "#text"))).toBe(true);
+    expect(v.all("b").flatMap((e) => e.children.map((c) => c.name)).filter((n) => n !== "#text" && n !== "span")).toEqual([]);
   });
 });
 

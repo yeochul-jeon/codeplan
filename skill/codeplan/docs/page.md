@@ -59,8 +59,9 @@ the same one; the number tells them apart. A part with two or more open
 tasks has a cell for each of them. In a plan without tasks the boxes have no
 state, and the areas of the zones have the four colours instead.
 
-The list has the `todo` tasks and then the `done` tasks, in a list that
-starts closed.
+The names of the `doing` tasks are at the top of the page. The list has
+those that found no room there, then the `todo` tasks, and then the `done`
+tasks, in a list that starts closed.
 
 ## Choosing
 
@@ -119,13 +120,13 @@ Every colour on the page is one of these tokens:
 | `--cp-ink` | text, rings, the focus, the name of a part with several tasks one of which is `doing` |
 | `--cp-dim` | dim text, check marks, the dashed border of planned parts |
 | `--cp-line` | borders of boxes outside the plan and of buttons, boxes without their colour |
-| `--cp-done` | boxes of done parts, chosen rows |
+| `--cp-done` | boxes of done parts, rows that are chosen or marked |
 | `--cp-on-task` | text and numbers on the colour of a task |
 | `--cp-task-1` | first task colour |
 | `--cp-task-2` | second task colour |
 | `--cp-task-3` | third task colour |
 | `--cp-task-4` | fourth task colour |
-| `--cp-pale-1` | first colour of `next` boxes, and of zones in a plan without tasks |
+| `--cp-pale-1` | first colour of `next` boxes, and of zones and their marks in a plan without tasks |
 | `--cp-pale-2` | second pale colour |
 | `--cp-pale-3` | third pale colour |
 | `--cp-pale-4` | fourth pale colour |

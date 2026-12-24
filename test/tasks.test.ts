@@ -436,7 +436,7 @@ describe("the lists of tasks", () => {
       const e = v.one(`.row[data-task="${id}"]`);
       return [e.querySelectorAll("path").length > 0, e.querySelector("b")!.textContent, e.querySelector("small")?.textContent ?? null];
     };
-    expect(row("refund-flow")).toEqual([true, "Refund flow", "Shop, Refund"]);
+    expect(row("refund-flow")).toEqual([true, "Refund flow", "in Shop, Refund"]);
     expect(row("receipts")).toEqual([true, "Receipts", "no place on the map"]);
     expect(row("login-limit")).toEqual([false, "login-limit", null]);
     const first = (id: string) => {

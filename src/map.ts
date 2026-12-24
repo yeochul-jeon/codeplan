@@ -27,6 +27,12 @@
 //   smaller than least. The names of the tasks go beside the numbers, or
 //   above them in a high rectangle, for every task or for none. A
 //   description takes whole sentences only.
+// headline: the names of the tasks that are being done, in the largest
+//   letters that fit a height given before. When the room runs out the names
+//   of the parts go first, then the names of the tasks take more lines, then
+//   the ends of names go that are over 60 characters or have no place to
+//   break, and then the last tasks: what it gives has fewer items than it
+//   got. From three tasks on, names on one line come before their parts.
 //
 // Coordinates are whole pixels. NOISE keeps an exact half from going up on
 // one rectangle and down on its neighbour.
@@ -117,6 +123,21 @@ export interface MapFace {
   // Under y a line with now or next when word is true, then the name.
   titles: (MapText & { word: boolean })[];
   about: MapText | null;
+}
+
+export interface Headline {
+  // Narrow: the count of the tasks is over the names, not at their left.
+  stacked: boolean;
+  // The width of the count at the left; 0 with one task or when stacked.
+  lead: number;
+  // The letters of the names and of the parts, the height of a number, and
+  // the space beside it.
+  size: number;
+  whereSize: number;
+  badge: number;
+  gap: number;
+  widths: number[];
+  items: { name: string[]; where: string[]; cut: boolean }[];
 }
 
 export function mapTools(textWidth: TextWidth) {
@@ -611,5 +632,66 @@ export function mapTools(textWidth: TextWidth) {
     }
   }
 
-  return { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
+  function headline(tasks: { name: string; where: string }[], width: number, room: number): Headline {
+    const all = tasks.length;
+    const stacked = all > 1 && width < 450;
+    const lead = all === 1 || stacked ? 0 : Math.round(textWidth(String(all), 54, 700) + 76);
+    const most = room - (stacked ? 28 : 0);
+    const W = Math.max(width, 120);
+    // Only these may lose their end: a name of over 60 characters, and one
+    // that is too wide for the whole width between its places to break.
+    const long = tasks.map((t) => [...t.name].length > 60 || !wrap(t.name, 14, 700, W - lead - 41, WORDS));
+    const fit = (n: number, size: number, columns: number, parts: boolean, lines: number, cutting: boolean): Headline | null => {
+      const badge = Math.round(Math.min(70, Math.max(24, size * (all === 1 ? 1.75 : 1.4))));
+      const gap = Math.round(size * 0.45);
+      const whereSize = Math.max(12, Math.min(18, size * 0.46));
+      const side = Math.round(badge * 1.3) + gap + 4;
+      const free = W - lead - (columns - 1) * 18;
+      const shown = tasks.slice(0, n);
+      // Columns as wide as their text when that fits, else equal ones.
+      const own = Array<number>(columns).fill(0);
+      shown.forEach((t, i) => {
+        const text = Math.max(textWidth(t.name, size, 700), parts ? textWidth(t.where, whereSize, 500) : 0);
+        own[i % columns] = Math.max(own[i % columns]!, side + Math.ceil(text) + 1);
+      });
+      const spare = (free - sum(own, (x) => x)) / columns;
+      const widths = own.map((x) => Math.floor(spare >= 0 ? x + spare : free / columns));
+      if (widths[0]! < side + 60) return null;
+      const items: Headline["items"] = [];
+      const rows: number[] = [];
+      for (const [i, t] of shown.entries()) {
+        const to = widths[i % columns]! - side;
+        let name = wrap(t.name, size, 700, to, WORDS);
+        const full = name?.length;
+        if (cutting && (n === 1 || long[i])) name = clip(name ?? wrapAnywhere(t.name, size, 700, to), lines, size, 700, to);
+        const where = parts ? wrap(t.where, whereSize, 500, to, WORDS) : [];
+        if (!name || !where || name.length > lines) return null;
+        items.push({ name, where, cut: name.length !== full && name[name.length - 1]!.endsWith("…") });
+        const row = Math.floor(i / columns);
+        rows[row] = Math.max(rows[row] ?? 0, badge, name.length * size * 1.15 + where.length * whereSize * 1.25);
+      }
+      const high = sum(rows, (x) => x) + 5 * (rows.length - 1);
+      return high <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
+    };
+    for (let n = all; ; n--) {
+      const ways: [parts: boolean, lines: number, smallest: number][] = [[true, 2, 14], [false, 2, 14], [false, 9, 14]];
+      if (n > 2) ways.unshift([true, 1, 16], [false, 1, 14]);
+      for (const [parts, lines, smallest] of ways) {
+        for (let size = 40; size >= smallest; size--) {
+          for (let columns = 1; columns <= n; columns++) {
+            const found = fit(n, size, columns, parts, lines, false);
+            if (found) return found;
+          }
+        }
+      }
+      for (let lines = 9; lines >= (n > 1 ? 2 : 1); lines--) {
+        for (let columns = 1; columns <= n; columns++) {
+          const found = fit(n, 14, columns, false, lines, true);
+          if (found) return found;
+        }
+      }
+    }
+  }
+
+  return { place, face, headline, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
 }

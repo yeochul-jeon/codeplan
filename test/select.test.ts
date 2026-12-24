@@ -236,3 +236,53 @@ test("a step scrolls to its part by the least, however it is shown; nothing else
   v.press("Escape");
   expect(seen()).toEqual([]);
 });
+
+describe("what is under the pointer or has the focus of the keyboard", () => {
+  const hot = (v: Viewer) => [...new Set(v.all("[data-hot]").map((e) => e.getAttribute("data-part") ?? `task ${e.getAttribute("data-task")}`))].sort();
+  const over = (v: Viewer, selector: string) => v.one(selector).dispatch("pointerover");
+
+  test("a box marks the rows of its open tasks, a row the boxes of its task", () => {
+    const v = open();
+    over(v, '[data-part="a"]');
+    expect(hot(v)).toEqual(["task one", "task two"]);
+    // What is inside a button counts as the button.
+    over(v, '[data-part="b"] .name');
+    expect(hot(v)).toEqual(["task one"]);
+    over(v, '[data-part="c"]');
+    expect(hot(v)).toEqual([]);
+    over(v, '[data-role="headline"] [data-task="one"]');
+    expect(hot(v)).toEqual(["a", "b"]);
+    over(v, '[data-task="old"]');
+    expect(hot(v)).toEqual(["a", "c"]);
+    over(v, '[data-role="summary"]');
+    expect(hot(v)).toEqual([]);
+    over(v, '[data-part="a"]');
+    v.app.dispatch("pointerleave");
+    expect(hot(v)).toEqual([]);
+  });
+
+  test("the focus marks the same when it came with the keyboard, and not after a click", () => {
+    const v = open();
+    v.card("a").focus();
+    expect(hot(v)).toEqual([]);
+    v.doc.byKeyboard = true;
+    v.card("b").focus();
+    expect(hot(v)).toEqual(["task one"]);
+    v.one('aside [data-task="two"]').focus();
+    expect(hot(v)).toEqual(["a"]);
+    v.theme().button.focus();
+    expect(hot(v)).toEqual([]);
+  });
+
+  test("nothing is marked while something is chosen", () => {
+    const v = open();
+    over(v, '[data-part="a"]');
+    v.click('[data-part="a"]');
+    expect(hot(v)).toEqual([]);
+    over(v, '[data-part="b"]');
+    expect(hot(v)).toEqual([]);
+    v.press("Escape");
+    over(v, '[data-part="b"]');
+    expect(hot(v)).toEqual(["task one"]);
+  });
+});

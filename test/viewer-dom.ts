@@ -50,7 +50,7 @@ function compound(el: El, text: string): Score | null {
       const most = scores.filter((s) => s !== null).sort(higher).at(-1) ?? [0, 1, 0];
       most.forEach((n, i) => (score[i]! += n));
     } else {
-      if (pseudo === "enabled" ? el.disabled : pseudo === "disabled" ? !el.disabled : pseudo === "root" ? el.name !== "html" : true) return null;
+      if (pseudo === "focus-visible" ? !(el.doc.byKeyboard && el.doc.activeElement === el) : pseudo === "enabled" ? el.disabled : pseudo === "disabled" ? !el.disabled : pseudo === "root" ? el.name !== "html" : true) return null;
       score[1]++;
     }
   }
@@ -173,6 +173,13 @@ export class El {
   closest(selector: string): El | null {
     return matchScore(this, selector) ? this : (this.parentNode?.closest(selector) ?? null);
   }
+  matches(selector: string) {
+    return matchScore(this, selector) !== null;
+  }
+  prepend(first: El) {
+    this.appendChild(first);
+    this.children.unshift(this.children.pop()!);
+  }
   querySelectorAll(selector: string): El[] {
     return this.all().filter((e) => e !== this && e.name !== "#text" && matchScore(e, selector));
   }
@@ -195,14 +202,20 @@ export class El {
   }
   focus(options?: { preventScroll?: boolean }) {
     if (this.disabled) return;
+    const before = this.doc.activeElement;
     this.doc.activeElement = this;
+    if (this.doc.activeElement !== before) {
+      if (before && before !== this.doc.body) before.dispatch("focusout");
+      this.dispatch("focusin");
+    }
     this.doc.focused.push({ el: this, preventScroll: options?.preventScroll === true });
   }
   scrollIntoView(options: unknown) {
     this.doc.scrolls.push({ part: this.getAttribute("data-part"), options });
   }
   getBoundingClientRect() {
-    return { top: this.doc.topOf(this) };
+    const { x, y, w, h } = boxOf(this);
+    return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h };
   }
   get clientWidth() {
     return this.doc.widthOf(this);
@@ -245,8 +258,12 @@ export class FakeDocument {
   listeners = new Map<string, ((event: unknown) => void)[]>();
   // Each call of scrollIntoView, and each focus given.
   scrolls: { part: string | null; options: unknown }[] = [];
+  // Whether the focus was moved with the keyboard: then it is seen.
+  byKeyboard = false;
   focused: { el: El; preventScroll: boolean }[] = [];
-  // How often a text was measured: 0 when nothing was laid out.
+  // How often a text was measured that is not a number alone. A layout
+  // measures names, so it cannot leave this as it was; the numbers of the
+  // steps are measured when a scenario is chosen.
   measured = 0;
   // What the viewer asks of the window's layout.
   widthOf: (el: El) => number = () => 0;
@@ -254,7 +271,7 @@ export class FakeDocument {
   pen = {
     font: "",
     measureText: (text: string) => {
-      this.measured++;
+      if (!/^\d+$/.test(text)) this.measured++;
       const m = /^(\d+) ([\d.]+)px "Avenir Next", "Segoe UI", system-ui, sans-serif$/.exec(this.pen.font);
       if (!m) throw new Error(`font: ${this.pen.font}`);
       return { width: this.width(text, Number(m[2]), Number(m[1])) };
@@ -474,6 +491,29 @@ export function inherited(rules: Rules, el: El | null, name: string): string | u
   return el && (own === undefined || own === "inherit") ? inherited(rules, el.parentNode, name) : own;
 }
 
+// The place of an element on the page, for those that the viewer asks for: a
+// part's button, what is in it, a zone's name and the map itself.
+function boxOf(el: El): { x: number; y: number; w: number; h: number } {
+  const map = el.closest('[data-role="map"]');
+  if (!map || el === map) return { x: 0, y: el.doc.topOf(el), w: 0, h: 0 };
+  const card = el.closest(".card");
+  if (card === el) return { x: styleOf(el, "left"), y: styleOf(el, "top"), w: styleOf(el, "width"), h: styleOf(el, "height") };
+  if (card) {
+    const own = shownOf(card, el);
+    const at = boxOf(card);
+    const x = Math.min(...own.map((t) => t.x));
+    const y = Math.min(...own.map((t) => t.y));
+    return { x: at.x + x, y: at.y + y, w: Math.max(...own.map((t) => t.x + t.w)) - x, h: Math.max(...own.map((t) => t.y + t.h)) - y };
+  }
+  // The name of a zone and its lines, one after the other.
+  const label = el.parentNode!;
+  const [name, lines] = label.children;
+  const size = styleOf(label, "font-size");
+  const wide = Math.min(el.doc.width(name!.textContent, size, 600) + name!.textContent.length * size * 0.13, styleOf(label, "max-width"));
+  const x = styleOf(label, "left") + (el === lines ? wide + size * 0.7 : 0);
+  return { x, y: styleOf(label, "top"), w: el === lines ? el.doc.width(el.textContent, 12, 500) : wide, h: size };
+}
+
 // ---- the texts of a part's button, as boxes in it
 
 export interface Shown {
@@ -489,18 +529,18 @@ const WEIGHTS: Record<string, number> = { name: 700, counts: 500, about: 500, ti
 
 // Every line of text, number and check of a part's button, with the place
 // and the size its style gives it and the width the document measures.
-export function shownIn(card: El): Shown[] {
+export const shownIn = (card: El): Shown[] => card.children.flatMap((el) => shownOf(card, el));
+function shownOf(card: El, el: El): Shown[] {
   const [w, h] = [styleOf(card, "width"), styleOf(card, "height")];
   const out: Shown[] = [];
-  for (const el of card.children) {
+  {
     const kind = (el.getAttribute("class") ?? "").split(" ")[0]!;
     const by = el.getAttribute("data-by") ?? "";
-    if (kind === "steps") continue;
+    if (kind === "steps") return [];
     if (el.name === "svg") {
       const size = { w: Number(el.getAttribute("width")), h: Number(el.getAttribute("height")) };
       const at = kind === "check" ? { x: w - styleOf(el, "right") - size.w, y: h - styleOf(el, "bottom") - size.h } : { x: styleOf(el, "left"), y: styleOf(el, "top") };
-      out.push({ what: kind, by, ...at, ...size });
-      continue;
+      return [{ what: kind, by, ...at, ...size }];
     }
     let y = styleOf(el, "top");
     const size = kind === "word" ? 11 : styleOf(el, "font-size");

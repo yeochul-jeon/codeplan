@@ -23,6 +23,7 @@ i { font-style: normal; }
 .wide { display: grid; grid-template-columns: minmax(0, 1fr) 368px; height: 100vh; }
 @media (max-width: 1439px) { .wide { grid-template-columns: minmax(0, 1fr) 294px; } }
 .wide main, .wide aside { overflow: auto; }
+.wide main, html:has(.narrow) { scrollbar-gutter: stable; }
 main { padding: 14px 16px; }
 .wide main { padding: 14px 16px 12px 18px; }
 .tasked main { padding-top: 7px; padding-bottom: 0; }
@@ -39,7 +40,6 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .busy .goal { font-size: 14px; color: var(--cp-dim); }
 aside .top { margin-bottom: 16px; }
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
-.slot { overflow: hidden; }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
 .slot .goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
@@ -49,13 +49,18 @@ aside .top { margin-bottom: 16px; }
 .narrow.busy .slot .top { height: 72px; align-content: start; }
 .narrow.busy .slot h1 { font-size: 16px; }
 .narrow.busy .slot .goal { font-size: 14px; -webkit-line-clamp: 2; }
-.heads { flex: 1; display: flex; gap: 14px; align-items: center; min-width: 0; }
+.heads { flex: 1; display: flex; align-items: center; min-width: 0; }
 .narrow .heads { height: calc(100% - 72px); align-items: start; }
-.heads > div { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px 14px; }
-.narrow .heads > div { grid-template-columns: 1fr 1fr; gap: 5px 14px; }
-.heads .row { min-height: 0; margin: 0; padding: 0; }
-.heads :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.heads p b { font-size: 19px; }
+.heads.stacked { display: block; }
+.heads p { flex: none; display: flex; align-items: baseline; gap: 7px; font-size: 19px; font-weight: 600; }
+.heads p b { font-size: 54px; line-height: 1; letter-spacing: -.02em; }
+.stacked p { height: 28px; }
+.stacked p b { font-size: 28px; }
+.heads > div { display: grid; gap: 5px 18px; align-items: center; }
+.row.head { min-height: 0; margin: 0; padding: 0; }
+.head :is(b, small) > span { display: block; white-space: nowrap; }
+.row.head small { color: var(--cp-ink); }
+.row.head[aria-pressed="true"] { box-shadow: none; outline: 2px solid var(--cp-ink); outline-offset: 2px; }
 
 .summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 7px 0 9px; white-space: nowrap; }
 .summary b { font-size: 19px; font-variant-numeric: tabular-nums; }
@@ -69,9 +74,6 @@ aside .top { margin-bottom: 16px; }
 .narrow.tasked .summary { display: grid; height: 54px; grid-template: 28px 26px / auto 1fr; gap: 0 16px; }
 .narrow .tasks { grid-column: 1 / -1; }
 @media (max-width: 481px) {
-  .heads { display: block; }
-  .heads p { height: 28px; }
-  .narrow .heads > div { grid-template-columns: 1fr; }
   .narrow.tasked .summary { height: 102px; grid-template: 28px 24px 50px / 1fr; }
   .states { flex-wrap: wrap; gap: 0 14px; }
 }
@@ -156,7 +158,7 @@ aside .top { margin-bottom: 16px; }
 .title { font-weight: 700; }
 .check { fill: none; stroke: var(--cp-dim); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .sample .check { stroke-width: 2.2; }
-.steps { display: flex; gap: 3px; align-items: center; right: 6px; top: calc(100% - 7px); }
+.steps { display: flex; gap: 3px; align-items: center; }
 .stamp { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--cp-panel); color: var(--cp-ink); box-shadow: inset 0 0 0 1.5px var(--cp-ink); font-size: 13px; font-weight: 700; }
 [aria-current] .stamp, .stamp[aria-current] { background: var(--cp-ink); color: var(--cp-panel); }
 .card .stamp[aria-current] { min-width: 26px; height: 24px; border-radius: 12px; font-size: 15px; }
@@ -167,6 +169,8 @@ aside .top { margin-bottom: 16px; }
 .map .num.next[data-off] .b { stroke: var(--cp-panel) !important; }
 .map .card[data-off], .map [data-by][data-off] { color: var(--cp-dim) !important; }
 .map .card[data-active]:not([data-state="now"]) { color: var(--cp-ink); }
+
+.card[data-hot]::after { content: ""; position: absolute; inset: -4px; border: 3px solid var(--cp-ink); border-radius: 6px; }
 
 .under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 3px; font-size: 13px; line-height: 20px; }
 .wide .under { flex-wrap: nowrap; height: 20px; white-space: nowrap; }
@@ -185,10 +189,23 @@ summary { cursor: pointer; }
 .row.done b { font-weight: 500; }
 .row[aria-pressed="true"], .scenario[aria-pressed="true"] { background: var(--cp-done); }
 .row[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cp-ink); }
+.row[data-hot] { background: var(--cp-done); }
 .row[data-off] b { font-weight: 500; color: var(--cp-dim); }
 .scenario { display: block; width: 100%; padding: 4px 6px; border-radius: 4px; }
 .scenario[aria-pressed="true"] { font-weight: 700; }
 .scenario, .link { text-decoration: underline; text-decoration-color: var(--cp-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+.about-plan { overflow-wrap: anywhere; }
+.plain .about-plan { font-size: 21px; line-height: 1.3; font-weight: 600; }
+.plain h3 { margin-top: 22px; }
+.structure { display: grid; grid-template-columns: 14px 1fr auto; gap: 9px; align-items: baseline; margin: 5px 0; overflow-wrap: anywhere; }
+.structure i { width: 14px; height: 14px; border-radius: 3px; align-self: center; }
+.structure[data-colour="1"] i { background: var(--cp-pale-1); box-shadow: inset 0 0 0 2px var(--cp-task-1); }
+.structure[data-colour="2"] i { background: var(--cp-pale-2); box-shadow: inset 0 0 0 2px var(--cp-task-2); }
+.structure[data-colour="3"] i { background: var(--cp-pale-3); box-shadow: inset 0 0 0 2px var(--cp-task-3); }
+.structure[data-colour="4"] i { background: var(--cp-pale-4); box-shadow: inset 0 0 0 2px var(--cp-task-4); }
+.told { margin: 4px 0 12px 6px; }
+.told li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--cp-done); overflow-wrap: anywhere; }
 
 .info { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--cp-ink); overflow-wrap: anywhere; }
 .info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
@@ -214,7 +231,7 @@ summary { cursor: pointer; }
 <body>
 <div id="tools"></div>
 <div id="app"></div>
-<script type="application/json" id="codeplan-data">{"format":3,"plan":{"format":1,"name":"codeplan","about":"A command line tool that keeps a plan of a repository beside its code. {cli} runs each command with {settings}, {plan-check}, {counting} and {imports}, and writes its results through {page} and {reports}. {scripts} bundles the sources into {skill-codeplan}.","parts":[{"id":"cli","name":"Commands","zone":"src","about":"The entry point and the commands: it reads the arguments, runs check, update, draft, summary, snapshot, report, history and stamps, and turns each result into standard output, standard error and an exit code. It is the only part that calls every other part under src.","start":"src/cli.ts","paths":["src/bin.ts","src/cli.ts","src/index.ts"],"uses":[{"to":"settings","why":"to read codeplan.json","evidence":["src/cli.ts:271#cbd0e4f2"]},{"to":"draft","why":"to run the draft command","evidence":["src/cli.ts:626#3cdd9f28"]},{"to":"reports","why":"to print summary, snapshot, report and history","evidence":["src/cli.ts:486#a592687b","src/cli.ts:446#821d5613","src/cli.ts:476#b45b644d"]},{"to":"imports","why":"to find which part imports which","evidence":["src/cli.ts:195#f9c6f719","src/cli.ts:220#1ccb8be9"]},{"to":"counting","why":"to count the files and lines of each part","evidence":["src/cli.ts:185#4dd09b32"]},{"to":"plan-check","why":"to read plan.json, get its findings and judge evidence stamps","evidence":["src/cli.ts:276#3542d986","src/cli.ts:184#ad17b0f8","src/cli.ts:196#b95b3c49","src/cli.ts:259#2f415136"]},{"to":"page","why":"to make the page that update writes and check compares","evidence":["src/cli.ts:285#d1ce29f5","src/cli.ts:295#8040b775"]}]},{"id":"settings","name":"Config and globs","zone":"src","about":"Reads and checks codeplan.json, holds the rules of each language, and compiles glob patterns with their strength. It imports no other part; {counting}, {plan-check}, {draft} and {reports} use it as well as {cli}.","start":"src/config.ts","paths":["src/config.ts","src/glob.ts"]},{"id":"counting","name":"Watch set and ownership","zone":"src","about":"Decides which files are watched and which part owns each one, and counts files and lines. It reads every watched file once and keeps what {imports} needs from it. {plan-check}, {draft}, {page} and {reports} use its byCodeUnit sort order.","start":"src/measure.ts","paths":["src/measure.ts","src/lines.ts"],"uses":[{"to":"settings","why":"for the language rules and to compile the patterns of parts","evidence":["src/measure.ts:85#bf3e0dc6","src/measure.ts:196#18fea5be"]},{"to":"imports","why":"to read the package and import lines of a .java file, and to know which JS and TS files to keep","evidence":["src/measure.ts:271#9fa33df6","src/measure.ts:272#7e759053"]},{"to":"plan-check","why":"for the type of a part of the plan file","evidence":["src/measure.ts:9#0888f7e2"]}]},{"id":"plan-check","name":"Plan file and findings","zone":"src","about":"Reads plan.json, checks every field and makes the findings that check prints, and works out the stamps of evidence lines. It is separate from {counting}: this part looks at what people wrote, that one at the files.","start":"src/validate.ts","paths":["src/plan.ts","src/validate.ts","src/stamp.ts"],"uses":[{"to":"settings","why":"to check the form of a path in an evidence or a start","evidence":["src/stamp.ts:69#b17d74a1","src/validate.ts:464#7cf460fa"]},{"to":"counting","why":"to know whether an evidence path is a plain file, and for the sort order","evidence":["src/stamp.ts:50#2c0c0df8","src/validate.ts:9#62023e7a"]},{"to":"imports","why":"for the types of the import pairs it makes findings from","evidence":["src/validate.ts:7#e6e488c4","src/validate.ts:8#110d0397"]}]},{"id":"imports","name":"Imports of java and js files","zone":"src","about":"Finds what the .java files and the JS and TS files of the parts import, without a parser, and which part owns each imported file. It imports no other part.","start":"src/jsimports.ts","paths":["src/imports.ts","src/jsimports.ts"]},{"id":"draft","name":"Draft","zone":"src","about":"Reads a repository and proposes a first plan file and config file. It lists files with {counting} but decides the parts itself, so it does not need a plan file.","start":"src/draft.ts","paths":["src/draft.ts"],"uses":[{"to":"settings","why":"to read the config file and compile patterns","evidence":["src/draft.ts:406#cb02c585","src/draft.ts:527#8848f9c4"]},{"to":"counting","why":"to list the files of the repository and count lines","evidence":["src/draft.ts:434#02c73164","src/draft.ts:451#d2b94d75"]}]},{"id":"page","name":"Page","zone":"src","about":"Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.","start":"src/page.ts","paths":["src/map.ts","src/map-text.d.ts","src/mapdata.ts","src/page.ts","src/viewer.ts"],"uses":[{"to":"counting","why":"for the sort order of names and ids, and for the measurement type","evidence":["src/mapdata.ts:4#4151eb09"]},{"to":"plan-check","why":"for the type of a task of the plan file","evidence":["src/mapdata.ts:5#8e754813"]}]},{"id":"reports","name":"Text outputs","zone":"src","about":"The outputs other than the page: the Markdown summary and mermaid diagram, the snapshot and the pull request report, and the history file made from a directory of snapshots.","start":"src/report.ts","paths":["src/summary.ts","src/report.ts","src/history.ts"],"uses":[{"to":"counting","why":"for the measurement type and the sort order","evidence":["src/summary.ts:4#4151eb09","src/report.ts:154#1ff243f9"]},{"to":"page","why":"for the theme styles and theme button of the history file","evidence":["src/history.ts:7#2739e5d7"]},{"to":"settings","why":"for the config type and the fixed start of a pattern","evidence":["src/report.ts:3#42c3e154","src/report.ts:420#3ee068af"]},{"to":"plan-check","why":"for the reference pattern, the task statuses, the finding types and the evidence entries","evidence":["src/summary.ts:100#a54581c6","src/report.ts:241#bd83e92c"]}]},{"id":"scripts","name":"Build script","zone":"scripts","about":"Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}. It also makes the text of the layout function that {page} holds, the same for the build and for the tests.","start":"scripts/build.mjs","paths":["scripts/**"],"uses":[{"to":"cli","why":"its entry file is where the bundle starts","evidence":["scripts/build.mjs:21#33c6d1a4"]},{"to":"skill-codeplan","why":"the file it writes or compares","evidence":["scripts/build.mjs:15#90e7a391"]},{"to":"page","why":"to read the layout function","evidence":["scripts/map-text.mjs:14#32b5d997"]},{"to":"esbuild","why":"to bundle","evidence":["scripts/build.mjs:8#86b8af7c"]}]},{"id":"skill-codeplan","name":"Bundled tool","zone":"skill","about":"The skill folder. The one code file in it is codeplan.mjs, the bundle that {scripts} builds; it is committed so that the tool runs with Node alone.","start":"skill/codeplan/SKILL.md","paths":["skill/codeplan/**"]},{"id":"test-config","name":"Test config","about":"The vitest config at the repository root.","start":"vitest.config.ts","paths":["vitest.config.ts"],"uses":[{"to":"scripts","why":"for the text of the layout function","evidence":["vitest.config.ts:2#bac8dcc7"]},{"to":"vitest","why":"to define the config","evidence":["vitest.config.ts:1#f209e2ce"]}]}],"externals":[{"id":"esbuild","name":"esbuild","about":"The bundler package, a development dependency."},{"id":"vitest","name":"vitest","about":"The test runner package, a development dependency."}],"scenarios":[{"id":"check-command","name":"One run of check","steps":[{"at":"cli","does":"The entry file hands the arguments to main; run finds the command check and calls check."},{"at":"settings","does":"Reads codeplan.json, or takes the defaults, and gives back the config."},{"at":"cli","does":"With the config's home, asks {plan-check} for the plan file."},{"at":"plan-check","does":"Reads plan.json and prepares its parts for counting."},{"at":"cli","does":"Hands the config and the parts to {counting}."},{"at":"counting","does":"Lists the files, keeps the watched ones, gives each to the part with the strongest pattern and counts its lines."},{"at":"cli","does":"When every part is counted and no file is contested, asks {imports} for the import pairs."},{"at":"imports","does":"Finds the import paths of the JS and TS files and the parts that own the imported files."},{"at":"cli","does":"Hands the prepared plan, the counts and the import pairs to {plan-check}."},{"at":"plan-check","does":"Makes the findings, and judges each evidence against the stamps of its file."},{"at":"cli","does":"When there is no error and no contested file, asks {page} for the page as it would be written now."},{"at":"page","does":"Works out what the map shows and returns the HTML."},{"at":"cli","does":"Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."}]}]},"measure":{"parts":[{"id":"cli","files":3,"lines":676},{"id":"settings","files":2,"lines":356},{"id":"counting","files":2,"lines":295},{"id":"plan-check","files":3,"lines":800},{"id":"imports","files":2,"lines":521},{"id":"draft","files":1,"lines":1028},{"id":"page","files":5,"lines":1530},{"id":"reports","files":3,"lines":1144},{"id":"scripts","files":2,"lines":85},{"id":"skill-codeplan","files":1,"lines":4460},{"id":"test-config","files":1,"lines":9}],"files":25,"lines":10904},"orphans":[],"unwatched":0,"tasks":[],"parts":[{"id":"cli","state":"outside"},{"id":"settings","state":"outside"},{"id":"counting","state":"outside"},{"id":"plan-check","state":"outside"},{"id":"imports","state":"outside"},{"id":"draft","state":"outside"},{"id":"page","state":"outside"},{"id":"reports","state":"outside"},{"id":"scripts","state":"outside"},{"id":"skill-codeplan","state":"outside"},{"id":"test-config","state":"outside"}],"zones":[{"name":"src","lines":6350,"parts":["page","reports","draft","plan-check","cli","imports","settings","counting"]},{"name":"skill","lines":4460,"parts":["skill-codeplan"]},{"name":"scripts","lines":85,"parts":["scripts"]},{"name":"","lines":9,"parts":["test-config"]}]}</script>
+<script type="application/json" id="codeplan-data">{"format":3,"plan":{"format":1,"name":"codeplan","about":"A command line tool that keeps a plan of a repository beside its code. {cli} runs each command with {settings}, {plan-check}, {counting} and {imports}, and writes its results through {page} and {reports}. {scripts} bundles the sources into {skill-codeplan}.","parts":[{"id":"cli","name":"Commands","zone":"src","about":"The entry point and the commands: it reads the arguments, runs check, update, draft, summary, snapshot, report, history and stamps, and turns each result into standard output, standard error and an exit code. It is the only part that calls every other part under src.","start":"src/cli.ts","paths":["src/bin.ts","src/cli.ts","src/index.ts"],"uses":[{"to":"settings","why":"to read codeplan.json","evidence":["src/cli.ts:271#cbd0e4f2"]},{"to":"draft","why":"to run the draft command","evidence":["src/cli.ts:626#3cdd9f28"]},{"to":"reports","why":"to print summary, snapshot, report and history","evidence":["src/cli.ts:486#a592687b","src/cli.ts:446#821d5613","src/cli.ts:476#b45b644d"]},{"to":"imports","why":"to find which part imports which","evidence":["src/cli.ts:195#f9c6f719","src/cli.ts:220#1ccb8be9"]},{"to":"counting","why":"to count the files and lines of each part","evidence":["src/cli.ts:185#4dd09b32"]},{"to":"plan-check","why":"to read plan.json, get its findings and judge evidence stamps","evidence":["src/cli.ts:276#3542d986","src/cli.ts:184#ad17b0f8","src/cli.ts:196#b95b3c49","src/cli.ts:259#2f415136"]},{"to":"page","why":"to make the page that update writes and check compares","evidence":["src/cli.ts:285#d1ce29f5","src/cli.ts:295#8040b775"]}]},{"id":"settings","name":"Config and globs","zone":"src","about":"Reads and checks codeplan.json, holds the rules of each language, and compiles glob patterns with their strength. It imports no other part; {counting}, {plan-check}, {draft} and {reports} use it as well as {cli}.","start":"src/config.ts","paths":["src/config.ts","src/glob.ts"]},{"id":"counting","name":"Watch set and ownership","zone":"src","about":"Decides which files are watched and which part owns each one, and counts files and lines. It reads every watched file once and keeps what {imports} needs from it. {plan-check}, {draft}, {page} and {reports} use its byCodeUnit sort order.","start":"src/measure.ts","paths":["src/measure.ts","src/lines.ts"],"uses":[{"to":"settings","why":"for the language rules and to compile the patterns of parts","evidence":["src/measure.ts:85#bf3e0dc6","src/measure.ts:196#18fea5be"]},{"to":"imports","why":"to read the package and import lines of a .java file, and to know which JS and TS files to keep","evidence":["src/measure.ts:271#9fa33df6","src/measure.ts:272#7e759053"]},{"to":"plan-check","why":"for the type of a part of the plan file","evidence":["src/measure.ts:9#0888f7e2"]}]},{"id":"plan-check","name":"Plan file and findings","zone":"src","about":"Reads plan.json, checks every field and makes the findings that check prints, and works out the stamps of evidence lines. It is separate from {counting}: this part looks at what people wrote, that one at the files.","start":"src/validate.ts","paths":["src/plan.ts","src/validate.ts","src/stamp.ts"],"uses":[{"to":"settings","why":"to check the form of a path in an evidence or a start","evidence":["src/stamp.ts:69#b17d74a1","src/validate.ts:464#7cf460fa"]},{"to":"counting","why":"to know whether an evidence path is a plain file, and for the sort order","evidence":["src/stamp.ts:50#2c0c0df8","src/validate.ts:9#62023e7a"]},{"to":"imports","why":"for the types of the import pairs it makes findings from","evidence":["src/validate.ts:7#e6e488c4","src/validate.ts:8#110d0397"]}]},{"id":"imports","name":"Imports of java and js files","zone":"src","about":"Finds what the .java files and the JS and TS files of the parts import, without a parser, and which part owns each imported file. It imports no other part.","start":"src/jsimports.ts","paths":["src/imports.ts","src/jsimports.ts"]},{"id":"draft","name":"Draft","zone":"src","about":"Reads a repository and proposes a first plan file and config file. It lists files with {counting} but decides the parts itself, so it does not need a plan file.","start":"src/draft.ts","paths":["src/draft.ts"],"uses":[{"to":"settings","why":"to read the config file and compile patterns","evidence":["src/draft.ts:406#cb02c585","src/draft.ts:527#8848f9c4"]},{"to":"counting","why":"to list the files of the repository and count lines","evidence":["src/draft.ts:434#02c73164","src/draft.ts:451#d2b94d75"]}]},{"id":"page","name":"Page","zone":"src","about":"Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.","start":"src/page.ts","paths":["src/map.ts","src/map-text.d.ts","src/mapdata.ts","src/page.ts","src/viewer.ts"],"uses":[{"to":"counting","why":"for the sort order of names and ids, and for the measurement type","evidence":["src/mapdata.ts:4#4151eb09"]},{"to":"plan-check","why":"for the type of a task of the plan file","evidence":["src/mapdata.ts:5#8e754813"]}]},{"id":"reports","name":"Text outputs","zone":"src","about":"The outputs other than the page: the Markdown summary and mermaid diagram, the snapshot and the pull request report, and the history file made from a directory of snapshots.","start":"src/report.ts","paths":["src/summary.ts","src/report.ts","src/history.ts"],"uses":[{"to":"counting","why":"for the measurement type and the sort order","evidence":["src/summary.ts:4#4151eb09","src/report.ts:154#1ff243f9"]},{"to":"page","why":"for the theme styles and theme button of the history file","evidence":["src/history.ts:7#2739e5d7"]},{"to":"settings","why":"for the config type and the fixed start of a pattern","evidence":["src/report.ts:3#42c3e154","src/report.ts:420#3ee068af"]},{"to":"plan-check","why":"for the reference pattern, the task statuses, the finding types and the evidence entries","evidence":["src/summary.ts:100#a54581c6","src/report.ts:241#bd83e92c"]}]},{"id":"scripts","name":"Build script","zone":"scripts","about":"Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}. It also makes the text of the layout function that {page} holds, the same for the build and for the tests.","start":"scripts/build.mjs","paths":["scripts/**"],"uses":[{"to":"cli","why":"its entry file is where the bundle starts","evidence":["scripts/build.mjs:21#33c6d1a4"]},{"to":"skill-codeplan","why":"the file it writes or compares","evidence":["scripts/build.mjs:15#90e7a391"]},{"to":"page","why":"to read the layout function","evidence":["scripts/map-text.mjs:14#32b5d997"]},{"to":"esbuild","why":"to bundle","evidence":["scripts/build.mjs:8#86b8af7c"]}]},{"id":"skill-codeplan","name":"Bundled tool","zone":"skill","about":"The skill folder. The one code file in it is codeplan.mjs, the bundle that {scripts} builds; it is committed so that the tool runs with Node alone.","start":"skill/codeplan/SKILL.md","paths":["skill/codeplan/**"]},{"id":"test-config","name":"Test config","about":"The vitest config at the repository root.","start":"vitest.config.ts","paths":["vitest.config.ts"],"uses":[{"to":"scripts","why":"for the text of the layout function","evidence":["vitest.config.ts:2#bac8dcc7"]},{"to":"vitest","why":"to define the config","evidence":["vitest.config.ts:1#f209e2ce"]}]}],"externals":[{"id":"esbuild","name":"esbuild","about":"The bundler package, a development dependency."},{"id":"vitest","name":"vitest","about":"The test runner package, a development dependency."}],"scenarios":[{"id":"check-command","name":"One run of check","steps":[{"at":"cli","does":"The entry file hands the arguments to main; run finds the command check and calls check."},{"at":"settings","does":"Reads codeplan.json, or takes the defaults, and gives back the config."},{"at":"cli","does":"With the config's home, asks {plan-check} for the plan file."},{"at":"plan-check","does":"Reads plan.json and prepares its parts for counting."},{"at":"cli","does":"Hands the config and the parts to {counting}."},{"at":"counting","does":"Lists the files, keeps the watched ones, gives each to the part with the strongest pattern and counts its lines."},{"at":"cli","does":"When every part is counted and no file is contested, asks {imports} for the import pairs."},{"at":"imports","does":"Finds the import paths of the JS and TS files and the parts that own the imported files."},{"at":"cli","does":"Hands the prepared plan, the counts and the import pairs to {plan-check}."},{"at":"plan-check","does":"Makes the findings, and judges each evidence against the stamps of its file."},{"at":"cli","does":"When there is no error and no contested file, asks {page} for the page as it would be written now."},{"at":"page","does":"Works out what the map shows and returns the HTML."},{"at":"cli","does":"Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."}]}]},"measure":{"parts":[{"id":"cli","files":3,"lines":676},{"id":"settings","files":2,"lines":356},{"id":"counting","files":2,"lines":295},{"id":"plan-check","files":3,"lines":800},{"id":"imports","files":2,"lines":521},{"id":"draft","files":1,"lines":1028},{"id":"page","files":5,"lines":1699},{"id":"reports","files":3,"lines":1144},{"id":"scripts","files":2,"lines":85},{"id":"skill-codeplan","files":1,"lines":4540},{"id":"test-config","files":1,"lines":9}],"files":25,"lines":11153},"orphans":[],"unwatched":0,"tasks":[],"parts":[{"id":"cli","state":"outside"},{"id":"settings","state":"outside"},{"id":"counting","state":"outside"},{"id":"plan-check","state":"outside"},{"id":"imports","state":"outside"},{"id":"draft","state":"outside"},{"id":"page","state":"outside"},{"id":"reports","state":"outside"},{"id":"scripts","state":"outside"},{"id":"skill-codeplan","state":"outside"},{"id":"test-config","state":"outside"}],"zones":[{"name":"src","lines":6519,"parts":["page","reports","draft","plan-check","cli","imports","settings","counting"]},{"name":"skill","lines":4540,"parts":["skill-codeplan"]},{"name":"scripts","lines":85,"parts":["scripts"]},{"name":"","lines":9,"parts":["test-config"]}]}</script>
 <script>
 (() => {
   const pen = document.createElement("canvas").getContext("2d");
@@ -222,7 +239,7 @@ summary { cursor: pointer; }
     pen.font = weight + " " + size + 'px "Avenir Next", "Segoe UI", system-ui, sans-serif';
     return pen.measureText(text).width;
   };
-  const { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf } = (function mapTools(textWidth) {
+  const { place, face, headline, count, numberWidth, checkHeight, sharedStart, weightOf, headOf } = (function mapTools(textWidth) {
   const GAP = 9;
   const ZONE_GAP = 13;
   const PAD = 9;
@@ -692,7 +709,64 @@ summary { cursor: pointer; }
       places.H += rows ? down : most;
     }
   }
-  return { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
+  function headline(tasks, width, room) {
+    const all = tasks.length;
+    const stacked = all > 1 && width < 450;
+    const lead = all === 1 || stacked ? 0 : Math.round(textWidth(String(all), 54, 700) + 76);
+    const most = room - (stacked ? 28 : 0);
+    const W = Math.max(width, 120);
+    const long = tasks.map((t) => [...t.name].length > 60 || !wrap(t.name, 14, 700, W - lead - 41, WORDS));
+    const fit = (n, size, columns, parts, lines, cutting) => {
+      const badge = Math.round(Math.min(70, Math.max(24, size * (all === 1 ? 1.75 : 1.4))));
+      const gap = Math.round(size * 0.45);
+      const whereSize = Math.max(12, Math.min(18, size * 0.46));
+      const side = Math.round(badge * 1.3) + gap + 4;
+      const free = W - lead - (columns - 1) * 18;
+      const shown = tasks.slice(0, n);
+      const own = Array(columns).fill(0);
+      shown.forEach((t, i) => {
+        const text = Math.max(textWidth(t.name, size, 700), parts ? textWidth(t.where, whereSize, 500) : 0);
+        own[i % columns] = Math.max(own[i % columns], side + Math.ceil(text) + 1);
+      });
+      const spare = (free - sum(own, (x) => x)) / columns;
+      const widths = own.map((x) => Math.floor(spare >= 0 ? x + spare : free / columns));
+      if (widths[0] < side + 60) return null;
+      const items = [];
+      const rows = [];
+      for (const [i, t] of shown.entries()) {
+        const to = widths[i % columns] - side;
+        let name = wrap(t.name, size, 700, to, WORDS);
+        const full = name?.length;
+        if (cutting && (n === 1 || long[i])) name = clip(name ?? wrapAnywhere(t.name, size, 700, to), lines, size, 700, to);
+        const where = parts ? wrap(t.where, whereSize, 500, to, WORDS) : [];
+        if (!name || !where || name.length > lines) return null;
+        items.push({ name, where, cut: name.length !== full && name[name.length - 1].endsWith("\u2026") });
+        const row = Math.floor(i / columns);
+        rows[row] = Math.max(rows[row] ?? 0, badge, name.length * size * 1.15 + where.length * whereSize * 1.25);
+      }
+      const high = sum(rows, (x) => x) + 5 * (rows.length - 1);
+      return high <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
+    };
+    for (let n = all; ; n--) {
+      const ways = [[true, 2, 14], [false, 2, 14], [false, 9, 14]];
+      if (n > 2) ways.unshift([true, 1, 16], [false, 1, 14]);
+      for (const [parts, lines, smallest] of ways) {
+        for (let size = 40; size >= smallest; size--) {
+          for (let columns = 1; columns <= n; columns++) {
+            const found = fit(n, size, columns, parts, lines, false);
+            if (found) return found;
+          }
+        }
+      }
+      for (let lines = 9; lines >= (n > 1 ? 2 : 1); lines--) {
+        for (let columns = 1; columns <= n; columns++) {
+          const found = fit(n, 14, columns, false, lines, true);
+          if (found) return found;
+        }
+      }
+    }
+  }
+  return { place, face, headline, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
 })(textWidth);
   const DIGITS = ["M30 9C43 9 51 18 51 31V69C51 82 43 91 30 91C17 91 9 82 9 69V31C9 18 17 9 30 9Z","M9 26L30 9V91","M9 31C9 17 18 9 30 9C43 9 51 18 51 31C51 42 45 49 37 58L9 91H51","M10 9H49L28 41C43 41 51 51 51 65C51 81 42 91 29 91C19 91 11 86 9 75","M34 9L9 69H54M42 48V91","M48 9H15L12 45C17 41 23 39 29 39C43 39 51 49 51 64C51 81 42 91 29 91C19 91 11 86 9 76","M39 9L14 49C11 54 9 60 9 66C9 81 18 91 30 91C42 91 51 81 51 66C51 52 42 43 30 43C23 43 17 46 13 51","M9 9H48L23 91","M30 9C41 9 48 16 48 27C48 38 41 46 30 46C19 46 12 38 12 27C12 16 19 9 30 9ZM30 46C43 46 51 55 51 68C51 82 43 91 30 91C17 91 9 82 9 68C9 55 17 46 30 46Z","M21 91L46 51C49 46 51 40 51 34C51 19 42 9 30 9C18 9 9 19 9 34C9 48 18 57 30 57C37 57 43 54 47 49"];
   const app = document.getElementById("app");
@@ -897,9 +971,21 @@ summary { cursor: pointer; }
     return el("div", { class: "zone-name", title: width(size) > room + 16 ? z.name : null, style: put(r.x + 10, r.y + (head - size) / 2 + 1, "font-size:" + px(size) + ";max-width:" + room + "px") }, el("span", null, z.name), el("small", null, lines));
   }
 
-  const taskRow = (t, brief) =>
-    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, title: brief ? t.name : null, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
+  const taskRow = (t) =>
+    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
       t.number && badge(t, 46, 32, 22), el("span", null, el("b", null, t.name), t.number && el("small", null, where(t))));
+
+  function heads(doing, h) {
+    const wide = Math.round(h.badge * 1.3);
+    return el("div", h.stacked ? "heads stacked" : "heads",
+      doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
+      el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, h.items.map(({ name, where: at, cut }, i) => {
+        const t = doing[i];
+        return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
+          badge(t, wide, h.badge, Math.round(h.badge * 0.7)),
+          el("span", null, el("b", { style: letters(h.size, 1.15) }, rows(name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at))));
+      })));
+  }
 
   const sample = (state) =>
     el("svg", { class: "sample", viewBox: "0 0 22 16", "aria-hidden": "true" }, box("o " + state, 0, 0, 22, 16, 3),
@@ -940,15 +1026,13 @@ summary { cursor: pointer; }
     const down = scrollY;
     drawn = [innerWidth, innerHeight];
 
-    const goal = sentences(fill(plan.about))[0] || "";
+    const about = fill(plan.about).trim();
+    const goal = sentences(about)[0] || "";
     const top = el("div", "top", el("h1", null, title), el("p", { class: "goal", title: goal }, goal), tools);
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
-    const heads = doing.slice(0, some);
     const beside = doing.length > 0 && !narrow;
-    const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" },
-      doing.length > 0 && el("div", "heads", doing.length > 1 && el("p", null, el("b", null, doing.length), " doing"), el("div", null, heads.map((t) => taskRow(t, true)))),
-      !beside && top);
+    const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" }, !beside && top);
 
     const held = parts.filter((p) => p.state !== "outside").length;
     const summary = el("div", { class: "summary", "data-role": "summary" }, plain
@@ -971,21 +1055,40 @@ summary { cursor: pointer; }
 
     const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
     const main = el("main", null, slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, counts));
-    const heading = (text) => el("h3", null, text);
-    const aside = el("aside", null, beside && top, el("div", { class: "pane", "aria-live": "polite" }),
-      !plain && [
-        doing.length > heads.length && [heading(doing.length - heads.length + " more doing"), doing.slice(heads.length).map((t) => taskRow(t))],
-        !doing.length && heading("0 doing"),
-        heading(todo.length + " to do"), todo.map((t) => taskRow(t)),
-        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map((t) => taskRow(t))),
-      ],
-      scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name))]);
+    const aside = el("aside");
     app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
     app.replaceChildren(main, aside);
+    const W = main.clientWidth - (narrow ? 32 : 34);
+
+    let rest = [];
+    if (doing.length) {
+      const h = headline(doing.map((t) => ({ name: t.name, where: (doing.length === 1 && t.marks.length ? "in " : "") + where(t) })), W, room);
+      slot.prepend(heads(doing, h));
+      rest = doing.slice(h.items.length);
+    }
+    const heading = (text) => el("h3", null, text);
+    const more = about !== goal && el("p", "about-plan", about);
+    aside.append(...[
+      beside && top, el("div", { class: "pane", "aria-live": "polite" }),
+      !plain && [
+        rest.length > 0 && [heading(rest.length + " more doing"), rest.map(taskRow)],
+        !doing.length && heading("0 doing"),
+        heading(todo.length + " to do"), todo.map(taskRow),
+        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map(taskRow)),
+      ],
+      plain && [
+        more,
+        zones.length > 0 && [heading("Structure"), zones.map((z, i) => el("div", { class: "structure", "data-colour": (i % 4) + 1 }, el("i"), el("span", null, el("b", null, z.name), ", " + count(z.parts.length, "part")), el("span", null, count(z.lines, "line"))))],
+      ],
+      scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => [
+        el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name),
+        plain && el("ol", "told", s.steps.map((x, i) => el("li", null, el("span", "stamp", i + 1), el("span", null, el("b", null, names[x.at]), " " + fill(x.does))))),
+      ])],
+      !plain && more && [heading("About"), more],
+    ].flat(9).filter((x) => x));
 
     if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
     else {
-      const W = main.clientWidth - (narrow ? 32 : 34);
       const units = parts.reduce((s, p) => s + weightOf(p.lines), 0);
       const head = headOf({ zones });
       const free = innerHeight - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
@@ -1057,6 +1160,39 @@ summary { cursor: pointer; }
     return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, el("div", "head", el("h2", null, head), button({ "data-role": "close" }, "Close")), body);
   }
 
+  const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
+  function hot(e) {
+    const button = !chosen.kind && e && e.closest("[data-part], [data-task]");
+    const p = button && part[button.getAttribute("data-part")];
+    const t = button && things.task[button.getAttribute("data-task")];
+    for (const row of app.querySelectorAll("[data-task]")) flag(row, "data-hot", p && p.open.some((x) => x.id === row.getAttribute("data-task")));
+    for (const box of app.querySelectorAll(".card")) flag(box, "data-hot", t && t.marks.includes(box.getAttribute("data-part")));
+  }
+
+  function stamps(ids) {
+    const cards = [...app.querySelectorAll(".card")];
+    const texts = !ids.length ? [] : [...cards.flatMap((c) => [...c.children].filter((e) => !e.matches(".steps"))), ...app.querySelectorAll(".zone-name > *")].map((e) => ({ e, r: e.getBoundingClientRect() }));
+    for (const card of cards) {
+      const row = card.querySelector(".steps");
+      const mine = ids.flatMap((id, i) => (id === card.getAttribute("data-part") ? [i + 1] : []));
+      row.replaceChildren(...mine.map((k) => el("span", { class: "stamp", "data-at": k, "aria-current": k === chosen.step ? "step" : null }, k)));
+      if (!mine.length) continue;
+      const box = card.getBoundingClientRect();
+      const wide = mine.reduce((s, k) => s + 3 + Math.max(26, textWidth(String(k), 15, 700) + 10), -3);
+      const low = box.height - 11;
+      const cost = ([side, out, y]) => {
+        const x = box.left + (side === "left" ? out : box.width - out - wide);
+        const deep = (r) => (x < r.right && x + wide > r.left ? Math.max(0, Math.min(r.bottom - box.top - y, y + 24 - r.top + box.top)) : 0);
+        return texts.reduce((s, { e, r }) => s + deep(r) * (e.parentNode === card ? 1 : 1000), 0);
+      };
+      const places = [["right", 6, low + 4], ["right", 6, low], ["right", -9, low + 4], ["right", -9, low], ["right", 6, -13], ["right", -9, -13], ["left", 6, low + 4], ["left", 6, low], ["left", -9, low + 4], ["left", -9, low], ["left", 6, -13], ["left", -9, -13]];
+      const [side, out, y] = places.map((place) => ({ place, cost: cost(place) })).sort((a, b) => a.cost - b.cost)[0].place;
+      row.setAttribute("style", side + ":" + out + "px;top:" + px(y));
+      const x = box.left + (side === "left" ? out : box.width - out - wide);
+      texts.push({ e: row, r: { left: x, right: x + wide, top: box.top + y, bottom: box.top + y + 24 } });
+    }
+  }
+
   function show(open) {
     const { kind, id } = chosen;
     const thing = kind && things[kind][id];
@@ -1065,7 +1201,7 @@ summary { cursor: pointer; }
     const uses = kind === "part" ? thing.uses.filter((x) => part[x]) : [];
     const lit = new Set(kind === "part" ? [id, ...uses, ...thing.usedBy] : kind === "task" ? thing.marks : steps.map((s) => s.at));
     const on = (p, t) => !kind || (lit.has(p) && (kind !== "task" || !t || t === id || !thing.number));
-    const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
+    hot();
     for (const e of app.querySelectorAll("[data-of]")) flag(e, "data-off", !on(e.getAttribute("data-of"), e.getAttribute("data-by")));
     for (const e of app.querySelectorAll(".card")) {
       const p = part[e.getAttribute("data-part")];
@@ -1073,8 +1209,8 @@ summary { cursor: pointer; }
       flag(e, "data-off", !on(p.id, p.open.length === 1 ? p.open[0].id : ""));
       e.setAttribute("aria-pressed", kind === "part" && id === p.id);
       for (const n of e.querySelectorAll("[data-by]")) flag(n, "data-off", !on(p.id, n.getAttribute("data-by")));
-      e.querySelector(".steps").replaceChildren(...steps.flatMap((s, i) => (s.at === p.id ? [el("span", { class: "stamp", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, i + 1)] : [])));
     }
+    stamps(steps.map((s) => s.at));
     const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => {
       const r = at.get(x);
       return box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": x });
@@ -1138,6 +1274,10 @@ summary { cursor: pointer; }
     if (said("role") === "next") step(1);
     if (said("role") === "close") end();
   });
+  app.addEventListener("pointerover", (event) => hot(event.target));
+  app.addEventListener("pointerleave", () => hot());
+  app.addEventListener("focusin", (event) => hot(event.target.matches(":focus-visible") ? event.target : null));
+  app.addEventListener("focusout", () => hot());
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape") end();
