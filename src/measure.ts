@@ -189,24 +189,52 @@ export function isPlainFile(repo: string, path: string): boolean {
   return false;
 }
 
-// Whether a file at `path`, if it were made, would be watched and matched
-// by no pattern of any part. Only the written path is looked at.
-export function unownedTest(config: Config, plan: PlanPart[]): (path: string) => boolean {
+// Finds the parts with the strongest pattern that matches a path, each with
+// that pattern (the first in its paths among equally strong ones).
+function strongestIn(plan: PlanPart[]): (path: string) => Map<string, string> {
+  const patterns = plan.flatMap((part) =>
+    part.paths.map((p) => ({ id: part.id, pattern: p, regex: compileGlob(p), strength: strength(p) })),
+  );
+  return (path) => {
+    let best = -1;
+    let matched = new Map<string, string>();
+    for (const p of patterns) {
+      if (!p.regex.test(path)) continue;
+      if (p.strength > best) {
+        best = p.strength;
+        matched = new Map([[p.id, p.pattern]]);
+      } else if (p.strength === best && !matched.has(p.id)) {
+        matched.set(p.id, p.pattern);
+      }
+    }
+    return matched;
+  };
+}
+
+// The parts that would own a file at `path`, if it were made: none, one, or
+// more that match it equally. Null when it would not be watched. Only the
+// written path is looked at.
+export function ownersIfMade(config: Config, plan: PlanPart[]): (path: string) => string[] | null {
   const rules = new Rules(config);
-  const patterns = plan.flatMap((part) => part.paths.map((p) => compileGlob(p)));
+  const strongest = strongestIn(plan);
   return (path) => {
     const dirs = path.split("/").slice(0, -1);
-    if (dirs.some((d) => rules.prunedDirs.has(d))) return false;
-    return rules.isWatched(path) && !patterns.some((regex) => regex.test(path));
+    if (dirs.some((d) => rules.prunedDirs.has(d)) || !rules.isWatched(path)) return null;
+    return [...strongest(path).keys()];
   };
+}
+
+// Whether a file at `path`, if it were made, would be watched and matched
+// by no pattern of any part.
+export function unownedTest(config: Config, plan: PlanPart[]): (path: string) => boolean {
+  const owners = ownersIfMade(config, plan);
+  return (path) => owners(path)?.length === 0;
 }
 
 export function measure(repo: string, config: Config, plan: PlanPart[]): Measurement {
   const rules = new Rules(config);
   const files = listFiles(repo, rules.prunedDirs);
-  const patterns = plan.flatMap((part) =>
-    part.paths.map((p) => ({ id: part.id, pattern: p, regex: compileGlob(p), strength: strength(p) })),
-  );
+  const strongest = strongestIn(plan);
   const totals = new Map(plan.map((p) => [p.id, { files: 0, lines: 0 }]));
   const orphans: string[] = [];
   const contested: ContestedFile[] = [];
@@ -224,17 +252,7 @@ export function measure(repo: string, config: Config, plan: PlanPart[]): Measure
       continue;
     }
     watchedFiles++;
-    let best = -1;
-    let matched = new Map<string, string>();
-    for (const p of patterns) {
-      if (!p.regex.test(path)) continue;
-      if (p.strength > best) {
-        best = p.strength;
-        matched = new Map([[p.id, p.pattern]]);
-      } else if (p.strength === best && !matched.has(p.id)) {
-        matched.set(p.id, p.pattern);
-      }
-    }
+    const matched = strongest(path);
     if (matched.size === 0) {
       orphans.push(path);
       owners.set(path, null);

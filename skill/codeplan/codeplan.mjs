@@ -804,21 +804,42 @@ function isPlainFile(repo, path) {
   }
   return false;
 }
-function unownedTest(config, plan) {
+function strongestIn(plan) {
+  const patterns = plan.flatMap(
+    (part) => part.paths.map((p2) => ({ id: part.id, pattern: p2, regex: compileGlob(p2), strength: strength(p2) }))
+  );
+  return (path) => {
+    let best = -1;
+    let matched = /* @__PURE__ */ new Map();
+    for (const p2 of patterns) {
+      if (!p2.regex.test(path)) continue;
+      if (p2.strength > best) {
+        best = p2.strength;
+        matched = /* @__PURE__ */ new Map([[p2.id, p2.pattern]]);
+      } else if (p2.strength === best && !matched.has(p2.id)) {
+        matched.set(p2.id, p2.pattern);
+      }
+    }
+    return matched;
+  };
+}
+function ownersIfMade(config, plan) {
   const rules = new Rules(config);
-  const patterns = plan.flatMap((part) => part.paths.map((p2) => compileGlob(p2)));
+  const strongest = strongestIn(plan);
   return (path) => {
     const dirs = path.split("/").slice(0, -1);
-    if (dirs.some((d) => rules.prunedDirs.has(d))) return false;
-    return rules.isWatched(path) && !patterns.some((regex) => regex.test(path));
+    if (dirs.some((d) => rules.prunedDirs.has(d)) || !rules.isWatched(path)) return null;
+    return [...strongest(path).keys()];
   };
+}
+function unownedTest(config, plan) {
+  const owners = ownersIfMade(config, plan);
+  return (path) => owners(path)?.length === 0;
 }
 function measure(repo, config, plan) {
   const rules = new Rules(config);
   const files = listFiles(repo, rules.prunedDirs);
-  const patterns = plan.flatMap(
-    (part) => part.paths.map((p2) => ({ id: part.id, pattern: p2, regex: compileGlob(p2), strength: strength(p2) }))
-  );
+  const strongest = strongestIn(plan);
   const totals = new Map(plan.map((p2) => [p2.id, { files: 0, lines: 0 }]));
   const orphans = [];
   const contested = [];
@@ -835,17 +856,7 @@ function measure(repo, config, plan) {
       continue;
     }
     watchedFiles++;
-    let best = -1;
-    let matched = /* @__PURE__ */ new Map();
-    for (const p2 of patterns) {
-      if (!p2.regex.test(path)) continue;
-      if (p2.strength > best) {
-        best = p2.strength;
-        matched = /* @__PURE__ */ new Map([[p2.id, p2.pattern]]);
-      } else if (p2.strength === best && !matched.has(p2.id)) {
-        matched.set(p2.id, p2.pattern);
-      }
-    }
+    const matched = strongest(path);
     if (matched.size === 0) {
       orphans.push(path);
       owners.set(path, null);

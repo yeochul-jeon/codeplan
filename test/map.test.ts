@@ -1,0 +1,278 @@
+// Where the map puts zones and parts: rectangles known beforehand, the rules
+// they keep on made-up plans, what does not move them, a map too narrow for
+// any height, the time it takes, and the function's text run on its own as
+// the page will run it.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
+import { describe, expect, test } from "vitest";
+import { mapTools, type MapInput, type MapPart, type MapPlaces, type Rect } from "../src/map.js";
+import { tempDir } from "./helpers.js";
+
+// A width for each character, added one after the other: the order of the
+// additions decides the last digits, and with them where a name breaks.
+function fakeWidth(text: string, size: number, weight: number): number {
+  let width = 0;
+  for (const c of text) width += size * (c.codePointAt(0)! < 0x1100 ? 0.5 : 1);
+  return weight >= 700 ? width * 1.06 : width;
+}
+const tools = mapTools(fakeWidth);
+
+// map-cases.json: one row for each case, [title, W, H0, wide, tasks, zones,
+// parts, before, after]. A zone is [name, lines, part ids], a part [id, name,
+// lines, planned, tasks], and before and after are [H, zones, parts] with
+// [x, y, w, h] for each zone and part, in the order of the case.
+type Four = [number, number, number, number];
+type Places = [H: number, zones: Four[], parts: Four[]];
+type Case = [string, number, number, boolean, number, [string, number, string[]][], [string, string, number, boolean, number][], Places, Places];
+const CASES = JSON.parse(readFileSync(join(import.meta.dirname, "map-cases.json"), "utf8")) as Case[];
+const inputOf = ([, W, H0, wide, tasks, zones, parts]: Case): MapInput => ({
+  zones: zones.map(([name, lines, ids]) => ({ name, lines, parts: ids })),
+  parts: parts.map(([id, name, lines, planned, tasks]) => ({ id, name, lines, planned, tasks })),
+  tasks, W, H0, wide,
+});
+const four = (r: Rect): Four => [r.x, r.y, r.w, r.h];
+const shown = (input: MapInput, p: MapPlaces): Places => [p.H, p.zones.map(four), input.parts.map((q) => four(p.parts.get(q.id)!))];
+
+describe("known rectangles", () => {
+  test.each(CASES.map((c) => [c[0], c] as const))("%s", (_, c) => {
+    const input = inputOf(c);
+    expect(shown(input, tools.place(input, false))).toEqual(c[7]);
+    expect(shown(input, tools.place(input))).toEqual(c[8]);
+  });
+});
+
+function random(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+const weight = (lines: number) => 1 + 0.36 * (lines < 100 ? 0 : Math.floor(Math.log(lines / 100) / Math.log(4)) + 1);
+const headOf = (input: MapInput) => (input.zones.filter((z) => z.name).length > 5 ? 29 : 40);
+
+// The input for parts with their zones, as the page would make it.
+function inputFor(list: (MapPart & { zone: string })[], tasks: number, W: number, window: number, wide: boolean): MapInput {
+  const zones = [...new Set(list.map((p) => p.zone))]
+    .map((name) => {
+      const inside = list.filter((p) => p.zone === name).sort((a, b) => b.lines - a.lines || (a.id < b.id ? -1 : 1));
+      return { name, lines: inside.reduce((s, p) => s + p.lines, 0), parts: inside.map((p) => p.id) };
+    })
+    .sort((a, b) => b.lines - a.lines);
+  const units = list.reduce((s, p) => s + weight(p.lines), 0);
+  const named = zones.filter((z) => z.name).length;
+  const H0 = wide
+    ? Math.max(window - 136, Math.round((units * 7600) / W))
+    : Math.round(Math.max(window * 0.7, (units * 8200) / W + named * ((named > 5 ? 29 : 40) + 24)));
+  return { zones, parts: list.map(({ zone: _, ...p }) => p), tasks, W, H0, wide };
+}
+
+const WORDS = ["order", "pay", "stock", "gateway", "report", "주문", "정산", "configuration", "a", "x-ray", "user profile", "src/api"];
+const ZONES = ["", "web", "core services", "배치 작업", "infra", "a zone with a rather long name", "data", "tools", "old"];
+function madeUp(seed: number, W: number, window: number, wide: boolean): MapInput {
+  const r = random(seed);
+  const below = (n: number) => Math.floor(r() * n);
+  const zones = ZONES.slice(0, 1 + below(ZONES.length));
+  const tasks = below(16);
+  const list = Array.from({ length: 1 + below(seed % 4 === 0 ? 60 : 30) }, (_, i) => ({
+    id: `p${i}`,
+    name: r() < 0.04 ? "x".repeat(20 + below(30)) : Array.from({ length: 1 + below(4) }, () => WORDS[below(WORDS.length)]).join(r() < 0.5 ? " " : "-"),
+    lines: r() < 0.3 ? below(100) : Math.floor(100 * 4 ** (r() * 4)),
+    planned: r() < 0.1,
+    tasks: r() < 0.5 ? 0 : below(Math.min(tasks, 9) + 1),
+    zone: zones[below(zones.length)]!,
+  }));
+  return inputFor(list, tasks, W, window, wide);
+}
+
+const apart = (a: Rect, b: Rect, gap: number) =>
+  a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h + gap <= b.y || b.y + b.h + gap <= a.y;
+
+// The rules, as the list of those that are broken.
+function broken(input: MapInput, p: MapPlaces): string[] {
+  const out = new Set<string>();
+  const parts = input.parts.map((q) => p.parts.get(q.id)!);
+  if (p.parts.size !== input.parts.length || parts.some((r) => !r) || p.zones.length !== input.zones.length) return ["each part once"];
+  for (const r of [...parts, ...p.zones]) {
+    if (!four(r).every((n) => Number.isInteger(n) && n >= 0) || r.w === 0 || r.h === 0) out.add("whole numbers");
+    if (r.x + r.w > input.W || r.y + r.h > p.H) out.add("inside the map");
+  }
+  if (p.H < input.H0) out.add("H is H0 or more");
+  parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => apart(a, b, 9) || out.add("9 between parts")));
+  p.zones.forEach((a, i) => p.zones.slice(i + 1).forEach((b) => apart(a, b, 13) || out.add("13 between zones")));
+  input.zones.forEach((zone, i) => {
+    const z = p.zones[i]!;
+    let last: Rect | null = null;
+    for (const id of zone.parts) {
+      const r = p.parts.get(id)!;
+      if (r.x - z.x < 9 || z.x + z.w - r.x - r.w < 9 || z.y + z.h - r.y - r.h < 9) out.add("9 inside a zone");
+      if (r.y - z.y < (zone.name ? headOf(input) : 9)) out.add("room for the zone's name");
+      // The next part is to the right in the same row, or in a lower row.
+      if (last && !(r.y === last.y && r.h === last.h && r.x > last.x) && !(r.y > last.y + last.h)) out.add("parts in order");
+      last = r;
+    }
+  });
+  // Zones in order, in rows; in columns only in a wide window.
+  const inRows = p.zones.every((z, i) => i === 0 || (z.y === p.zones[i - 1]!.y ? z.x > p.zones[i - 1]!.x : z.y > p.zones[i - 1]!.y));
+  const inColumns = p.zones.every((z, i) => i === 0 || (z.x === p.zones[i - 1]!.x ? z.y > p.zones[i - 1]!.y : z.x > p.zones[i - 1]!.x));
+  if (!inRows && !(input.wide && inColumns)) out.add("zones in order");
+  return [...out];
+}
+
+const SIZES: [string, number, number, boolean][] = [["1440 wide", 1038, 900, true], ["700 wide", 668, 900, false], ["320 wide", 288, 900, false], ["430 wide, 700 high", 398, 700, false]];
+
+describe("the rules on made-up plans", () => {
+  test.each(SIZES)("%s: 150 plans", (_, W, window, wide) => {
+    for (let seed = 1; seed <= 150; seed++) {
+      const input = madeUp(seed, W, window, wide);
+      expect(broken(input, tools.place(input, false)), `seed ${seed}, before`).toEqual([]);
+      expect(broken(input, tools.place(input)), `seed ${seed}, after`).toEqual([]);
+    }
+  });
+
+  // In these plans a part and its zone both end at an exact half of a pixel.
+  test.each([[2520, 430, 700], [2366, 992, 900], [1696, 288, 900]])("plan %i, %i wide: an exact half goes the same way on both sides of a gap", (seed, W, window) => {
+    const input = madeUp(seed, W, window, false);
+    expect(broken(input, tools.place(input, false))).toEqual([]);
+    expect(broken(input, tools.place(input))).toEqual([]);
+  });
+
+  // The areas of a zone's parts over their weights differ only by the gaps in
+  // a row and the rounding: at most by 1.07 on 400 plans, so 1.15 has room for
+  // both and none for another way to share the area.
+  test("before low rows are raised the areas in a zone follow the weights", () => {
+    for (let seed = 1; seed <= 150; seed++) {
+      const input = madeUp(seed, 1038, 900, true);
+      const places = tools.place(input, false);
+      const lines = new Map(input.parts.map((p) => [p.id, p.lines]));
+      for (const zone of input.zones) {
+        const each = zone.parts.map((id) => (places.parts.get(id)!.w * places.parts.get(id)!.h) / weight(lines.get(id)!));
+        expect(Math.max(...each) / Math.min(...each), `seed ${seed}, ${zone.name}`).toBeLessThan(1.15);
+      }
+    }
+  });
+
+  test("a rectangle too low for its name and number is raised, and the map with it", () => {
+    const one = { id: "a", name: "a", lines: 1, planned: false, tasks: 9, zone: "" };
+    const input = { ...inputFor([one], 9, 300, 100, false), H0: 60 };
+    const before = tools.place(input, false);
+    const after = tools.place(input);
+    expect(before.H).toBe(60);
+    expect(after.H).toBeGreaterThan(60);
+    expect(after.H - before.H).toBe(after.parts.get("a")!.h - before.parts.get("a")!.h);
+  });
+});
+
+describe("what does not move a part", () => {
+  test("fields the layout does not take, the order of keys and of the parts' list, and a second run", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const input = madeUp(seed, seed % 2 ? 1038 : 668, 900, seed % 2 === 1);
+      const before = JSON.stringify(input);
+      const want = shown(input, tools.place(input));
+      expect(shown(input, tools.place(input))).toEqual(want);
+      expect(JSON.stringify(input)).toBe(before);
+      const extra = { status: "doing", number: seed, colour: 1, state: "now", files: seed, about: "text", uses: [{ to: "p0" }] };
+      const other = {
+        ...extra, wide: input.wide, H0: input.H0, W: input.W, tasks: input.tasks, externals: [], scenarios: [],
+        parts: [...input.parts].reverse().map((p) => ({ ...extra, tasks: p.tasks, planned: p.planned, lines: p.lines, name: p.name, id: p.id })),
+        zones: input.zones.map((z) => ({ parts: z.parts, lines: z.lines, name: z.name })),
+      };
+      expect(shown(input, tools.place(other)), `seed ${seed}`).toEqual(want);
+    }
+  });
+
+  test("ids that are names of every object's members", () => {
+    const ids = ["constructor", "valueof", "1", "0", "a"];
+    const list = (names: string[]) => names.map((id, i) => ({ id, name: `part ${i}`, lines: 500 - i, planned: false, tasks: i, zone: i < 3 ? "x" : "" }));
+    const plain = inputFor(list(["b0", "b1", "b2", "b3", "b4"]), 5, 1038, 900, true);
+    const odd = inputFor(list(ids), 5, 1038, 900, true);
+    expect(shown(odd, tools.place(odd))).toEqual(shown(plain, tools.place(plain)));
+  });
+});
+
+describe("a size with no place for every part", () => {
+  const list = (n: number, zone: (i: number) => string) =>
+    Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `part ${i}`, lines: 50, planned: false, tasks: 0, zone: zone(i) }));
+
+  // Many groups in a narrow window: at H0 a zone is too low for any part.
+  test.each([[1431, 430, 700], [1443, 430, 700], [1200, 992, 900], [1637, 668, 900]])("plan %i, %i wide: a greater height is taken when H0 leaves a part out", (seed, W, window) => {
+    const input = madeUp(seed, W, window, false);
+    const places = tools.place(input, false);
+    expect(places.H).toBeGreaterThan(input.H0);
+    // Not the rows of one part each: two parts share a row.
+    expect(new Set([...places.parts.values()].map((r) => r.y)).size).toBeLessThan(input.parts.length);
+    expect(broken(input, places)).toEqual([]);
+    expect(broken(input, tools.place(input))).toEqual([]);
+  });
+
+  test("a low window with 60 zones", () => {
+    const input = inputFor(list(60, (i) => `zone ${i}`), 0, 1038, 300, true);
+    expect(broken(input, tools.place(input, false))).toEqual([]);
+    expect(broken(input, tools.place(input))).toEqual([]);
+  });
+
+  test.each([[40, 7], [30, 60], [19, 12]])("a map %i wide with %i parts: every zone and every part in a row of its own", (W, n) => {
+    const input = inputFor(list(n, (i) => (i % 3 ? `zone ${i % 5}` : "")), 0, W, 700, false);
+    const places = tools.place(input, false);
+    expect(broken(input, places)).toEqual([]);
+    expect(broken(input, tools.place(input))).toEqual([]);
+    expect(places.zones.every((z) => z.x === 0 && z.w === W)).toBe(true);
+    expect([...places.parts.values()].every((r) => r.x === 9 && r.w === W - 18 && r.h === 60)).toBe(true);
+  });
+
+  test("a map narrower than the space at its sides still gives every part a rectangle", () => {
+    for (const W of [18, 1, 0]) {
+      const input = { ...inputFor(list(5, () => "z"), 0, 40, 700, false), W };
+      const places = tools.place(input);
+      expect(places.parts.size).toBe(5);
+      expect([...places.parts.values(), ...places.zones].every((r) => four(r).every(Number.isInteger) && r.w > 0 && r.h > 0)).toBe(true);
+    }
+  });
+});
+
+describe("the time a layout takes", () => {
+  const many = (zone: (i: number) => string) =>
+    Array.from({ length: 200 }, (_, i) => ({ id: `p${i}`, name: `${WORDS[i % 12]} ${WORDS[(i * 7) % 12]}`, lines: (i * 137) % 9000, planned: false, tasks: i % 4, zone: zone(i) }));
+  test.each<[string, (i: number) => string, number]>([
+    ["200 parts in 5 zones", (i) => `zone ${i % 5}`, 1038],
+    ["200 parts, 60% in one of 5 zones", (i) => `zone ${i < 120 ? 0 : i % 5}`, 1038],
+    ["200 parts in one zone", () => "zone", 1038],
+    ["200 parts, a map too narrow for any height", (i) => `zone ${i % 5}`, 60],
+  ])("%s within 10 seconds", (name, zone, W) => {
+    const input = inputFor(many(zone), 20, W, 900, W > 1000);
+    const started = performance.now();
+    const places = tools.place(input);
+    const seconds = (performance.now() - started) / 1000;
+    console.log(`${name}: ${seconds.toFixed(3)} s`);
+    expect(broken(input, places)).toEqual([]);
+    expect(seconds).toBeLessThan(10);
+  });
+});
+
+// The page gets the function as text, taken from the bundle, where names may
+// differ from the source. It must run where only the language is there.
+test("the bundled function's text gives the same places on its own", async () => {
+  const file = join(tempDir(), "bundled.mjs");
+  await build({
+    stdin: {
+      contents: 'export { mapTools } from "./src/map.ts"; export { run } from "./src/cli.ts";',
+      resolveDir: join(import.meta.dirname, ".."),
+      loader: "ts",
+    },
+    outfile: file, bundle: true, platform: "node", format: "esm", target: "node22", logLevel: "warning",
+  });
+  const bundled = (await import(/* @vite-ignore */ pathToFileURL(file).href)) as { mapTools: typeof mapTools };
+  const text = bundled.mapTools.toString();
+  // esbuild itself writes the one mark that is not code.
+  expect(text.replaceAll("/* @__PURE__ */", "")).not.toMatch(/\/\/ |\/\*/);
+  const alone = runInNewContext(`(${text})`, {}) as typeof mapTools;
+  const own = alone(fakeWidth);
+  for (const c of CASES) {
+    const input = inputOf(c);
+    expect(JSON.stringify(shown(input, own.place(input, false))), c[0]).toBe(JSON.stringify(c[7]));
+    expect(JSON.stringify(shown(input, own.place(input))), c[0]).toBe(JSON.stringify(c[8]));
+  }
+});
