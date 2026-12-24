@@ -10,6 +10,8 @@ interface Item { id: string; name: string; status: string; after?: string[]; wai
 interface Stage { id: string; name: string; task?: string; items: Item[] }
 interface Progress { format: number; source?: string; stages: Stage[]; questions?: { id: string; text: string; blocks?: string[] }[] }
 const WIDE = { width: 1440, height: 900 };
+// Everything of the board is in it, so nothing is said twice.
+const TALL = { width: 1440, height: 4000 };
 const NARROW = { width: 700, height: 900 };
 const TINY = { width: 320, height: 900 };
 const part = (id: string, more: Partial<MadePart> = {}): MadePart => ({ id, name: id.toUpperCase(), lines: 500, files: 3, zone: "core", ...more });
@@ -45,8 +47,8 @@ const rows = (v: Viewer) => v.all("[data-of-stage]");
 const opened = (v: Viewer) => ids(rows(v).filter((r) => r.querySelector(".detail")));
 const pale = (v: Viewer) => ids(rows(v).filter((r) => r.querySelector(".stage")!.hasAttribute("data-off")));
 const cells = (v: Viewer, id: string) => row(v, id).querySelectorAll(".cells .cell").map((c) => c.className.replace("cell ", ""));
-const texts = (e: El, selector: string) => e.querySelectorAll(selector).map((x) => x.textContent.trim());
-const figures = (v: Viewer) => v.one(".figures").textContent;
+const texts = (e: El, selector: string) => e.querySelectorAll(selector).map((x) => x.textContent.replaceAll("\u00a0", " ").trim());
+const figures = (v: Viewer) => v.one(".figures").seenText.replace(/\s+/g, " ").trim();
 const view = (v: Viewer) => (v.one(".board").shown ? "board" : "map");
 
 describe("the counts worked out apart from the code", () => {
@@ -71,7 +73,7 @@ describe("the counts worked out apart from the code", () => {
   test.each(Object.entries(DATA.sets))("%s", (_name, set) => {
     const progress = progressIn(set);
     const { cards, waiting, stages } = set.want;
-    const v = open("#view=board", WIDE, { parts: DATA.parts.map((p) => part(p.id, { name: p.name })), tasks: set.tasks, progress });
+    const v = open("#view=board", TALL, { parts: DATA.parts.map((p) => part(p.id, { name: p.name })), tasks: set.tasks, progress });
     const some = (n: number, word: string) => (n > 0 ? [`${n} item${n === 1 ? "" : "s"} ${word}`] : []);
     const end = cards.plannedEnd && `Planned end ${["Nov", "Dec"][Number(cards.plannedEnd.slice(5, 7)) - 11]} ${Number(cards.plannedEnd.slice(8))}`;
     expect(figures(v)).toBe([...some(cards.doing, "doing"), ...some(cards.blocked, "blocked"), ...some(waiting, "waiting"), `${cards.done} of ${cards.total} items done`, ...(end ? [end] : [])].join(" "));
@@ -137,9 +139,9 @@ describe("a row", () => {
 
   test("the legend leaves out what is not there, and one stage is one", () => {
     const v = open("#view=board", WIDE, withStages([{ id: "s", name: "S", items: items("s", "done", "todo") }]));
-    expect([texts(v.one(".board"), "h2"), texts(v.one(".board"), ".legend > span")]).toEqual([["1 stage"], ["done", "to do"]]);
+    expect([texts(v.one(".scale"), "h2"), texts(v.one(".board"), ".legend > span")]).toEqual([["1 stage"], ["done", "to do"]]);
     const w = open("#view=board", WIDE, withStages([]));
-    expect([figures(w), rows(w), texts(w.one(".board"), "h2")]).toEqual(["0 of 0 items done", [], ["0 stages"]]);
+    expect([figures(w), rows(w), texts(w.one(".scale"), "h2")]).toEqual(["0 of 0 items done", [], ["0 stages"]]);
   });
 
   test("the figures leave out what is 0", () => {

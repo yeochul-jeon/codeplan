@@ -20,6 +20,8 @@ const PROGRESS = progressOf(
   ],
   { source: "tools/plan.toml" },
 );
+// For a plan without tasks: a stage that names one would be an error.
+const UNLINKED = { ...PROGRESS, stages: PROGRESS.stages.map((s) => ({ ...s, task: undefined })) };
 const MADE: Made = {
   name: "Garden",
   parts: [part("a", { uses: ["b"] }), part("b"), part("c", { lines: 9000 }), part("d", { zone: "web" })],
@@ -124,7 +126,7 @@ describe("the views", () => {
   });
 
   test("a plan without tasks has both", () => {
-    const v = open("", WIDE, { ...MADE, tasks: [] });
+    const v = open("", WIDE, { ...MADE, tasks: [], progress: UNLINKED });
     expect(v.all("[data-part]").every((e) => !e.hasAttribute("data-state"))).toBe(true);
     button(v, "board").click();
     expect(viewOf(v)).toBe("board");
@@ -358,15 +360,15 @@ describe("the map", () => {
   };
 
   test("is the same with a progress file as without, in any view it was drawn in", () => {
-    for (const made of [before, { ...before, tasks: [] }]) {
+    for (const [made, progress] of [[before, PROGRESS], [{ ...before, tasks: [] }, UNLINKED]] as [Made, object][]) {
       for (const size of [WIDE, { width: 1366, height: 768 }, { width: 2400, height: 1230 }, NARROW, { width: 320, height: 900 }]) {
         const want = drawnOf(open("", size, made));
-        const v = open("", size, { ...made, progress: PROGRESS });
+        const v = open("", size, { ...made, progress });
         expect(drawnOf(v)).toBe(want);
         button(v, "board").click();
         button(v, "map").click();
         expect(drawnOf(v)).toBe(want);
-        const w = open("#view=board", { width: size.width + 40, height: size.height + 40 }, { ...made, progress: PROGRESS });
+        const w = open("#view=board", { width: size.width + 40, height: size.height + 40 }, { ...made, progress });
         w.resize(size.width, size.height);
         w.wait(150);
         button(w, "map").click();
@@ -403,8 +405,8 @@ test("the frame with a board keeps the promises of the one without", () => {
   const outside = page.slice(0, at) + page.slice(page.indexOf("</script>", at));
   expect(outside).not.toMatch(/@keyframes|animation|transition|<animate|requestAnimationFrame|setInterval|scroll-behavior|smooth|innerHTML|outerHTML|insertAdjacentHTML|https?:\/\/(?!www\.w3\.org)|url\(|@import|fetch\(/);
   expect(outside.match(/setTimeout/g)).toHaveLength(1);
-  // One for a step, and one for the stages of what is chosen.
-  expect(outside.match(/scrollIntoView/g)).toHaveLength(2);
+  // One for a step, one for the stages of what is chosen, one for a figure.
+  expect(outside.match(/scrollIntoView/g)).toHaveLength(3);
   expect(outside.match(/localStorage/g)).toHaveLength(readFileSync(pageOfData({ parts: [] }), "utf8").match(/localStorage/g)!.length);
   const { progress: _, ...made } = MADE;
   const plain = readFileSync(pageOfData(made), "utf8");

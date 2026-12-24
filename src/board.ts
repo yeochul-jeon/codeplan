@@ -20,6 +20,11 @@
 //   - quiet is the row that was pressed: it stays where it is in the window
 //     while rows open and close. It is true when the page was drawn again;
 //     then too the board does not move.
+//   - lift says the names of the first items beside the figures, and the first
+//     question, when the groups or the questions are out of the window. It
+//     asks once after the page was drawn, for the board at its top.
+//   - A time is a number of days, and at its place in the scale in per cent.
+//     The scale has every bar, and today while a stage with dates is open.
 //   - The width of a cell comes from the room for the cells, which the style
 //     sheet leaves free: the longest row that can be in one line is.
 
@@ -29,38 +34,51 @@ export const BOARD = `
   let due = "";
   let quiet;
   let aim = "";
+  let fresh;
   let opener;
   let like = "";
   const downs = {};
   const { source, questions = [] } = data.progress;
-  const held = new Set(questions.flatMap((q) => q.blocks || []));
+  const clock = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  const today = clock.getFullYear() + "-" + two(clock.getMonth() + 1) + "-" + two(clock.getDate());
+  const when = (q) => q.by || "9999-99";
+  const asked = questions.map((q) => ({ ...q, name: q.text || q.id })).sort((a, b) => (when(a) > when(b)) - (when(a) < when(b)));
+  const answer = Object.create(null);
+  for (const q of asked) for (const id of q.blocks || []) answer[id] = answer[id] || q;
   const WORDS = { done: "done", doing: "doing", blocked: "blocked", todo: "to do" };
   const KINDS = Object.keys(WORDS);
   const tally = (items) => {
     const n = { done: 0, doing: 0, blocked: 0, todo: 0, waiting: 0, all: items.length };
     for (const x of items) {
       n[x.status]++;
-      if (x.status === "todo" && (x.waits || held.has(x.id))) n.waiting++;
+      if (x.waiting) n.waiting++;
     }
     return n;
   };
   const stages = data.progress.stages.map((s) => {
-    const n = tally(s.items);
-    return { ...s, name: called(s), items: s.items.map((x) => ({ ...x, name: called(x) })), n, ended: n.all > 0 && n.done === n.all };
+    const stage = { ...s, name: called(s), t: things.task[s.task] || { marks: [] } };
+    stage.items = s.items.map((x) => ({ ...x, name: called(x), stage, waiting: x.status === "todo" && !!(x.waits || answer[x.id]) }));
+    const n = (stage.n = tally(stage.items));
+    stage.ended = n.all > 0 && n.done === n.all;
+    stage.begun = !stage.ended && n.done + n.doing > 0;
+    stage.late = stage.ended || !s.end ? "" : s.end < today ? "Late" : !stage.begun && s.start < today ? "Late start" : "";
+    return stage;
   });
+  const items = stages.flatMap((s) => s.items);
+  const item = by(items);
   things.stage = by(stages.filter((s) => !s.task));
-  const total = tally(stages.flatMap((s) => s.items));
-  const year = new Date().getFullYear();
-  const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + " " + +day.slice(8) + (+day.slice(0, 4) === year ? "" : ", " + day.slice(0, 4));
+  const total = tally(items);
+  const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + " " + +day.slice(8) + (day.slice(0, 4) === today.slice(0, 4) ? "" : ", " + day.slice(0, 4));
   const last = stages.filter((s) => s.end && !s.ended).map((s) => s.end).sort().pop();
   const cell = (status, more, ...kids) => el("i", { class: "cell " + status, ...more }, kids);
-  const figures = (name, ...kinds) => el("div", name, apart(
-    kinds.map((k) => total[k] > 0 && el("span", k, k !== "waiting" && cell(k), counted(total[k], "item"), " " + k)),
+  const figure = (k) => [k !== "waiting" && cell(k), counted(total[k], "item"), " " + k];
+  const rest = () => [
     el("span", null, counted(total.done, "")[0], " of ", counted(total.all, "item"), " done"),
-    last && el("span", null, "Planned end ", el("b", null, dated(last)))));
+    last && el("span", null, "Planned end ", el("b", null, dated(last)))];
   const bar = el("div", { id: "bar" }, apart(
     el("div", { class: "views", role: "group", "aria-label": "View" }, ["Map", "Board"].map((name) => el("button", { type: "button", "data-view": name.toLowerCase() }, name))),
-    figures("glance", "doing", "blocked")));
+    el("div", "glance", apart(["doing", "blocked"].map((k) => total[k] > 0 && el("span", null, figure(k))), rest()))));
   app.before(bar);
   const go = (to) => {
     if (to === view) return;
@@ -70,11 +88,20 @@ export const BOARD = `
   };
   for (const e of [bar, app]) e.addEventListener("click", (event) => {
     quiet = event.target.closest(".stage");
-    const button = event.target.closest("[data-view], [data-open]");
+    const button = event.target.closest("[data-view], [data-open], [data-item], [data-jump]");
     if (!button) return;
-    aim = button.getAttribute("data-open");
-    if (aim) choose("task", stages.find((s) => s.id === aim).task);
-    go(aim ? "board" : button.getAttribute("data-view"));
+    const said = (k) => button.getAttribute("data-" + k);
+    if (said("jump")) {
+      const to = app.querySelector(said("jump") === "decide" ? ".decide" : '[data-group="' + said("jump") + '"]');
+      to.scrollIntoView({ block: "nearest" });
+      return focusOn(to.querySelector("button") || to);
+    }
+    const s = said("item") ? item[said("item")].stage : stages.find((s) => s.id === said("open"));
+    if (s) {
+      aim = s.id;
+      choose(s.task ? "task" : "stage", s.task || s.id);
+    }
+    go(s ? "board" : said("view"));
   });
 
   function measure(narrow, aside) {
@@ -90,6 +117,7 @@ export const BOARD = `
     for (const e of [app, bar]) e.classList.toggle("boarded", view === "board");
     for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
     keepFree();
+    if (view === "board" && fresh) lift();
   }
   function turn() {
     if (view === seen) return;
@@ -114,7 +142,10 @@ export const BOARD = `
     if (view === "map") return false;
     const rows = [...app.querySelectorAll('.stage[aria-pressed="true"]')].map((e) => e.parentNode);
     const row = rows.find((e) => e.getAttribute("data-of-stage") === aim) || rows[0];
-    if (!still && row) for (const e of [row, row.firstChild]) e.scrollIntoView({ block: "nearest" });
+    if (!still && row) {
+      for (const e of [row, row.firstChild]) e.scrollIntoView({ block: "nearest" });
+      if (aim) focusOn(row.firstChild);
+    }
     aim = "";
     return true;
   }
@@ -122,24 +153,55 @@ export const BOARD = `
   const number = (n) => count(n, "").split(" ")[0];
   const of = (k, n) => number(k) + " of " + number(n.all);
   const some = (n, ...kinds) => kinds.filter((k) => n[k]).map((k) => number(n[k]) + " " + k);
+  const mark = (s, w, h, high) => (s.t.number ? badge(s.t, w, h, high) : el("span", "mark" + (s.ended ? " ended" : "")));
+  const hue = (s) => (s.t.number ? s.t.colour : null);
+  const tag = (text) => text && el("em", "tag", text);
+
+  const days = (day) => Date.parse(day) / 864e5;
+  const timed = stages.filter((s) => s.end);
+  const now = timed.some((s) => !s.ended) ? days(today) : null;
+  const from = Math.min(...timed.map((s) => days(s.start)), now ?? Infinity);
+  const to = Math.max(...timed.map((s) => days(s.end) + 1), now === null ? 0 : now + 1);
+  const share = (n) => ((n / (to - from)) * 100).toFixed(2) + "%";
+  const span = (name, a, b) => el("i", { class: name, style: "left:" + share(a - from) + ";width:" + share(b - a) });
+  const line = () => now !== null && el("i", { class: "today", style: "left:" + share(now - from) });
+  const track = (s) => el("span", "track", !s.end ? [line(), el("span", "none", "No dates")]
+    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : ""), days(s.start), days(s.end) + 1), line()]);
+  // The months from the last to the first, without those too near the next.
+  function months(room) {
+    const names = [];
+    const day = new Date((to - 1) * 864e5);
+    let next = to;
+    for (day.setUTCDate(1); next > from; day.setUTCMonth(day.getUTCMonth() - 1)) {
+      const at = Math.max(from, day / 864e5);
+      if (((next - at) / (to - from)) * room >= 32) {
+        names.unshift(el("i", { style: "left:" + share(at - from) }, dated(day.toISOString().slice(0, 10)).slice(0, 3)));
+        next = at;
+      }
+      if (at === from) break;
+    }
+    return el("span", { class: "track months", "aria-hidden": "true" }, line(), names, now !== null && el("b", { style: "left:clamp(42px," + share(now - from) + ",100% - 42px)" }, "Today, " + dated(today)));
+  }
+
   function stageRow(s, fits) {
     const { n } = s;
-    const t = things.task[s.task];
-    const place = !t ? "Not linked to the map" : t.marks.length ? where(t) : "No place on the map";
+    const place = !s.task ? "Not linked to the map" : s.t.marks.length ? where(s.t) : "No place on the map";
     const more = some(n, "doing", "blocked", "waiting").join(", ");
-    const line = fits(n.all);
-    return el("li", { "data-of-stage": s.id, "data-colour": t && t.number && t.colour },
-      el("button", { type: "button", class: "stage", [t ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more].filter((x) => x).join(". ") }, apart(
-        t && t.number ? badge(t, 40, 28, 19) : el("span", "mark" + (s.ended ? " ended" : "")),
+    const cells = fits(n.all);
+    const dates = s.end ? dated(s.start) + " \u2013 " + dated(s.end) : "";
+    return el("li", { "data-of-stage": s.id, "data-colour": hue(s) },
+      el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates"), s.late].filter((x) => x).join(". ") }, apart(
+        mark(s, 40, 28, 19),
         el("span", "name", apart(el("b", null, s.name), el("small", null, place))),
         !n.all ? el("span", "none", "No items yet")
-          : el("span", { class: line ? "cells" : "ratio", "aria-hidden": "true" }, KINDS.filter((k) => n[k]).map((k) => (line
+          : el("span", { class: cells ? "cells" : "ratio", "aria-hidden": "true" }, KINDS.filter((k) => n[k]).map((k) => (cells
             ? s.items.filter((x) => x.status === k).map((x) => cell(k, { title: x.name + " (" + WORDS[k] + ")" }))
             : cell(k, { style: "flex-grow:" + n[k], title: number(n[k]) + " " + WORDS[k] }, number(n[k]))))),
-        el("span", "count", n.all > 0 && apart(el("b", null, of(n.done, n)), el("small", null, more))))));
+        el("span", "count", n.all > 0 && apart(el("b", null, of(n.done, n)), el("small", null, more.replace(/(\d) /g, "$1\u00a0")))),
+        timed.length > 0 && [el("span", "dates", apart(dates, tag(s.late))), track(s)])));
   }
   function detail(s, first) {
-    const map = first && s.task && things.task[s.task].marks.length > 0 && app.querySelector("main .map > svg").cloneNode(true);
+    const map = first && s.t.marks.length > 0 && app.querySelector("main .map > svg").cloneNode(true);
     if (map) {
       map.setAttribute("viewBox", "0 0 " + map.getAttribute("width") + " " + map.getAttribute("height"));
       for (const k of ["width", "height"]) map.removeAttribute(k);
@@ -150,32 +212,80 @@ export const BOARD = `
       map && el("button", { type: "button", "data-view": "map" }, el("span", "map", map), el("b", null, "Show on the map")),
       el("ul", null, apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")")))))))));
   }
-  function board() {
-    const room = innerWidth < 1366 ? innerWidth - 105 : Math.round((innerWidth - 51) / 2);
+  const entry = (x, brief) => el("li", null, el("button", { type: "button", class: brief ? "brief" : "entry", "data-item": x.id, "data-colour": hue(x.stage), title: brief ? x.name : null }, apart(
+    mark(x.stage, 30, 20, 14),
+    brief ? el("b", null, x.name) : el("span", null, apart(
+      el("b", null, x.name),
+      x.status !== "doing" && (x.waits || answer[x.id]) && el("span", "why", x.waits ? "Waits for: " + x.waits : "Waits for an answer: " + (answer[x.id].who || answer[x.id].name)),
+      el("small", null, x.stage.name))))));
+  const five = (key, list, open) => [
+    el("ul", null, apart(list.slice(0, 5))),
+    list.length > 5 && el("details", { "data-list": key, open: open.has(key) ? "" : null }, apart(el("summary", null, number(list.length - 5) + " more"), el("ul", null, apart(list.slice(5)))))];
+  const whose = (q) => (q.who || q.by) && el("span", "asked", apart([q.who, q.by && "by " + dated(q.by)].filter((x) => x).join(", "), tag(q.by < today && "Overdue")));
+  const having = (status) => items.filter((x) => x.status === status);
+  const groups = [
+    ["doing", "Doing", having("doing")],
+    ["blocked", "Blocked", having("blocked")],
+    ["waiting", "Waiting", having("todo").filter((x) => x.waiting)],
+    ["todo", "Can start", having("todo").filter((x) => !x.waiting && (x.after || []).every((id) => item[id].status === "done"))],
+  ].filter(([, , list]) => list.length);
+  const jump = (k, ...text) => el("button", { type: "button", "data-jump": k, title: "Go to the list" }, text);
+
+  function board(open) {
+    const W = innerWidth - 51;
+    const wide = innerWidth >= 1366;
+    const some = timed.length > 0;
+    const room = Math.floor(wide ? W * (some ? 0.26 : 0.5) : some && innerWidth >= 620 ? W * 0.44 : W - 54);
     const fits = (n) => 3 * Math.floor((room + 3) / 13) >= n;
     const most = Math.max(1, ...stages.map((s) => s.n.all).filter(fits));
-    const wide = Math.max(10, Math.min(24, Math.floor((room + 3) / most) - 3));
-    return [el("h1", { title }, title), el("div", { class: "board", style: "--cell:" + wide + "px;--cells:" + Math.min(room, Math.max(120, most * (wide + 3))) + "px" }, apart(
-      figures("figures", "doing", "blocked", "waiting"),
+    const cellWidth = Math.max(10, Math.min(24, Math.floor((room + 3) / most) - 3));
+    const cells = Math.min(room, Math.max(120, most * (cellWidth + 3)));
+    fresh = true;
+    return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
+      el("div", "figures", apart(
+        groups.map(([k, , list]) => k !== "todo" && (k === "waiting" ? jump(k, figure(k)) : el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true)))))))),
+        rest(),
+        asked.length > 0 && el("div", "ask", apart(jump("decide", pair(number(asked.length), "to decide")), el("p", null, apart(el("b", null, asked[0].name), whose(asked[0]))))))),
       el("section", { "aria-label": "Stages" }, apart(
-        el("div", "scale", apart(el("h2", null, count(stages.length, "stage")), el("span", "legend", apart(KINDS.filter((k) => total[k]).map((k) => el("span", null, cell(k), WORDS[k])))))),
+        el("div", "scale", apart(el("h2", null, count(stages.length, "stage")), el("span", "legend", apart(KINDS.filter((k) => total[k]).map((k) => el("span", null, cell(k), WORDS[k])))),
+          some && months(wide ? ((W - cells - 390) * 5) / 9 : innerWidth < 620 ? W : W * 0.56 - 64))),
         el("ul", null, apart(stages.map((s) => stageRow(s, fits)))))),
+      el("div", "below", apart(
+        el("section", { class: "now", "aria-label": "Now" }, apart(el("h2", null, "Now"), groups.length
+          ? el("div", "groups", apart(groups.map(([k, name, list], i) => el("div", { "data-group": k, class: i < 2 && total.doing && total.blocked ? null : "broad" }, apart(
+            el("h3", null, cell(k === "waiting" ? "todo" : k), name + (k === "todo" ? " " + number(list.length) : "")), five(k, list.map((x) => entry(x)), open))))))
+          : el("p", null, !total.all ? "No items yet" : total.done === total.all ? "All done" : "Nothing can start yet"))),
+        asked.length > 0 && el("section", { class: "decide", tabindex: "-1", "aria-label": "To decide" }, apart(
+          el("h2", null, "To decide " + number(asked.length)),
+          five("questions", asked.map((q) => el("li", "question", apart(el("b", null, q.name), whose(q), (q.blocks || []).length > 0 && el("small", null, "Holds up: " + [...new Set(q.blocks)].map((id) => item[id].name).join("; "))))), open))))),
       source && el("p", "source", "Progress data: " + source)))];
   }
-  function mark() {
+  function lift() {
+    fresh = false;
+    const sheet = app.querySelector(".board");
+    const down = innerWidth < 1366 ? scrollY : sheet.scrollTop;
+    // Twice, because what one adds can push the other out.
+    for (const [name, to] of [["far", "[data-group]"], ["asks", ".decide"], ["far", "[data-group]"]]) {
+      const e = sheet.querySelector(to);
+      if (e && e.getBoundingClientRect().top + down + Math.min(120, e.offsetHeight) > innerHeight) sheet.classList.toggle(name, true);
+    }
+  }
+  function light() {
     const { kind, id } = chosen;
     const top = () => quiet.getBoundingClientRect().top;
     const before = quiet && top();
+    const lit = (s) => (kind === "stage" ? s.id === id : kind === "task" && s.task === id);
+    const off = (s) => !lit(s) && (kind === "part" ? !part[id].tasks.some((t) => t.id === s.task) : kind === "task" || kind === "stage");
+    for (const e of app.querySelectorAll("[data-item]")) flag(e, "data-off", off(item[e.getAttribute("data-item")].stage));
     let first = true;
-    for (const s of stages) {
-      const row = app.querySelector('[data-of-stage="' + s.id + '"]');
+    for (const [i, row] of app.querySelectorAll("[data-of-stage]").entries()) {
+      const s = stages[i];
       const [head, open] = row.children;
-      const lit = kind === "stage" ? s.id === id : kind === "task" && s.task === id;
-      flag(head, "data-off", !lit && (kind === "part" ? !part[id].tasks.some((t) => t.id === s.task) : kind === "task" || kind === "stage"));
-      for (const k of ["pressed", "expanded"]) head.setAttribute("aria-" + k, lit);
-      if (open && !lit) open.remove();
-      if (lit && !open) row.append(detail(s, first));
-      if (lit) first = false;
+      flag(head, "data-off", off(s));
+      for (const k of ["pressed", "expanded"]) head.setAttribute("aria-" + k, lit(s));
+      if (open && !lit(s)) open.remove();
+      if (lit(s) && !open) row.append(detail(s, first));
+      if (lit(s)) first = false;
     }
     if (!quiet) return;
     const by = top() - before;
@@ -211,42 +321,101 @@ export const BOARD_STYLE = `
 .mark.ended::after { border-radius: 0; background: none; transform: rotate(42deg) scale(1.5); }
 .boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .board), .narrow > h1 { display: none; }
 .wide.boarded { grid-template-rows: 40px minmax(0, 1fr); }
-.wide > h1 { padding: 0 18px; font-size: 15px; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board { padding: 12px 18px 20px; background: var(--cp-panel); overflow-wrap: anywhere; }
+.wide > h1 { padding: 0 18px; font-size: 15px; line-height: 40px; }
+:is(.wide > h1, .brief b, .narrow .ask p b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board { padding: 12px 18px 20px; background: var(--cp-panel); overflow-wrap: anywhere; --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
 .wide > .board { grid-column: 1 / -1; overflow: auto; }
-.board { --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
 ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${c}); --pale: var(--cp-pale-${c}); }`).join("\n")}
-.board small { font-size: 12px; color: var(--cp-dim); }
+.board small { display: block; font-size: 12px; color: var(--cp-dim); }
+.board h2 { font-size: 17px; }
+.board h3 { margin: 9px 0 4px; font-size: 15px; }
+.tag { display: inline-block; padding: 0 6px; border-radius: 3px; background: var(--cp-ink); color: var(--cp-panel); font-size: 12px; font-style: normal; font-weight: 700; line-height: 16px; white-space: nowrap; }
 .figures { gap: 4px 34px; margin-bottom: 12px; font-size: 16px; }
-:is(.figures, .legend) { --own: var(--cp-ink); --pale: var(--cp-panel); }
-.figures b { font-size: 24px; line-height: 1; }
-.figures :is(.doing, .blocked):not(i) { font-size: 19px; font-weight: 600; }
-.figures :is(.doing, .blocked) b { font-size: 48px; }
+:is(.figures, .legend, h3) .cell { --own: var(--cp-ink); --pale: var(--cp-panel); }
+.figures > :not(.lead, .ask) b, .figures button[data-jump] b { font-size: 24px; line-height: 1; }
+.figures button[data-jump] { flex: none; border-radius: 4px; white-space: nowrap; }
+.lead > button { font-size: 19px; font-weight: 600; }
+.figures .lead > button b { font-size: 48px; }
 .figures .cell { width: 26px; height: 26px; margin-right: 9px; vertical-align: 2px; }
-.stage, .scale { display: grid; grid-template-columns: 40px minmax(0, 1fr) 122px; gap: 4px 12px; align-items: center; width: 100%; }
+.board:not(.far) .lead ul, .board:not(.asks) .ask { display: none; }
+.far .lead { flex: 1 1 340px; display: flex; align-items: center; gap: 16px; min-width: 0; }
+.lead ul { flex: 1; min-width: 0; }
+.asks .ask { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 16px; min-width: 0; }
+.ask p { display: flex; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.asked { flex: none; }
+.asked, .dates, .why, .none { font-size: 13px; }
+.stage, .scale { display: grid; grid-template-columns: 40px minmax(0, 1fr) 170px; gap: 4px 12px; align-items: center; width: 100%; }
 .wide :is(.stage, .scale) { grid-template-columns: 40px minmax(0, 1fr) var(--cells) 170px; }
-.scale { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
-.scale h2 { grid-column: span 2; font-size: 17px; }
+.dated :is(.stage, .scale) { grid-template-columns: 40px 44% minmax(0, 1fr) auto; }
+.wide .dated :is(.stage, .scale) { grid-template-columns: 40px minmax(0, 1fr) var(--cells) 170px 120px minmax(0, 1.25fr); }
+.scale { align-items: end; padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
+.scale h2 { grid-column: span 2; }
 .legend { grid-column: 3 / -1; gap: 3px 14px; font-size: 12px; }
+.wide .dated .legend { grid-column: 3 / 6; }
 .narrow .legend { grid-column: 1 / -1; }
+.narrow .dated .legend { grid-area: 2 / 1 / 3 / 3; }
+.narrow .months { grid-area: 1 / 3 / 3 / -1; }
+.dates .tag { display: table; }
+.track { position: relative; align-self: stretch; display: flex; align-items: center; min-height: 20px; }
+.track .none { position: relative; padding-right: 8px; background: var(--cp-panel); }
+.track i, .months b { position: absolute; }
+.bar, .over { top: calc(50% - 6px); min-width: 3px; height: 12px; border-radius: 2px; background: var(--pale); box-shadow: inset 0 0 0 1.5px var(--own); }
+.bar.begun { background: var(--own); }
+.bar.ended { background: var(--cp-done); box-shadow: inset 0 0 0 1.5px var(--cp-line); }
+.over { top: calc(50% - 1.5px); height: 0; border-top: 3px dashed var(--cp-ink); box-shadow: none; }
+.today { top: -6px; bottom: -6px; border-left: 2px solid var(--cp-ink); }
+.months { min-height: 38px; font-size: 12px; color: var(--cp-dim); }
+.months i { bottom: 0; }
+.months .today { top: 18px; }
+.months b { top: 0; transform: translateX(-50%); color: var(--cp-ink); white-space: nowrap; }
 .board section ul { margin: 0 -6px; }
 .stage { min-height: 40px; padding: 5px 6px; border-radius: 4px; overflow-wrap: anywhere; }
 [data-of-stage] + li { border-top: 1px solid var(--cp-done); }
 .stage[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cp-ink); }
-.stage[data-off] b { font-weight: 500; color: var(--cp-dim); }
+.board [data-off] b { font-weight: 500; color: var(--cp-dim); }
 .stage b { font-size: 15px; font-weight: 600; }
-.stage small { display: block; }
 .cells, .ratio { display: flex; flex-wrap: wrap; gap: 3px; }
 .cells .cell { width: var(--cell); height: 16px; }
 .ratio .cell { flex: 1 1 0; min-width: 40px; height: 20px; padding-left: 20px; font-size: 12px; font-weight: 700; line-height: 20px; }
 .ratio .cell::after { left: 7px; }
 .ratio .doing { color: var(--cp-on-task); }
 .ratio .blocked { color: var(--cp-panel); background-size: 11px 25%; background-position: 5px 50%; }
-.none { font-size: 13px; color: var(--cp-dim); }
+.none { color: var(--cp-dim); }
 .narrow :is(.cells, .ratio, .none) { grid-area: 2 / 2 / 3 / -1; }
+.narrow .dated :is(.cells, .ratio, .none) { grid-column-end: 3; }
+.narrow .stage .track { grid-area: 2 / 3 / 3 / -1; }
+.now > p { margin-top: 8px; font-size: 19px; font-weight: 600; }
+.below { display: grid; gap: 0 26px; margin-top: 18px; }
+.below h2 { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
+.wide .below { grid-template-columns: minmax(0, 1fr) 306px; }
+.wide .now:last-child { grid-column: 1 / -1; }
+.groups { display: grid; gap: 0 26px; }
+.wide .groups { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.narrow .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.narrow .broad { grid-column: 1 / -1; }
+.narrow .broad ul { columns: 2; column-gap: 26px; }
+.narrow .decide { margin-top: 18px; }
+.entry, .brief { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; align-items: start; width: 100%; padding: 4px 6px; border-radius: 4px; }
+.brief { align-items: center; padding: 2px 0; }
+.groups li { break-inside: avoid; }
+.entry b { font-size: 15px; line-height: 1.25; font-weight: 400; }
+:is([data-group="doing"], [data-group="blocked"]) .entry:not([data-off]) b { font-weight: 700; }
+.entry b, .why, .question > * { display: block; }
+[data-item] .mark::after { left: 11px; }
+.question { padding: 7px 6px; border-bottom: 1px solid var(--cp-done); }
+.board details summary { margin: 5px 0; font-size: 13px; }
 @media (max-width: 619px) {
   .stage { grid-template-columns: 40px minmax(0, 1fr); }
   .stage .count { grid-area: 3 / 2; }
+  .dated .stage { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .dated .stage .name, .narrow .dated :is(.cells, .ratio, .stage > .none) { grid-column: 2 / -1; }
+  .dated .stage .dates { grid-area: 3 / 3; }
+  .narrow .dated .stage .track { grid-area: 4 / 1 / 5 / -1; }
+  .dated .scale { display: block; }
+  .narrow .groups { grid-template-columns: minmax(0, 1fr); }
+  .narrow .broad ul { columns: auto; }
+  .ask, .ask p { flex-wrap: wrap; }
+  .narrow .ask p b { flex: 1 1 100%; }
 }
 .detail { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; padding: 8px 6px 14px 58px; }
 .detail button { width: 200px; border-radius: 4px; }
@@ -258,7 +427,6 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .detail li { display: flex; gap: 9px; padding: 3px 0; }
 .detail li .cell { margin-top: 2px; }
 .detail li b { font-weight: 500; }
-.detail small { display: block; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .source { margin-top: 14px; font-size: 12px; color: var(--cp-dim); }
 `;

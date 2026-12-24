@@ -259,6 +259,11 @@ export class El {
     const hides = this.doc.rules.some((r) => r.value === "none" && this.matches(r.selector));
     return !(hides && won(this.doc.rules, this, "display") === "none") && (this.parentNode ? this.parentNode.shown : this === this.doc.documentElement);
   }
+  // The text of what is shown.
+  get seenText(): string {
+    if (this.name === "#text") return this.own;
+    return this.shown ? this.own + this.childNodes.map((c) => c.seenText).join("") : "";
+  }
   getClientRects() {
     return this.shown ? [this.getBoundingClientRect()] : [];
   }
@@ -274,7 +279,7 @@ export class El {
     this.doc.focused.push({ el: this, preventScroll: options?.preventScroll === true });
   }
   scrollIntoView(options: unknown) {
-    this.doc.scrolls.push({ part: this.getAttribute("data-part"), stage: this.closest("[data-of-stage]")?.getAttribute("data-of-stage") ?? undefined, options });
+    this.doc.scrolls.push({ part: this.getAttribute("data-part"), stage: this.closest("[data-of-stage]")?.getAttribute("data-of-stage") ?? undefined, group: this.getAttribute("data-group") ?? (this.matches(".decide") ? "decide" : undefined), options });
   }
   getBoundingClientRect() {
     // What is not shown has no size and no place.
@@ -331,7 +336,7 @@ export class FakeDocument {
   byId = new Map<string, El>();
   listeners = new Map<string, ((event: unknown) => void)[]>();
   // Each call of scrollIntoView, and each focus given.
-  scrolls: { part: string | null; stage?: string; options: unknown }[] = [];
+  scrolls: { part: string | null; stage?: string; group?: string; options: unknown }[] = [];
   // How far the page is scrolled.
   scrolled = () => 0;
   // Whether the focus was moved with the keyboard: then it is seen.
@@ -599,6 +604,15 @@ function boxOf(el: El): { x: number; y: number; w: number; h: number } {
     const before = row.parentNode!.children.slice(0, row.parentNode!.children.indexOf(row));
     const board = row.closest(".board")!;
     return { x: 18, y: 200 + before.reduce((sum, r) => sum + high(r), 0) - board.scrollTop - el.doc.scrolled(), w: 1000, h: el === row ? high(row) : 40 };
+  }
+  // Under them the groups, side by side, and what is to be decided: at their
+  // right in a wide window, else 400 lower.
+  const under = el.closest("[data-group], .decide");
+  if (under) {
+    const board = under.closest(".board")!;
+    const rows = board.querySelectorAll("[data-of-stage]").reduce((sum, r) => sum + 40 + 20 * r.querySelectorAll("li").length, 0);
+    const lower = under.matches(".decide") && !el.closest("#app")!.matches(".wide") ? 400 : 0;
+    return { x: 18, y: 240 + rows + lower - board.scrollTop - el.doc.scrolled(), w: 200, h: 200 };
   }
   const map = el.closest('[data-role="map"]');
   if (!map || el === map) return { x: 0, y: el.doc.topOf(el), w: 0, h: 0 };

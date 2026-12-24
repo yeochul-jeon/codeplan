@@ -280,7 +280,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
       state === "done" && el("path", { class: "check", d: "M6.5 8.3l3 3 6-6.5" }));
 
   const keys = (e) => {
-${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[data-of-stage="' + row.getAttribute("data-of-stage") + '"] button';\n`)}    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"${also(', "open"')}]) {
+${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[data-of-stage="' + row.getAttribute("data-of-stage") + '"] button';\n`)}    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"${also(', "open", "item", "jump"')}]) {
       const value = e.getAttribute("data-" + k);
       if (value) return "button[data-" + k + '="' + value + '"]';
     }
@@ -345,7 +345,7 @@ ${also(BOARD)}
     const main = el("main", null, apart(slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, apart(counts))));
     const aside = el("aside");
     app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
-    app.replaceChildren(...apart(main, aside${also(", ...board()")}));
+    app.replaceChildren(...apart(main, aside${also(", ...board(open)")}));
 ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow ? 32 : 34);
 
     let rest = [];
@@ -529,7 +529,7 @@ ${also('    if (chosen.kind !== "scenario") body.push(list("", "Stages", stagesO
     if (kind === "task" && thing.status === "done") app.querySelector('[data-list="done"]').setAttribute("open", "");
     const pane = app.querySelector(".pane");
     pane.replaceChildren(...(kind ? [info(open)] : []));
-${also("    mark();\n")}    keepFree();
+${also("    light();\n")}    keepFree();
   }
   function keepFree() {
     const pane = app.querySelector(".info");
