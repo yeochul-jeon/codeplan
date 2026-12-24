@@ -81,7 +81,7 @@ describe("the row of buttons", () => {
     ["the latest end, in another year", progressOf([stage("s", ["todo"], { start: "2026-11-02", end: "2027-01-05" }), stage("r", ["blocked"], { start: "2026-11-02", end: "2026-12-31" })]), "1 item blocked 0 of 2 items done Planned end Jan 5, 2027"],
     ["thousands", progressOf([stage("s", Array.from({ length: 2400 }, (_, i) => (i < 1200 ? "done" : "doing")))]), "1,200 items doing 1,200 of 2,400 items done"],
   ])("the short summary: %s", (_name, progress, want) => {
-    expect(said(open("", WIDE, { ...MADE, progress }))).toBe(want);
+    expect(said(open("", WIDE, { ...MADE, progress })).replaceAll("\u00a0", " ")).toBe(want);
   });
 
   test("the summary is the same whatever is chosen, and is not on the board", () => {

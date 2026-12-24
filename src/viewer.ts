@@ -328,7 +328,7 @@ ${also(BOARD)}
       : [
         el("span", "tasks", apart(doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task")))),
         el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
-        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))${also(', tasks.some((t) => t.stuck && t.marks.length) && el("span", "key", el("i", "cell blocked"), "stuck")')})),
+        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))${also(', tasks.some((t) => t.stuck && t.marks.length) && el("span", "key", el("span", null, el("i", "cell blocked"), "stuck"))')})),
       ]));
 
     const away = tasks.filter((t) => t.number && !t.marks.length);
@@ -599,7 +599,7 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) kept(draw);
-    }, 150);
+${also("      else relift();\n")}    }, 150);
   });
   window.addEventListener("hashchange", () => {
     const { kind, id, step } = chosen;

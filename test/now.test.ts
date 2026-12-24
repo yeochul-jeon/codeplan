@@ -127,9 +127,16 @@ describe("the dates", () => {
     expect(v.all(".stage .today").map((e) => e.getAttribute("style"))).toEqual(Array(5).fill(`left:${share(9)}`));
     expect(v.all("[data-of-stage]").map((r) => texts(r, ".dates")[0])).toEqual(["Nov 7 – Nov 8", "Nov 9 – Nov 26", "Nov 27 – Nov 27", "", "Nov 7 – Nov 13 Late"]);
     expect(texts(row(v, "s4"), ".track")).toEqual(["No dates"]);
-    expect(["s1", "s4", "s5"].map((id) => label(v, id))).toEqual(["Stage s1. Not linked to the map. 1 of 1 done. Nov 7 – Nov 8", "Stage s4. Not linked to the map. 0 of 1 done. No dates", "Stage s5. Not linked to the map. 0 of 1 done. 1 blocked. Nov 7 – Nov 13. Late"]);
+    expect(["s1", "s4", "s5"].map((id) => clean(label(v, id)!))).toEqual(["Stage s1. Not linked to the map. 1 of 1 done. Nov 7 – Nov 8", "Stage s4. Not linked to the map. 0 of 1 done. No dates", "Stage s5. Not linked to the map. 0 of 1 done. 1 blocked. Nov 7 – Nov 13. Late"]);
     expect(texts(v.one(".scale"), ".months b")).toEqual(["Today, Nov 16"]);
     expect(v.one(".board").className).toContain("dated");
+  });
+
+  test("a line breaks after the dash of two dates, and not in a date", () => {
+    const v = open({ stages: [stage("s", [item("a", "doing")], dates("2026-11-11", "2027-02-12"))], questions: [{ id: "q", text: "Q", by: "2027-01-05" }] });
+    expect(v.one(".dates").textContent).toBe("Nov\u00a011\u00a0– Feb\u00a012,\u00a02027");
+    expect(v.one(".figures .rest").textContent).toContain("Planned end Feb\u00a012,\u00a02027");
+    expect([v.one(".months b").textContent, v.one(".question .asked").textContent]).toEqual(["Today, Nov\u00a016", "by Jan\u00a05,\u00a02027"]);
   });
 
   test("today is in the scale when it is before or after all bars", () => {
@@ -322,6 +329,36 @@ describe("the names beside the figures", () => {
       w.resize(TALL.width, TALL.height);
       w.wait(150);
       expect([lifted(w), asked(w)]).toEqual([[], []]);
+    }
+  });
+
+  test("are worked out again in a narrow window when its height changes by more than 120", () => {
+    for (const width of [700, 320]) {
+      const v = open(FILE, { size: { width, height: 320 } });
+      const to = (height: number) => {
+        v.resize(width, height);
+        v.wait(150);
+        return [lifted(v).length, asked(v).length];
+      };
+      const sheet = v.one(".board");
+      const box = v.one("main .map");
+      v.scroll.y = 90;
+      // The bar of a browser on a phone that goes away moves nothing.
+      expect(to(440)).toEqual([4, 1]);
+      v.one('.figures [data-item="d1"]').focus();
+      expect(to(3000)).toEqual([0, 0]);
+      expect(v.doc.activeElement).toBe(v.one('[data-group="doing"] [data-item="d1"]'));
+      // The page is not drawn again: the map would get another height.
+      expect([v.one(".board") === sheet, v.one("main .map") === box, v.scroll.y]).toEqual([true, true, 90]);
+      expect(to(320)).toEqual([4, 1]);
+      v.one('.figures [data-jump="decide"]').focus();
+      to(3000);
+      expect(v.doc.activeElement).toBe(v.one(".decide"));
+      // While the map is seen, the names wait for the board.
+      v.doc.body.querySelector('[data-view="map"]')!.click();
+      to(320);
+      v.doc.body.querySelector('[data-view="board"]')!.click();
+      expect([lifted(v).length, asked(v).length]).toEqual([4, 1]);
     }
   });
 

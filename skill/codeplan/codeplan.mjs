@@ -1686,6 +1686,7 @@ var BOARD = `
   let fresh;
   let opener;
   let like = "";
+  let tall = 0;
   const downs = {};
   const { source, questions = [] } = data.progress;
   const clock = new Date();
@@ -1736,7 +1737,7 @@ var BOARD = `
   }
   things.stage = by(stages.filter((s) => !s.task));
   const total = tally(items);
-  const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + " " + +day.slice(8) + (day.slice(0, 4) === today.slice(0, 4) ? "" : ", " + day.slice(0, 4));
+  const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + "\\u00a0" + +day.slice(8) + (day.slice(0, 4) === today.slice(0, 4) ? "" : ",\\u00a0" + day.slice(0, 4));
   const last = stages.filter((s) => s.end && !s.ended).map((s) => s.end).sort().pop();
   const cell = (status, more, ...kids) => el("i", { class: "cell " + status, ...more }, kids);
   const figure = (k) => [k !== "waiting" && cell(k), counted(total[k], "item"), " " + k];
@@ -1855,7 +1856,7 @@ var BOARD = `
     const place = !s.task ? "Not linked to the map" : s.t.marks.length ? where(s.t) : "No place on the map";
     const more = some(n, "doing", "blocked", "waiting").join(", ");
     const cells = fits(n.all);
-    const dates = s.end ? dated(s.start) + " \u2013 " + dated(s.end) : "";
+    const dates = s.end ? dated(s.start) + "\\u00a0\u2013 " + dated(s.end) : "";
     return el("li", { "data-of-stage": s.id, "data-colour": hue(s), class: s.ended ? "ended" : null },
       el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates"), s.late].filter((x) => x).join(". ") }, apart(
         mark(s, 40, s.ended ? 20 : 28, 19),
@@ -1929,13 +1930,23 @@ var BOARD = `
   }
   function lift() {
     fresh = false;
+    tall = innerHeight;
     const sheet = app.querySelector(".board");
+    for (const name of ["far", "asks"]) sheet.classList.toggle(name, false);
     const down = innerWidth < 1366 ? scrollY : sheet.scrollTop;
     // Twice, because what one adds can push the other out.
     for (const [name, to] of [["far", "[data-group]"], ["asks", ".decide"], ["far", "[data-group]"]]) {
       const e = sheet.querySelector(to);
       if (e && e.getBoundingClientRect().top + down + Math.min(120, e.offsetHeight) > innerHeight) sheet.classList.toggle(name, true);
     }
+  }
+  function relift() {
+    if (Math.abs(innerHeight - tall) <= 120) return;
+    fresh = true;
+    if (view === "map") return;
+    const had = document.activeElement;
+    lift();
+    if (had !== document.body && !shown(had)) focusOn([...app.querySelectorAll(keys(had)), app.querySelector(".decide")].find(shown));
   }
   function light() {
     const { kind, id } = chosen;
@@ -1985,8 +1996,11 @@ var BOARD_STYLE = `
 .badge { position: relative; }
 .badge .stop { right: -4px; top: -4px; width: 12px; height: 12px; }
 .head .stop { right: -2px; }
-.states:has(.key) { flex-wrap: wrap; align-items: baseline; max-height: 26px; overflow: hidden; }
-@media (max-width: 481px) { .states:has(.key) { max-height: 50px; } }
+.states:has(.key) { align-items: baseline; min-width: 0; }
+.key { display: flex; flex-wrap: wrap; align-content: start; min-width: 0; height: 24px; margin-left: -16px; overflow: hidden; }
+.key::before { content: "\\200b"; }
+.key span { margin-left: 16px; }
+.info .head button { white-space: nowrap; }
 .cell.done { background: var(--cp-done); }
 .cell.done::after, .mark.ended::after { content: ""; position: absolute; inset: 0 0 3px; margin: auto; width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
 .cells .cell::after { width: min(6px, calc(var(--cell) * .42)); height: min(9px, calc(var(--cell) * .7)); }
@@ -2024,7 +2038,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .asked, .dates, .why, .none { font-size: 13px; }
 .stage, .scale { display: grid; grid-template-columns: 40px minmax(0, 1fr) 170px; gap: 4px 12px; align-items: center; width: 100%; }
 .wide :is(.stage, .scale) { grid-template-columns: 40px minmax(0, 1fr) var(--cells) 170px; }
-.dated :is(.stage, .scale) { grid-template-columns: 40px 44% minmax(0, 1fr) auto; }
+.dated :is(.stage, .scale) { grid-template-columns: 40px 44% minmax(90px, 1fr) auto; }
 .wide .dated :is(.stage, .scale) { grid-template-columns: 40px minmax(0, 1fr) var(--cells) 170px 120px minmax(0, 1.25fr); }
 .scale { align-items: end; padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
 .scale h2 { grid-column: span 2; }
@@ -2033,6 +2047,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .legend { grid-column: 1 / -1; }
 .narrow .dated .legend { grid-area: 2 / 1 / 3 / 3; }
 .narrow .months { grid-area: 1 / 3 / 3 / -1; }
+.dates { overflow-wrap: normal; }
 .dates .tag { display: table; }
 .track { position: relative; align-self: stretch; display: flex; align-items: center; min-height: 20px; }
 .track .none { position: relative; padding-right: 8px; background: var(--cp-panel); }
@@ -2044,7 +2059,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .today { top: -6px; bottom: -6px; border-left: 2px solid var(--cp-ink); }
 .months { align-self: end; height: 20px; font-size: 12px; color: var(--cp-dim); }
 .months i { bottom: 0; }
-.months .today { top: 18px; }
+.months .today { top: auto; bottom: -7px; height: 9px; }
 .months b { bottom: 17px; transform: translateX(-50%); color: var(--cp-ink); white-space: nowrap; }
 .stage { min-height: 40px; width: calc(100% + 12px); margin: 0 -6px; padding: 3px 6px; border-radius: 4px; overflow-wrap: anywhere; }
 .ended .stage { min-height: 28px; padding: 1px 6px; }
@@ -2078,7 +2093,8 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .broad ul { columns: 2; column-gap: 26px; }
 .narrow .decide { margin-top: 16px; }
 .entry, .brief { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; align-items: start; width: 100%; padding: 4px 0; border-radius: 4px; }
-.brief { align-items: center; padding: 2px 0; }
+.brief { align-items: center; gap: 8px; padding: 2px 0; }
+.brief b, .ask p b { font-size: 14px; }
 :is(.groups, .detail) li { break-inside: avoid; }
 .entry b { font-size: 15px; line-height: 1.2; font-weight: 500; }
 .question b { line-height: 1.25; }
@@ -2090,7 +2106,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 @media (max-width: 619px) {
   .stage { grid-template-columns: 40px minmax(0, 1fr); }
   .stage .count { grid-area: 3 / 2; }
-  .dated .stage { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .dated .stage { grid-template-columns: 40px minmax(90px, 1fr) auto; }
   .dated .stage .name, .narrow .dated :is(.cells, .ratio, .stage > .none) { grid-column: 2 / -1; }
   .dated .stage .dates { grid-area: 3 / 3; }
   .narrow .dated .stage .track { grid-area: 4 / 1 / 5 / -1; }
@@ -2408,7 +2424,7 @@ ${also(BOARD)}
       : [
         el("span", "tasks", apart(doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task")))),
         el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
-        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))${also(', tasks.some((t) => t.stuck && t.marks.length) && el("span", "key", el("i", "cell blocked"), "stuck")')})),
+        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))${also(', tasks.some((t) => t.stuck && t.marks.length) && el("span", "key", el("span", null, el("i", "cell blocked"), "stuck"))')})),
       ]));
 
     const away = tasks.filter((t) => t.number && !t.marks.length);
@@ -2679,7 +2695,7 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) kept(draw);
-    }, 150);
+${also("      else relift();\n")}    }, 150);
   });
   window.addEventListener("hashchange", () => {
     const { kind, id, step } = chosen;
