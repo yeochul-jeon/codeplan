@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { check, run } from "../src/cli.js";
 import { lines, makeRepo, tempDir, type Tree } from "./helpers.js";
 import { readBlock } from "./page-helpers.js";
-import { openViewer, type El, type Viewer } from "./viewer-dom.js";
+import { openViewer, type Viewer } from "./viewer-dom.js";
 
 const K: Tree = {
   "package.json": lines(1),
@@ -330,37 +330,44 @@ function pageOf(plan: unknown, tree: Tree = {}) {
   const text = readFileSync(file, "utf8");
   return { repo, file, text, ...readBlock(text) };
 }
-const layoutOf = (plan: unknown, tree: Tree = {}) => JSON.stringify(pageOf(plan, tree).block.layout);
+const placesOf = (plan: unknown, tree: Tree = {}) => openViewer(pageOf(plan, tree).file).places();
 
 describe("tasks in the page's data block", () => {
-  test("the block has the tasks before the layout, with the parts to mark and the files that are not there", () => {
+  test("the block has the tasks after the counts, with number, colour, marks and missing files, then the states and the zones", () => {
     const { block } = pageOf(T());
-    expect(Object.keys(block)).toEqual(["format", "plan", "measure", "orphans", "unwatched", "tasks", "layout"]);
-    expect(block.format).toBe(2);
+    expect(Object.keys(block)).toEqual(["format", "plan", "measure", "orphans", "unwatched", "tasks", "parts", "zones"]);
+    expect(block.format).toBe(3);
     expect(block.tasks).toEqual([
-      { id: "refund-flow", marks: ["shop", "refund"], missing: ["src/refund/give.ts"] },
-      { id: "login-limit", marks: ["auth"], missing: [] },
-      { id: "receipts", marks: [], missing: [] },
+      { id: "refund-flow", number: 1, colour: 1, marks: ["shop", "refund"], missing: ["src/refund/give.ts"] },
+      { id: "login-limit", number: null, colour: 2, marks: ["auth"], missing: [] },
+      { id: "receipts", number: 2, colour: null, marks: [], missing: [] },
     ]);
+    expect(block.parts).toEqual([{ id: "shop", state: "now" }, { id: "auth", state: "done" }, { id: "refund", state: "now" }]);
+    expect(block.zones).toEqual([{ name: "", lines: 9, parts: ["shop", "auth", "refund"] }]);
   });
 
-  test("tasks do not change the layout", () => {
-    const base = layoutOf(T());
+  // Sixteen tasks on four parts, enough for a part to be raised; how many of
+  // them are doing or done is all that changes.
+  test("the status and the name of a task move no part", () => {
+    const parts = ["shop", "auth", "refund"].map((id, i) => ({ id, name: ["Shop", "Auth", "Refund"][i], about: "", paths: [`src/${id}/**`] }));
+    const withStatus = (status: (i: number) => string, name = "Task") => ({
+      format: 1, name: "shopfront", about: "", parts,
+      tasks: Array.from({ length: 16 }, (_, i) => ({ id: `t${i}`, name: `${name} ${i}`, status: status(i), parts: i < 13 ? ["shop"] : i < 15 ? ["shop", "auth"] : [] })),
+    });
+    for (const [width, height] of [[1440, 900], [700, 900], [320, 700]] as const) {
+      const places = (plan: unknown) => {
+        const v = openViewer(pageOf(plan).file, "", new Map(), { width, height });
+        return { at: v.places(), high: v.one('[data-role="map"]').style.height, over: v.one('[data-role="headline"]').getAttribute("style") };
+      };
+      const want = places(withStatus(() => "todo"));
+      for (const n of [1, 2, 3, 5, 8, 16]) expect(places(withStatus((i) => (i < n ? "doing" : "todo"))), `${n} doing, ${width}`).toEqual(want);
+      for (const n of [3, 12, 15, 16]) expect(places(withStatus((i) => (i < n ? "done" : "todo"))), `${n} done, ${width}`).toEqual(want);
+      expect(places(withStatus((i) => ["done", "doing", "todo"][i % 3]!, "A much longer name for the task")), `names, ${width}`).toEqual(want);
+    }
+    // A plan without tasks has the parts, and no list of tasks.
     const without = pageOf(changed((p) => void delete (p as Plan).tasks));
-    expect(JSON.stringify(without.block.layout)).toBe(base);
     expect(without.block.tasks).toEqual([]);
-    expect(openViewer(without.file).doc.byId.get("tasks")!.children).toEqual([]);
-
-    expect(layoutOf(changed((p) => void (p.tasks[0]!.status = "done")))).toBe(base);
-    expect(
-      layoutOf(
-        changed((p) => {
-          p.tasks[0]!.parts = ["auth"];
-          p.tasks[0]!.makes = ["src/auth/login.ts", "lib/x.ts"];
-          p.tasks.reverse();
-        }),
-      ),
-    ).toBe(base);
+    expect(openViewer(without.file).all("[data-task], [data-list], [data-state], [data-number]")).toEqual([]);
   });
 
   test("a changed status makes the page outdated", () => {
@@ -379,6 +386,8 @@ describe("tasks in the page's data block", () => {
     const { block } = pageOf(changed((p) => void (p.tasks[0]!.makes as string[]).push("src/notify/mail.ts")));
     expect(block.tasks[0]).toEqual({
       id: "refund-flow",
+      number: 1,
+      colour: 1,
       marks: ["shop", "refund"],
       missing: ["src/notify/mail.ts", "src/refund/give.ts"],
     });
@@ -391,118 +400,96 @@ describe("tasks in the page's data block", () => {
   });
 });
 
-const pane = (v: Viewer) => v.doc.byId.get("tasks")!;
-const taskButton = (v: Viewer, id: string) => pane(v).all().find((e) => e.getAttribute("data-task") === id)!;
-const pressed = (v: Viewer) =>
-  pane(v)
-    .all()
-    .filter((e) => e.getAttribute("aria-pressed") === "true")
-    .map((e) => e.getAttribute("data-task"));
-const active = (v: Viewer) => v.plane.all().filter((e) => e.hasAttribute("data-active"));
-const activeRects = (v: Viewer) => {
-  expect(active(v).every((e) => e.name === "rect")).toBe(true);
-  return active(v).map((e) => e.getAttribute("data-id"));
-};
-// The text a reader sees in the pane: not what a hidden element holds.
-const visibleText = (el: El): string =>
-  el.hasAttribute("hidden") ? "" : [el.textContent, ...el.children.map(visibleText)].join(" ");
+const pressed = (v: Viewer) => v.state().pressed;
 
-describe("the task pane", () => {
-  test("the pane is after the drawing and before the scenario pane and the legend", () => {
-    const { text } = pageOf(T());
-    const places = ['id="plane"', 'id="tasks"', 'id="walk"', 'id="legend"'].map((id) => text.indexOf(id));
-    expect(places.every((at) => at > 0)).toBe(true);
-    expect([...places].sort((a, b) => a - b)).toEqual(places);
+describe("the lists of tasks", () => {
+  test("the page is the headline, the summary, the map and the counts, then the list beside them", () => {
+    const v = openViewer(pageOf(T()).file);
+    const [main, aside] = v.app.children;
+    expect(main!.children.map((e) => e.getAttribute("data-role"))).toEqual(["headline", "summary", "map", "counts"]);
+    expect(aside!.querySelectorAll("h1, h3, summary").map((e) => e.textContent)).toEqual(["shopfront", "1 to do", "1 done"]);
+    // In a narrow window the list is under the map, and the name over it.
+    const narrow = openViewer(pageOf(T()).file, "", new Map(), { width: 700, height: 900 });
+    expect(narrow.app.className).toBe("narrow tasked busy");
+    expect(narrow.app.children[0]!.querySelectorAll("h1")).toHaveLength(1);
+    expect(narrow.app.children[1]!.querySelectorAll("h1")).toHaveLength(0);
   });
 
-  test("a button for each task: todo and doing first, done in a closed group", () => {
+  test("a button for each task: doing in the headline, todo in the list, done in a closed group", () => {
     const v = openViewer(pageOf(T()).file);
-    const kids = pane(v).children;
-    expect(kids.slice(0, 3).map((e) => [e.name, e.getAttribute("data-task")])).toEqual([
-      ["button", "refund-flow"],
-      ["button", "receipts"],
-      ["details", null],
-    ]);
-    const group = kids[2]!;
+    const ids = (selector: string) => v.all(`${selector} [data-task]`).map((e) => e.getAttribute("data-task"));
+    expect(ids('[data-role="headline"]')).toEqual(["refund-flow"]);
+    expect(ids("aside")).toEqual(["receipts", "login-limit"]);
+    const group = v.one('details[data-list="done"]');
     expect(group.hasAttribute("open")).toBe(false);
-    expect(group.children.map((e) => [e.name, e.textContent || e.getAttribute("data-task")])).toEqual([
-      ["summary", "Done (1)"],
-      ["button", "login-limit"],
-    ]);
-    expect(v.walk.children).toEqual([]);
-    expect(pressed(v)).toEqual([]);
-    expect(activeRects(v)).toEqual([]);
+    expect(group.children.map((e) => [e.name, e.getAttribute("data-task") ?? e.textContent])).toEqual([["summary", "1 done"], ["button", "login-limit"]]);
+    expect(v.state()).toMatchObject({ pressed: [], active: [] });
+    // With nothing doing the list says so, and an empty group of done tasks stays.
+    const idle = openViewer(pageOf(changed((p) => p.tasks.forEach((t) => (t.status = "todo")))).file);
+    expect(idle.texts("aside h3")).toEqual(["0 doing", "3 to do"]);
+    expect(idle.texts("summary")).toEqual(["0 done"]);
   });
 
-  test("a row reads name, status, count and a bar, in that order; no count and bar for a task that makes no file", () => {
+  test("a row has the number, the name and the parts; a done task the name alone; the files are in the info pane", () => {
     const v = openViewer(pageOf(T()).file);
-    const row = (id: string) => taskButton(v, id).children.map((e) => (e.name === "svg" ? "<bar>" : e.textContent));
-    expect(row("refund-flow")).toEqual(["Refund flow", "doing", "1 of 2 files", "<bar>"]);
-    expect(row("login-limit")).toEqual(["login-limit", "done", "1 of 1 files", "<bar>"]);
-    expect(row("receipts")).toEqual(["Receipts", "todo"]);
-    // The bar: one box, and a filled length in proportion to the count.
-    const widths = (id: string) => taskButton(v, id).children.at(-1)!.children.map((e) => [e.name, e.getAttribute("class"), e.getAttribute("width")]);
-    expect(widths("refund-flow")).toEqual([["rect", "bar-line", "65"], ["rect", "bar-fill", "32"]]);
-    expect(widths("login-limit")).toEqual([["rect", "bar-line", "65"], ["rect", "bar-fill", "64"]]);
+    const row = (id: string) => {
+      const e = v.one(`.row[data-task="${id}"]`);
+      return [e.querySelectorAll("path").length > 0, e.querySelector("b")!.textContent, e.querySelector("small")?.textContent ?? null];
+    };
+    expect(row("refund-flow")).toEqual([true, "Refund flow", "Shop, Refund"]);
+    expect(row("receipts")).toEqual([true, "Receipts", "no place on the map"]);
+    expect(row("login-limit")).toEqual([false, "login-limit", null]);
+    const first = (id: string) => {
+      v.click(`.row[data-task="${id}"]`);
+      return v.one('[data-role="info"]').querySelectorAll("p").map((e) => e.textContent);
+    };
+    expect(first("refund-flow")).toEqual(["doing, 1 of 2 files"]);
+    expect(first("login-limit")).toEqual(["done, 1 of 1 file"]);
+    expect(first("receipts")).toEqual(["to do", "no place on the map"]);
   });
 
   test("choosing a task marks its parts, shows the files that are not there, and sets the fragment", () => {
     const v = openViewer(pageOf(T()).file);
-    expect(visibleText(pane(v))).not.toContain("src/refund/give.ts");
-    taskButton(v, "refund-flow").dispatch("click");
-    expect(activeRects(v)).toEqual(["shop", "refund"]);
-    expect(pressed(v)).toEqual(["refund-flow"]);
-    expect(visibleText(pane(v))).toContain("src/refund/give.ts");
-    expect(v.location.hash).toBe("#task=refund-flow");
-    expect(v.history.length).toBe(1);
+    const click = (id: string) => v.click(`.row[data-task="${id}"]`);
+    expect(v.app.textContent).not.toContain("src/refund/give.ts");
+    click("refund-flow");
+    expect(v.state()).toMatchObject({ active: ["refund", "shop"], rings: ["task shop", "task refund"], pressed: ["task refund-flow"], hash: "#task=refund-flow", history: 1 });
+    expect(v.app.textContent).toContain("1 file not there yetsrc/refund/give.ts");
 
-    taskButton(v, "refund-flow").dispatch("click");
-    expect(activeRects(v)).toEqual([]);
-    expect(pressed(v)).toEqual([]);
-    expect(visibleText(pane(v))).not.toContain("src/refund/give.ts");
-    expect(v.location.hash).toBe("");
+    click("refund-flow");
+    expect(v.state()).toMatchObject({ active: [], rings: [], pressed: [], hash: "" });
+    expect(v.app.textContent).not.toContain("src/refund/give.ts");
 
-    taskButton(v, "refund-flow").dispatch("click");
+    click("refund-flow");
     v.press("Escape");
-    expect(activeRects(v)).toEqual([]);
-    expect(pressed(v)).toEqual([]);
-    expect(v.location.hash).toBe("");
+    expect(v.state()).toMatchObject({ active: [], pressed: [], hash: "" });
 
     // Another task takes the place of the chosen one.
-    taskButton(v, "refund-flow").dispatch("click");
-    taskButton(v, "login-limit").dispatch("click");
-    expect(activeRects(v)).toEqual(["auth"]);
-    expect(pressed(v)).toEqual(["login-limit"]);
-    expect(visibleText(pane(v))).not.toContain("src/refund/give.ts");
+    click("refund-flow");
+    click("login-limit");
+    expect(v.state()).toMatchObject({ active: ["auth"], pressed: ["task login-limit"] });
+    expect(v.app.textContent).not.toContain("src/refund/give.ts");
   });
 
   test("the fragment chooses a task and opens the done group; an unknown id chooses nothing", () => {
     const { file } = pageOf(T());
     const v = openViewer(file, "#task=login-limit");
-    expect(pressed(v)).toEqual(["login-limit"]);
-    expect(activeRects(v)).toEqual(["auth"]);
-    expect(pane(v).children.find((e) => e.name === "details")!.hasAttribute("open")).toBe(true);
-    expect(v.location.hash).toBe("#task=login-limit");
-
-    const none = openViewer(file, "#task=nope");
-    expect(pressed(none)).toEqual([]);
-    expect(activeRects(none)).toEqual([]);
+    expect(v.state()).toMatchObject({ pressed: ["task login-limit"], active: ["auth"], hash: "#task=login-limit" });
+    expect(v.one('details[data-list="done"]').hasAttribute("open")).toBe(true);
+    expect(openViewer(file, "#task=nope").state()).toMatchObject({ pressed: [], active: [], hash: "#task=nope" });
 
     // A later unknown id leaves the chosen task; no fragment ends it.
     v.navigate("#task=nope");
-    expect(pressed(v)).toEqual(["login-limit"]);
+    expect(pressed(v)).toEqual(["task login-limit"]);
     v.navigate("#task=refund-flow");
-    expect(pressed(v)).toEqual(["refund-flow"]);
+    expect(pressed(v)).toEqual(["task refund-flow"]);
     v.navigate("");
-    expect(pressed(v)).toEqual([]);
-    expect(activeRects(v)).toEqual([]);
+    expect(v.state()).toMatchObject({ pressed: [], active: [] });
   });
 
-  test("the frame has no colour for a status and fills the bar with the dim text colour", () => {
+  test("the frame changes no letters of a status and has no attribute for the status of a task", () => {
     const { text } = pageOf(T());
-    expect(text).toMatch(/\.bar-fill \{ fill: var\(--cp-text-dim\);/);
-    expect(text).toMatch(/\.bar-line \{ fill: none; stroke: var\(--cp-control-line\);/);
-    expect(text).not.toMatch(/data-status|text-transform|letter-spacing/);
+    expect(text).not.toMatch(/data-status|text-transform/);
   });
 });
 
@@ -512,57 +499,47 @@ describe("a task and a scenario end each other", () => {
       p.scenarios = [{ id: "pay", name: "", steps: [{ at: "shop", does: "" }, { at: "auth", does: "" }] }];
       p.parts[0]!.uses = [{ to: "auth" }];
     });
+  const TASK = '.row[data-task="refund-flow"]';
 
-  test("the scenario pane is after the task pane", () => {
+  test("the scenarios are after the tasks in the list", () => {
     const v = openViewer(pageOf(WITH_SCENARIO()).file);
-    expect(pane(v).children.length).toBeGreaterThan(0);
-    expect(v.walk.children.length).toBeGreaterThan(0);
+    const kinds = v.all("aside button").flatMap((e) => ["data-task", "data-scenario"].filter((k) => e.hasAttribute(k)));
+    expect(kinds).toEqual(["data-task", "data-task", "data-scenario"]);
+    expect(v.texts("aside h3")).toEqual(["1 to do", "1 scenario"]);
   });
 
   test("choosing a scenario ends the chosen task", () => {
     const v = openViewer(pageOf(WITH_SCENARIO()).file);
-    taskButton(v, "refund-flow").dispatch("click");
-    v.choose(1);
-    expect(pressed(v)).toEqual([]);
-    expect(v.state().rects).toEqual(["shop"]);
-    expect(v.location.hash).toBe("#scenario=pay&step=1");
-    expect(visibleText(pane(v))).not.toContain("src/refund/give.ts");
+    v.click(TASK);
+    v.click('[data-scenario="pay"]');
+    expect(v.state()).toMatchObject({ pressed: ["scenario pay"], active: ["auth", "shop"], rings: ["step shop"], hash: "#scenario=pay&step=1" });
+    expect(v.app.textContent).not.toContain("src/refund/give.ts");
   });
 
   test("choosing a task ends the walk-through", () => {
     const v = openViewer(pageOf(WITH_SCENARIO()).file);
-    v.choose(1);
-    v.click("next");
-    expect(v.state().lines).toEqual(["shop->auth"]);
-    taskButton(v, "refund-flow").dispatch("click");
-    const state = v.state();
-    expect(state.selected).toBe(0);
-    expect(state.lines).toEqual([]);
-    expect(state.step).toBe("");
-    expect(state.rects).toEqual(["shop", "refund"]);
-    expect(state.hash).toBe("#task=refund-flow");
+    v.click('[data-scenario="pay"]');
+    v.click('[data-role="next"]');
+    expect(v.state().rings).toEqual(["step auth"]);
+    v.click(TASK);
+    const chosen = { step: "", pressed: ["task refund-flow"], active: ["refund", "shop"], hash: "#task=refund-flow", disabled: null };
+    expect(v.state()).toMatchObject(chosen);
     // The arrow keys now do nothing; Esc ends the task.
     v.press("ArrowRight");
-    expect(v.state().rects).toEqual(["shop", "refund"]);
+    expect(v.state()).toMatchObject(chosen);
     v.press("Escape");
-    expect(v.state().rects).toEqual([]);
+    expect(v.state().active).toEqual([]);
   });
 
   test("a fragment with a scenario key opens the scenario and does not look at the task key", () => {
     const { file } = pageOf(WITH_SCENARIO());
     const v = openViewer(file, "#scenario=pay&task=refund-flow");
     expect(v.state().step).toMatch(/^1\/2 /);
-    expect(pressed(v)).toEqual([]);
+    expect(pressed(v)).toEqual(["scenario pay"]);
 
     v.navigate("#task=receipts");
-    expect(v.state().selected).toBe(0);
-    expect(pressed(v)).toEqual(["receipts"]);
-    expect(active(v)).toEqual([]);
-    expect(v.location.hash).toBe("#task=receipts");
-
-    const unknown = openViewer(file, "#scenario=nope&task=refund-flow");
-    expect(pressed(unknown)).toEqual([]);
-    expect(unknown.state().selected).toBe(0);
+    expect(v.state()).toMatchObject({ pressed: ["task receipts"], active: [], hash: "#task=receipts" });
+    expect(openViewer(file, "#scenario=nope&task=refund-flow").state()).toMatchObject({ pressed: [], step: "" });
   });
 });
 

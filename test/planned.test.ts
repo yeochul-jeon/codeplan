@@ -3,11 +3,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { check, run } from "../src/cli.js";
-import { labelWidth } from "../src/layout.js";
 import { runDraft } from "./draft-helpers.js";
 import { lines, makeRepo, type Tree } from "./helpers.js";
 import { expectPage } from "./page-helpers.js";
-import { openViewer, type El } from "./viewer-dom.js";
+import { openViewer } from "./viewer-dom.js";
 
 // Three watched files, a test file and a README. Nothing under src/refund.
 const K: Tree = {
@@ -179,12 +178,7 @@ describe("planned parts in check", () => {
 });
 
 describe("planned parts on the page", () => {
-  const rect = (plane: El, id: string) => plane.all().find((e) => e.name === "rect" && e.getAttribute("data-id") === id)!;
-  // The label is the clipped svg drawn right after the rectangle.
-  const label = (plane: El, id: string) =>
-    plane.children[plane.children.indexOf(rect(plane, id)) + 1]!.children.map((t) => t.textContent);
-
-  test("the rectangle is marked, the third label line reads planned, and check passes", () => {
+  test("the box is marked, its line of counts reads planned, and check passes", () => {
     const repo = makeRepo({ ...K, [PLAN_FILE]: JSON.stringify(planWith(), null, 2) });
     expect(run(["update"], repo).code).toBe(0);
     const block = expectPage(repo, PAGE_FILE);
@@ -192,41 +186,20 @@ describe("planned parts on the page", () => {
     expect("planned" in block.plan.parts[0]!).toBe(false);
     expect("planned" in block.plan.parts[1]!).toBe(false);
 
-    const { plane } = openViewer(join(repo, PAGE_FILE));
-    expect(rect(plane, "refund").getAttribute("data-planned")).toBe("true");
-    expect(rect(plane, "shop").hasAttribute("data-planned")).toBe(false);
-    expect(rect(plane, "auth").hasAttribute("data-planned")).toBe(false);
-    expect(label(plane, "refund")).toEqual(["Refund", "0 lines", "planned"]);
-    expect(label(plane, "shop")).toEqual(["Shop", "5 lines", "2 files"]);
+    const v = openViewer(join(repo, PAGE_FILE));
+    const counts = (id: string) => v.card(id).querySelector(".counts")!.textContent;
+    expect(v.all("[data-planned]").map((e) => [e.getAttribute("data-part"), e.getAttribute("data-planned")])).toEqual([["refund", "true"]]);
+    expect([counts("refund"), counts("shop"), counts("auth")]).toEqual(["planned", "5 lines, 2 files", "4 lines, 1 file"]);
+    // The dashed line is around the planned part and no other.
+    expect(v.all(".dash").map((e) => e.getAttribute("data-of"))).toEqual(["refund"]);
+    expect(readFileSync(join(repo, PAGE_FILE), "utf8")).toMatch(/\.dash \{[^}]*stroke-dasharray: [0-9 ]+; \}/);
     expect(run(["check"], repo).code).toBe(0);
-
-    // The dashed border keeps the colour every part's border has.
-    const page = readFileSync(join(repo, PAGE_FILE), "utf8");
-    expect(page).toMatch(/\.part \{ fill: var\(--cp-part-fill\); stroke: var\(--cp-part-line\)/);
-    expect(page).toMatch(/\.part\[data-planned\] \{ stroke-dasharray: [0-9 ]+; \}/);
 
     writeFileSync(join(repo, PLAN_FILE), JSON.stringify(planWith((p) => (p.parts[2]!.planned = false)), null, 2));
     expect(run(["update"], repo).code).toBe(0);
-    const after = openViewer(join(repo, PAGE_FILE)).plane;
-    expect(rect(after, "refund").hasAttribute("data-planned")).toBe(false);
-    expect(label(after, "refund")).toEqual(["Refund", "0 lines", "0 files"]);
-  });
-
-  test("the label box is as wide as the word planned needs, not the file count", () => {
-    const part = { id: "p", name: "", zone: undefined, lines: 0, files: 10 };
-    expect(labelWidth({ ...part, planned: true })).toBe(7 * "planned".length + 12);
-    expect(labelWidth(part)).toBe(7 * "10 files".length + 12);
-  });
-
-  test("the written page uses that width for a planned part with more files than lines", () => {
-    const empty: Tree = {};
-    for (let i = 0; i < 10; i++) empty[`src/q/f${i}.ts`] = "";
-    const plan = planWith((p) => p.parts.push({ id: "q", name: "", about: "", paths: ["src/q/**"], planned: true }));
-    const repo = makeRepo({ ...K, ...empty, [PLAN_FILE]: JSON.stringify(plan, null, 2) });
-    expect(run(["update"], repo).code).toBe(0);
-    const block = expectPage(repo, PAGE_FILE);
-    expect(block.measure.parts[3]).toEqual({ id: "q", files: 10, lines: 0 });
-    expect(block.layout.parts[3]!.label.w).toBe(7 * "planned".length + 12);
+    const after = openViewer(join(repo, PAGE_FILE));
+    expect(after.all("[data-planned], .dash")).toEqual([]);
+    expect(after.card("refund").querySelector(".counts")!.textContent).toBe("0 lines, 0 files");
   });
 });
 

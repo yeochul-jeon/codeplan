@@ -13,6 +13,7 @@ import {
   treeState,
   type Block,
 } from "./page-helpers.js";
+import { openViewer } from "./viewer-dom.js";
 
 // The shared tree: four watched files and a test file.
 const K5: Record<string, Entry> = {
@@ -52,24 +53,15 @@ interface Expect {
   orphans?: string[];
   unwatched?: number;
   zones?: string[];
-  a?: Record<string, number>;
-  fixed?: Record<string, [w: number, h: number]>;
-  titles?: Record<string, number>;
-  // Externals with their label width a, edges and connectors, in order.
-  externals?: [id: string, a: number][];
-  edges?: [from: string, to: string][];
-  connectors?: [scenario: string, step: number][];
   more?: (block: Block) => void;
 }
 
-const B: Required<Omit<Expect, "more" | "externals" | "edges" | "connectors">> = {
+const B: Required<Omit<Expect, "more">> = {
   parts: { cart: [2, 5], pay: [1, 4], admin: [1, 6] },
   orphans: [],
   unwatched: 0,
-  zones: ["store"],
-  a: { cart: 61, pay: 61, admin: 61 },
-  fixed: { cart: [61, 56], pay: [61, 56], admin: [61, 56] },
-  titles: { store: 47 },
+  // In the order of the map; the parts without a zone are "".
+  zones: ["store", ""],
 };
 
 type Step =
@@ -77,10 +69,8 @@ type Step =
       update: 0 | 1 | 2;
       page: "new" | "rewrite" | "same" | "absent" | "untouched";
       block?: Expect;
-      sameLayout?: boolean;
-      // The sizes of the part rectangles equal the previous update's (lines
-      // can move the parts and widen the frames).
-      sameSizes?: boolean;
+      // Every part is where it was after the previous update.
+      samePlaces?: boolean;
       // The written page equals the page after this earlier step (1-based).
       sameAs?: number;
     }
@@ -118,17 +108,7 @@ function expectBlock(block: Block, e: Expect): void {
   expect(block.measure.parts.map((p) => p.id)).toEqual(Object.keys(x.parts));
   expect(block.orphans).toEqual(x.orphans);
   expect(block.unwatched).toBe(x.unwatched);
-  expect(block.layout.zones.map((z) => z.name)).toEqual(x.zones);
-  expect(Object.fromEntries(block.layout.parts.map((p) => [p.id, p.label.w]))).toEqual(x.a);
-  for (const p of block.layout.parts) expect(p.label.h, p.id).toBe(p.label.wrap ? 72 : 56);
-  for (const [id, size] of Object.entries(x.fixed)) {
-    const p = block.layout.parts.find((q) => q.id === id)!;
-    expect([p.w, p.h], id).toEqual(size);
-  }
-  expect(Object.fromEntries(block.layout.zones.map((z) => [z.name, z.title.w]))).toEqual(x.titles);
-  if (e.externals) expect(block.layout.externals.map((p) => [p.id, p.w])).toEqual(e.externals);
-  if (e.edges) expect(block.layout.edges.map((p) => [p.from, p.to])).toEqual(e.edges);
-  if (e.connectors) expect(block.layout.connectors.map((p) => [p.scenario, p.step])).toEqual(e.connectors);
+  expect(block.zones.map((z) => z.name)).toEqual(x.zones);
   e.more?.(block);
 }
 
@@ -149,7 +129,7 @@ function runCase(c: Case): void {
   mkdirSync(join(repo, "docs/codeplan"), { recursive: true });
   const page = join(repo, pagePath);
   const written: string[] = [];
-  let lastLayout: unknown = null;
+  let lastPlaces: unknown = null;
 
   c.steps.forEach((step, i) => {
     const label = `step ${i + 1}`;
@@ -189,14 +169,10 @@ function runCase(c: Case): void {
       expect(after.bytes!.startsWith(MARK)).toBe(true);
       const block = expectPage(repo, pagePath);
       if (step.block) expectBlock(block, step.block);
-      if (step.sameLayout) expect(block.layout).toEqual(lastLayout);
-      if (step.sameSizes) {
-        const sizes = (l: Block["layout"]) => l.parts.map((p) => [p.id, p.w, p.h, p.label.w, p.label.h]);
-        expect(sizes(block.layout)).toEqual(sizes(lastLayout as Block["layout"]));
-        expect(block.layout.zones.map((z) => z.name)).toEqual((lastLayout as Block["layout"]).zones.map((z) => z.name));
-      }
+      const places = openViewer(page).places();
+      if (step.samePlaces) expect(places).toEqual(lastPlaces);
       if (step.sameAs !== undefined) expect(after.bytes).toBe(written[step.sameAs - 1]);
-      lastLayout = block.layout;
+      lastPlaces = places;
       // Again at once: nothing to write. From a copy elsewhere: the same bytes.
       agePlace(page);
       const again = placeState(page);
@@ -229,15 +205,13 @@ const CASES: Case[] = [
         page: "rewrite",
         block: {
           parts: { cart: [2, 11], pay: [1, 4], admin: [1, 6] },
-          a: { cart: 68, pay: 61, admin: 61 },
-          fixed: { cart: [68, 56], pay: [61, 56], admin: [61, 56] },
         },
       },
       { check: 0 },
     ],
   },
   {
-    name: "one text field of the plan changes; the layout stays",
+    name: "one text field of the plan changes; every part stays",
     steps: [
       { update: 0, page: "new", block: {} },
       { act: setPlan(plan([CART, PAY.replace('"결제"', '"카드 결제"'), ADMIN])) },
@@ -245,7 +219,7 @@ const CASES: Case[] = [
       {
         update: 0,
         page: "rewrite",
-        sameLayout: true,
+        samePlaces: true,
         block: { more: (b) => expect((b.plan.parts[1] as unknown as { about: string }).about).toBe("카드 결제") },
       },
       { check: 0 },
@@ -265,8 +239,6 @@ const CASES: Case[] = [
         page: "rewrite",
         block: {
           parts: { cart: [2, 5], pay: [1, 4], admin: [1, 6], promo: [1, 1] },
-          a: { cart: 61, pay: 61, admin: 61, promo: 61 },
-          fixed: { cart: [61, 56], pay: [61, 56], admin: [61, 56], promo: [61, 56] },
         },
       },
       { check: 0 },
@@ -281,7 +253,7 @@ const CASES: Case[] = [
       {
         update: 0,
         page: "new",
-        block: { unwatched: 1, more: (b) => expect(b.layout.externals.map((x) => [x.id, x.w])).toEqual([["bank", 68]]) },
+        block: { unwatched: 1, more: (b) => expect(b.plan.externals).toEqual([{ id: "bank", name: "Bank", about: "은행" }]) },
       },
       { check: 1 },
     ],
@@ -505,7 +477,7 @@ const CASES: Case[] = [
       {
         update: 0,
         page: "rewrite",
-        sameSizes: true,
+        samePlaces: true,
         block: {
           more: (b) => expect(Object.keys(b.plan)).toEqual(["note", "name", "format", "parts", "about", "externals", "scenarios"]),
         },
@@ -535,53 +507,7 @@ const CASES: Case[] = [
     ],
   },
 
-  // ---- the plane layout ----
-  {
-    name: "label widths",
-    tree: {
-      "package.json": lines(1),
-      "src/orders/list.ts": lines(8),
-      "src/refund/a.ts": lines(12),
-      "src/misc/m.ts": lines(3),
-      "src/big/core.ts": lines(1234),
-      "src/jamo/j.ts": lines(2),
-      "src/emoji/e.ts": lines(2),
-    },
-    plan: JSON.stringify({
-      format: 1,
-      name: "labels",
-      about: "",
-      parts: [
-        { id: "orders", name: "Order history and refund processing service", about: "", paths: ["src/orders/**"] },
-        { id: "refund", name: "결제와 환불", about: "", paths: ["src/refund/**"] },
-        { id: "misc", name: "", about: "", paths: ["src/misc/**"] },
-        { id: "big", name: "Io", about: "", paths: ["src/big/**"] },
-        { id: "jamo", name: "ᄀᄀᄀᄀᄀჿჿჿჿჿ", about: "", paths: ["src/jamo/**"] },
-        { id: "emoji", name: "\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}", about: "", paths: ["src/emoji/**"] },
-      ],
-    }),
-    steps: [
-      {
-        update: 0,
-        page: "new",
-        block: {
-          parts: { orders: [1, 8], refund: [1, 12], misc: [1, 3], big: [1, 1234], jamo: [1, 2], emoji: [1, 2] },
-          zones: [],
-          a: { orders: 240, refund: 84, misc: 61, big: 82, jamo: 112, emoji: 77 },
-          fixed: { orders: [240, 72], refund: [84, 56], misc: [61, 56], jamo: [112, 56], emoji: [77, 56] },
-          titles: {},
-          more: (b) => {
-            // The one name wider than 228 takes two lines.
-            expect(b.layout.parts.map((p) => p.label.wrap ?? null)).toEqual([["Order history and refund", "processing service"], null, null, null, null, null]);
-            const big = b.layout.parts.find((p) => p.id === "big")!;
-            const area = big.w * big.h;
-            expect(area ** 2 >= 197440000 && area ** 2 <= 308500000).toBe(true);
-          },
-        },
-      },
-      { check: 0 },
-    ],
-  },
+  // ---- parts and zones ----
   {
     name: "a part with zero lines and a part with no files",
     more: { "src/blank/empty.ts": "" },
@@ -596,15 +522,13 @@ const CASES: Case[] = [
         page: "new",
         block: {
           parts: { cart: [2, 5], pay: [1, 4], admin: [1, 6], blank: [1, 0], ghost: [0, 0] },
-          a: { cart: 61, pay: 61, admin: 61, blank: 61, ghost: 61 },
-          fixed: { cart: [61, 56], pay: [61, 56], admin: [61, 56], blank: [61, 56], ghost: [61, 56] },
         },
       },
       { check: 1 },
     ],
   },
   {
-    name: "zone frames and titles",
+    name: "zones, the largest first",
     tree: {
       "package.json": lines(1),
       "src/edge/e.ts": lines(2),
@@ -635,10 +559,7 @@ const CASES: Case[] = [
         page: "new",
         block: {
           parts: { edge: [1, 2], gate: [1, 3], vault: [1, 4], ui: [1, 5], card: [1, 6], log: [1, 7], tool: [1, 8] },
-          zones: ["a-very-long-zone-name-that-goes-past-the-title-cap", "core", "front", "결제영역"],
-          a: { edge: 61, gate: 61, vault: 61, ui: 61, card: 61, log: 61, tool: 61 },
-          fixed: { edge: [61, 56], gate: [61, 56], vault: [61, 56], ui: [61, 56], card: [61, 56], log: [61, 56], tool: [61, 56] },
-          titles: { "a-very-long-zone-name-that-goes-past-the-title-cap": 240, core: 40, front: 47, 결제영역: 64 },
+          zones: ["", "core", "결제영역", "front", "a-very-long-zone-name-that-goes-past-the-title-cap"],
         },
       },
       { check: 0 },
@@ -651,13 +572,13 @@ const CASES: Case[] = [
       {
         update: 0,
         page: "new",
-        block: { parts: { all: [4, 15] }, zones: ["solo"], a: { all: 68 }, fixed: { all: [68, 56] }, titles: { solo: 40 } },
+        block: { parts: { all: [4, 15] }, zones: ["solo"] },
       },
       { check: 0 },
     ],
   },
   {
-    name: "a plan with no parts: a 1 by 1 canvas",
+    name: "a plan with no parts",
     plan: JSON.stringify({ format: 1, name: "empty", about: "", parts: [] }),
     steps: [
       {
@@ -667,10 +588,7 @@ const CASES: Case[] = [
           parts: {},
           orphans: ["src/admin/panel.ts", "src/cart/add.ts", "src/cart/total.ts", "src/pay/charge.ts"],
           zones: [],
-          a: {},
-          fixed: {},
-          titles: {},
-          more: (b) => expect([b.layout.width, b.layout.height, b.measure.files, b.measure.lines]).toEqual([1, 1, 0, 0]),
+          more: (b) => expect([b.measure.files, b.measure.lines]).toEqual([0, 0]),
         },
       },
       { check: 1 },
@@ -680,8 +598,6 @@ const CASES: Case[] = [
     const tree: Record<string, Entry> = { "package.json": lines(1) };
     const parts: unknown[] = [];
     const expected: Record<string, [number, number]> = {};
-    const a: Record<string, number> = {};
-    const fixed: Record<string, [number, number]> = {};
     for (let i = 0; i < 60; i++) {
       const id = `m${String(i).padStart(2, "0")}`;
       const n = ((37 * i) % 150) + 1;
@@ -689,8 +605,6 @@ const CASES: Case[] = [
       const zone = ["alpha", "beta", "gamma", "", undefined][i % 5];
       parts.push({ id, name: `Module ${String(i).padStart(2, "0")}`, ...(zone === undefined ? {} : { zone }), about: "", paths: [`src/${id}/**`] });
       expected[id] = [1, n];
-      a[id] = 75;
-      if (n <= 70) fixed[id] = [75, 56];
     }
     return {
       name: "sixty parts",
@@ -700,7 +614,7 @@ const CASES: Case[] = [
         {
           update: 0,
           page: "new",
-          block: { parts: expected, zones: ["alpha", "beta", "gamma"], a, fixed, titles: { alpha: 47, beta: 40, gamma: 47 } },
+          block: { parts: expected, zones: ["", "beta", "gamma", "alpha"] },
         },
         { check: 0 },
       ],
@@ -712,25 +626,6 @@ const CASES: Case[] = [
       { update: 0, page: "new", block: {} },
       { act: setPlan(plan([ADMIN, CART, PAY])) },
       { update: 0, page: "rewrite", block: { parts: { admin: [1, 6], cart: [2, 5], pay: [1, 4] } } },
-      { check: 0 },
-    ],
-  },
-  {
-    name: "one part with a wide label keeps the canvas ratio",
-    plan: JSON.stringify({ format: 1, name: "wide", about: "", parts: [{ id: "all", name: "Everything in this small shop repository", about: "", paths: ["src/**"] }] }),
-    steps: [
-      {
-        update: 0,
-        page: "new",
-        block: {
-          parts: { all: [4, 15] },
-          zones: [],
-          a: { all: 240 },
-          fixed: { all: [240, 72] },
-          titles: {},
-          more: (b) => expect(b.layout.height).toBeGreaterThanOrEqual(86),
-        },
-      },
       { check: 0 },
     ],
   },
@@ -789,7 +684,7 @@ const CASES: Case[] = [
       `{"id":"admin","name":"Admin","about":"관리 화면","paths":["src/admin/**"],"zone":"<ops>"}`,
     ]),
     steps: [
-      { update: 0, page: "new", block: { zones: ["<ops>", "store & <b>"], titles: { "<ops>": 47, "store & <b>": 89 } } },
+      { update: 0, page: "new", block: { zones: ["store & <b>", "<ops>"] } },
       { check: 0 },
     ],
   },
@@ -809,7 +704,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    name: "only key order changes: the page changes, the layout stays",
+    name: "only key order changes: the page changes, every part stays",
     steps: [
       { update: 0, page: "new", block: {} },
       {
@@ -829,57 +724,14 @@ const CASES: Case[] = [
       {
         update: 0,
         page: "rewrite",
-        sameLayout: true,
+        samePlaces: true,
         block: { more: (b) => expect(Object.keys(b.plan)).toEqual(["parts", "about", "name", "format"]) },
       },
       { check: 0 },
     ],
   },
 
-  // ---- externals, edges and connectors ----
-  {
-    name: "external rectangles and labels",
-    plan: JSON.stringify({
-      format: 1, name: "mall", about: "",
-      parts: [
-        { id: "cart", name: "Cart", zone: "store", about: "", paths: ["src/cart/**"], uses: [{ to: "pay" }, { to: "ledger" }] },
-        { id: "pay", name: "Pay", zone: "store", about: "", paths: ["src/pay/**"] },
-        { id: "admin", name: "Admin", about: "", paths: ["src/admin/**"] },
-      ],
-      externals: [
-        { id: "ledger", name: "Ledger", about: "" },
-        { id: "logs", name: "", about: "" },
-        { id: "archive", name: "결제 기록 저장소", about: "" },
-        { id: "vendor", name: "Vendor settlement and payout gateway API", about: "" },
-      ],
-    }),
-    steps: [
-      {
-        update: 0, page: "new",
-        block: { externals: [["ledger", 68], ["logs", 68], ["archive", 117], ["vendor", 240]], edges: [["cart", "pay"], ["cart", "ledger"]], connectors: [] },
-      },
-      { check: 1 },
-    ],
-  },
-  (() => {
-    const ids = Array.from({ length: 12 }, (_, i) => `e${String(i + 1).padStart(2, "0")}`);
-    return {
-      name: "twelve externals",
-      plan: JSON.stringify({
-        format: 1, name: "mall", about: "",
-        parts: [
-          { id: "cart", name: "Cart", zone: "store", about: "", paths: ["src/cart/**"], uses: ids.map((to) => ({ to })) },
-          { id: "pay", name: "Pay", zone: "store", about: "", paths: ["src/pay/**"] },
-          { id: "admin", name: "Admin", about: "", paths: ["src/admin/**"] },
-        ],
-        externals: ids.map((id, i) => ({ id, name: `External system ${String(i + 1).padStart(2, "0")}`, about: "" })),
-      }),
-      steps: [
-        { update: 0, page: "new", block: { externals: ids.map((id) => [id, 138]), edges: ids.map((id) => ["cart", id]), connectors: [] } },
-        { check: 0 },
-      ],
-    } satisfies Case;
-  })(),
+  // ---- externals and relations ----
   {
     name: "externals without parts",
     plan: JSON.stringify({ format: 1, name: "only", about: "", parts: [], externals: [{ id: "ledger", name: "Ledger", about: "" }] }),
@@ -887,36 +739,15 @@ const CASES: Case[] = [
       {
         update: 0, page: "new",
         block: {
-          parts: {}, a: {}, fixed: {}, zones: [], titles: {},
+          parts: {}, zones: [],
           orphans: ["src/admin/panel.ts", "src/cart/add.ts", "src/cart/total.ts", "src/pay/charge.ts"],
-          externals: [["ledger", 68]], edges: [], connectors: [],
-          more: (b) => expect(b.layout.width > 1 && b.layout.height > 1).toBe(true),
         },
       },
       { check: 1 },
     ],
   },
   {
-    name: "edge order, a repeated target, the part itself and the other direction",
-    plan: JSON.stringify({
-      format: 1, name: "mall", about: "",
-      parts: [
-        { id: "cart", name: "Cart", zone: "store", about: "", paths: ["src/cart/**"], uses: [{ to: "pay" }, { to: "pay" }, { to: "cart" }, { to: "ledger" }] },
-        { id: "pay", name: "Pay", zone: "store", about: "", paths: ["src/pay/**"], uses: [{ to: "cart" }] },
-        { id: "admin", name: "Admin", about: "", paths: ["src/admin/**"], uses: [{ to: "ledger" }, { to: "pay" }] },
-      ],
-      externals: [{ id: "ledger", name: "Ledger", about: "" }],
-    }),
-    steps: [
-      {
-        update: 0, page: "new",
-        block: { externals: [["ledger", 68]], edges: [["cart", "pay"], ["cart", "ledger"], ["pay", "cart"], ["admin", "ledger"], ["admin", "pay"]], connectors: [] },
-      },
-      { check: 1 },
-    ],
-  },
-  {
-    name: "only the uses order changes: the edges follow, parts and zones stay",
+    name: "only the uses order changes: every part stays",
     plan: JSON.stringify({
       format: 1, name: "mall", about: "",
       parts: [
@@ -927,7 +758,7 @@ const CASES: Case[] = [
       externals: [{ id: "ledger", name: "Ledger", about: "" }],
     }),
     steps: [
-      { update: 0, page: "new", block: { edges: [["cart", "pay"], ["cart", "ledger"]] } },
+      { update: 0, page: "new", block: {} },
       {
         act: setPlan(JSON.stringify({
           format: 1, name: "mall", about: "",
@@ -939,12 +770,12 @@ const CASES: Case[] = [
           externals: [{ id: "ledger", name: "Ledger", about: "" }],
         })),
       },
-      { update: 0, page: "rewrite", sameSizes: true, block: { edges: [["cart", "ledger"], ["cart", "pay"]] } },
+      { update: 0, page: "rewrite", samePlaces: true, block: {} },
       { check: 0 },
     ],
   },
   {
-    name: "adding relations, an external and scenarios leaves part sizes",
+    name: "adding relations, an external and scenarios moves no part",
     plan: JSON.stringify({
       format: 1, name: "mall", about: "",
       parts: [
@@ -954,7 +785,7 @@ const CASES: Case[] = [
       ],
     }),
     steps: [
-      { update: 0, page: "new", block: { externals: [], edges: [], connectors: [] } },
+      { update: 0, page: "new", block: {} },
       {
         act: setPlan(JSON.stringify({
           format: 1, name: "mall", about: "",
@@ -977,117 +808,21 @@ const CASES: Case[] = [
         })),
       },
       {
-        update: 0, page: "rewrite", sameSizes: true,
-        block: { externals: [["ledger", 68]], edges: [["cart", "pay"], ["pay", "ledger"]], connectors: [["buy", 4]] },
+        update: 0, page: "rewrite", samePlaces: true,
+        block: {},
       },
       { check: 1 },
     ],
   },
-  {
-    name: "edges between parts with other parts between them",
-    tree: Object.fromEntries([["package.json", lines(1)], ...Array.from({ length: 9 }, (_, i) => [`src/p${i + 1}/f.ts`, lines(2)])]),
-    plan: JSON.stringify({
-      format: 1, name: "row", about: "",
-      parts: Array.from({ length: 9 }, (_, i) => {
-        const uses = { 1: "p9", 2: "p8", 3: "p7", 9: "p5" }[i + 1];
-        return { id: `p${i + 1}`, name: `P${i + 1}`, about: "", paths: [`src/p${i + 1}/**`], ...(uses ? { uses: [{ to: uses }] } : {}) };
-      }),
-    }),
-    steps: [
-      {
-        update: 0, page: "new",
-        block: {
-          parts: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`p${i + 1}`, [1, 2]])),
-          a: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`p${i + 1}`, 61])),
-          fixed: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`p${i + 1}`, [61, 56]])),
-          zones: [], titles: {},
-          externals: [], edges: [["p1", "p9"], ["p2", "p8"], ["p3", "p7"], ["p9", "p5"]], connectors: [],
-        },
-      },
-      { check: 0 },
-    ],
-  },
-  {
-    name: "connectors where steps have no edge",
-    plan: JSON.stringify({
-      format: 1, name: "mall", about: "",
-      parts: [
-        { id: "cart", name: "Cart", zone: "store", about: "", paths: ["src/cart/**"], uses: [{ to: "pay" }] },
-        { id: "pay", name: "Pay", zone: "store", about: "", paths: ["src/pay/**"] },
-        { id: "admin", name: "Admin", about: "", paths: ["src/admin/**"], uses: [{ to: "cart" }] },
-      ],
-      externals: [{ id: "ledger", name: "Ledger", about: "" }],
-      scenarios: [
-        { id: "buy", name: "사기", steps: [{ at: "cart", does: "담는다" }, { at: "pay", does: "값을 낸다" }, { at: "pay", does: "영수증" }, { at: "ledger", does: "적는다" }, { at: "admin", does: "본다" }] },
-        { id: "audit", name: "살피기", steps: [{ at: "admin", does: "연다" }, { at: "cart", does: "본다" }, { at: "admin", does: "닫는다" }] },
-      ],
-    }),
-    steps: [
-      { update: 0, page: "new", block: { externals: [["ledger", 68]], edges: [["cart", "pay"], ["admin", "cart"]], connectors: [["buy", 3], ["buy", 4]] } },
-      { check: 1 },
-    ],
-  },
-  {
-    name: "the same two places twice give the same connector points",
-    plan: JSON.stringify({
-      format: 1, name: "mall", about: "",
-      parts: [
-        { id: "cart", name: "Cart", zone: "store", about: "", paths: ["src/cart/**"] },
-        { id: "pay", name: "Pay", zone: "store", about: "", paths: ["src/pay/**"] },
-        { id: "admin", name: "Admin", about: "", paths: ["src/admin/**"] },
-      ],
-      externals: [{ id: "ledger", name: "Ledger", about: "" }],
-      scenarios: [{ id: "loop", name: "되풀이", steps: [{ at: "admin", does: "묻는다" }, { at: "ledger", does: "답한다" }, { at: "admin", does: "다시 묻는다" }, { at: "ledger", does: "다시 답한다" }] }],
-    }),
-    steps: [
-      {
-        update: 0, page: "new",
-        block: {
-          externals: [["ledger", 68]], edges: [], connectors: [["loop", 1], ["loop", 2], ["loop", 3]],
-          more: (b) => expect(b.layout.connectors[0]!.points).toEqual(b.layout.connectors[2]!.points),
-        },
-      },
-      { check: 1 },
-    ],
-  },
-  (() => {
-    const tree: Record<string, Entry> = { "package.json": lines(1) };
-    const parts: unknown[] = [];
-    for (let i = 0; i < 60; i++) {
-      const id = `m${String(i).padStart(2, "0")}`;
-      tree[`src/${id}/f.ts`] = lines(((37 * i) % 150) + 1);
-      const zone = ["alpha", "beta", "gamma", undefined, undefined][i % 5];
-      const targets = [(7 * i + 3) % 60, (13 * i + 5) % 60].filter((t) => t !== i).map((t) => `m${String(t).padStart(2, "0")}`);
-      if (i % 6 === 0) targets.push(`x${(i / 6) % 4}`);
-      parts.push({ id, name: `Module ${String(i).padStart(2, "0")}`, ...(zone ? { zone } : {}), about: "", paths: [`src/${id}/**`], uses: targets.map((to) => ({ to })) });
-    }
-    return {
-      name: "sixty parts, four externals and many edges",
-      tree,
-      plan: JSON.stringify({
-        format: 1, name: "many", about: "",
-        parts,
-        externals: [0, 1, 2, 3].map((i) => ({ id: `x${i}`, name: `System ${i}`, about: "" })),
-      }),
-      steps: [
-        {
-          update: 0, page: "new",
-          block: {
-            parts: Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`m${String(i).padStart(2, "0")}`, [1, ((37 * i) % 150) + 1]])),
-            a: Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`m${String(i).padStart(2, "0")}`, 75])),
-            fixed: {}, zones: ["alpha", "beta", "gamma"], titles: { alpha: 47, beta: 40, gamma: 47 },
-            externals: [["x0", 68], ["x1", 68], ["x2", 68], ["x3", 68]], connectors: [],
-            more: (b) => expect(b.layout.edges).toHaveLength(130),
-          },
-        },
-        { check: 0 },
-      ],
-    } satisfies Case;
-  })(),
   {
     name: "a format 1 page is outdated and update rewrites it",
     more: { "docs/codeplan/codeplan.html": `${MARK}\n<html><body><script type="application/json" id="codeplan-data">{"format":1}</script></body></html>\n` },
-    steps: [{ check: 1, outdated: true }, { update: 0, page: "rewrite", block: { edges: [["cart", "pay"]], externals: [], connectors: [] } }, { check: 0 }],
+    steps: [{ check: 1, outdated: true }, { update: 0, page: "rewrite", block: {} }, { check: 0 }],
+  },
+  {
+    name: "a format 2 page is outdated and update rewrites it",
+    more: { "docs/codeplan/codeplan.html": `${MARK}\n<html><body><script type="application/json" id="codeplan-data">{"format":2,"layout":{"width":1,"height":1}}</script></body></html>\n` },
+    steps: [{ check: 1, outdated: true }, { update: 0, page: "rewrite", block: {} }, { check: 0 }],
   },
 
   // ---- path values and writing the page ----

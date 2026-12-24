@@ -9,277 +9,696 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --cp-bg: #14171d; --cp-text: #e7e9ee; --cp-text-dim: #a9b0bd; --cp-part-fill: #1e232c; --cp-part-line: #8d9ab0; --cp-ext-fill: #1b2530; --cp-ext-line: #8fa3ba; --cp-zone-fill: #22211d; --cp-zone-line: #9a9079; --cp-zone-title: #d8cfb8; --cp-part-side: #2c3441; --cp-edge: #9aa1ae; --cp-connector: #d0a650; --cp-active: #f08a4b; --cp-control-fill: #1e232c; --cp-control-line: #8d96a6; --cp-control-text: #e7e9ee; } }
 :root[data-theme="light"] { color-scheme: light; --cp-bg: #fbfaf7; --cp-text: #1d2433; --cp-text-dim: #4f5869; --cp-part-fill: #ffffff; --cp-part-line: #5d6b82; --cp-ext-fill: #eef3f8; --cp-ext-line: #5f6f86; --cp-zone-fill: #efece4; --cp-zone-line: #857c66; --cp-zone-title: #4a4436; --cp-part-side: #dfe5ee; --cp-edge: #5b6170; --cp-connector: #8a6a1f; --cp-active: #b5400f; --cp-control-fill: #ffffff; --cp-control-line: #6b7486; --cp-control-text: #1d2433; }
 :root[data-theme="dark"] { color-scheme: dark; --cp-bg: #14171d; --cp-text: #e7e9ee; --cp-text-dim: #a9b0bd; --cp-part-fill: #1e232c; --cp-part-line: #8d9ab0; --cp-ext-fill: #1b2530; --cp-ext-line: #8fa3ba; --cp-zone-fill: #22211d; --cp-zone-line: #9a9079; --cp-zone-title: #d8cfb8; --cp-part-side: #2c3441; --cp-edge: #9aa1ae; --cp-connector: #d0a650; --cp-active: #f08a4b; --cp-control-fill: #1e232c; --cp-control-line: #8d96a6; --cp-control-text: #e7e9ee; }
-:root { --cp-zone-1: #d9eaf2; --cp-zone-2: #e1d9f2; --cp-zone-3: #f2d9ea; --cp-zone-4: #f2e1d9; --cp-zone-5: #eaf2d9; --cp-zone-6: #d9f2e1; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --cp-zone-1: #20323c; --cp-zone-2: #29203c; --cp-zone-3: #3c2032; --cp-zone-4: #3c2920; --cp-zone-5: #323c20; --cp-zone-6: #203c29; } }
-:root[data-theme="light"] { --cp-zone-1: #d9eaf2; --cp-zone-2: #e1d9f2; --cp-zone-3: #f2d9ea; --cp-zone-4: #f2e1d9; --cp-zone-5: #eaf2d9; --cp-zone-6: #d9f2e1; }
-:root[data-theme="dark"] { --cp-zone-1: #20323c; --cp-zone-2: #29203c; --cp-zone-3: #3c2032; --cp-zone-4: #3c2920; --cp-zone-5: #323c20; --cp-zone-6: #203c29; }
-html, body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font: 13px/1.4 system-ui, sans-serif; }
-main { padding: 16px; }
-#tools { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 8px; }
-#view { display: grid; max-height: 80vh; overflow: auto; scrollbar-gutter: stable; user-select: none; -webkit-user-select: none; cursor: grab; }
-#plane { display: block; margin: auto; background: transparent; }
-.zone { stroke: var(--cp-zone-line); stroke-width: 1; }
-.zone[data-colour="1"], #zones [data-colour="1"]::before { fill: var(--cp-zone-1); background: var(--cp-zone-1); }
-.zone[data-colour="2"], #zones [data-colour="2"]::before { fill: var(--cp-zone-2); background: var(--cp-zone-2); }
-.zone[data-colour="3"], #zones [data-colour="3"]::before { fill: var(--cp-zone-3); background: var(--cp-zone-3); }
-.zone[data-colour="4"], #zones [data-colour="4"]::before { fill: var(--cp-zone-4); background: var(--cp-zone-4); }
-.zone[data-colour="5"], #zones [data-colour="5"]::before { fill: var(--cp-zone-5); background: var(--cp-zone-5); }
-.zone[data-colour="6"], #zones [data-colour="6"]::before { fill: var(--cp-zone-6); background: var(--cp-zone-6); }
-#zones { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--cp-zone-title); }
-#zones:empty, #zones[hidden] { display: none; }
-#zones span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 0; border: 1px solid var(--cp-zone-line); vertical-align: -1px; }
-.zone-title { fill: var(--cp-zone-title); font-size: 12px; font-weight: 600; }
-.part { fill: var(--cp-part-fill); stroke: var(--cp-part-line); stroke-width: 1; }
-.part[data-planned] { stroke-dasharray: 6 3; }
-.external { fill: var(--cp-ext-fill); stroke: var(--cp-ext-line); stroke-width: 1; stroke-dasharray: 4 2; }
-.label { fill: var(--cp-text-dim); font-size: 12px; }
-.label.name { fill: var(--cp-text); }
-.name { font-weight: 600; }
-.edge { fill: none; stroke: var(--cp-edge); stroke-width: 1.25; }
-.connector { fill: none; stroke: var(--cp-connector); stroke-width: 1.25; stroke-dasharray: 5 4; }
-.arrow { fill: var(--cp-edge); stroke: none; }
-rect[data-active] { stroke: var(--cp-active); stroke-width: 3; }
-polyline[data-active] { stroke: var(--cp-active); stroke-width: 3; }
-button, select { background: var(--cp-control-fill); color: var(--cp-control-text); border: 1px solid var(--cp-control-line); border-radius: 4px; font: inherit; padding: 2px 8px; }
-button:disabled { opacity: 0.5; }
-#tasks { margin: 8px 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-#tasks:empty { display: none; }
-#tasks button { display: flex; align-items: center; gap: 8px; text-align: left; }
-#tasks details button { margin: 4px 0 0; }
-#tasks button[aria-pressed="true"] { border-color: var(--cp-active); box-shadow: inset 0 0 0 1px var(--cp-active); }
-#tasks p { margin: 0; color: var(--cp-text-dim); }
-.bar-line { fill: none; stroke: var(--cp-control-line); stroke-width: 1; }
-.bar-fill { fill: var(--cp-text-dim); stroke: none; }
-#walk { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--cp-text); }
-#walk:empty { display: none; }
-#legend { margin: 8px 0 0; color: var(--cp-text-dim); }
-#legend p { margin: 0; }
+:root { --cp-page: #d9e2de; --cp-panel: #f8faf9; --cp-ink: #12201c; --cp-dim: #4e5d58; --cp-line: #72807b; --cp-done: #dfe7e4; --cp-on-task: #ffffff; --cp-task-1: #b5350f; --cp-task-2: #1d4f9e; --cp-task-3: #176548; --cp-task-4: #83296e; --cp-pale-1: #fbe6df; --cp-pale-2: #e3ebf8; --cp-pale-3: #ddf0e6; --cp-pale-4: #f5e3f0; --cp-task-none: #4d5a56; --cp-pale-none: #e8edeb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --cp-page: #0b1211; --cp-panel: #18221f; --cp-ink: #e9f1ee; --cp-dim: #a5b3ae; --cp-line: #6c7b76; --cp-done: #26332f; --cp-on-task: #0b1211; --cp-task-1: #ff9d75; --cp-task-2: #82b7ff; --cp-task-3: #66d3a0; --cp-task-4: #f0a0dc; --cp-pale-1: #3b2821; --cp-pale-2: #1d2b40; --cp-pale-3: #1a3429; --cp-pale-4: #38253a; --cp-task-none: #a5b3ae; --cp-pale-none: #27332f; } }
+:root[data-theme="light"] { --cp-page: #d9e2de; --cp-panel: #f8faf9; --cp-ink: #12201c; --cp-dim: #4e5d58; --cp-line: #72807b; --cp-done: #dfe7e4; --cp-on-task: #ffffff; --cp-task-1: #b5350f; --cp-task-2: #1d4f9e; --cp-task-3: #176548; --cp-task-4: #83296e; --cp-pale-1: #fbe6df; --cp-pale-2: #e3ebf8; --cp-pale-3: #ddf0e6; --cp-pale-4: #f5e3f0; --cp-task-none: #4d5a56; --cp-pale-none: #e8edeb; }
+:root[data-theme="dark"] { --cp-page: #0b1211; --cp-panel: #18221f; --cp-ink: #e9f1ee; --cp-dim: #a5b3ae; --cp-line: #6c7b76; --cp-done: #26332f; --cp-on-task: #0b1211; --cp-task-1: #ff9d75; --cp-task-2: #82b7ff; --cp-task-3: #66d3a0; --cp-task-4: #f0a0dc; --cp-pale-1: #3b2821; --cp-pale-2: #1d2b40; --cp-pale-3: #1a3429; --cp-pale-4: #38253a; --cp-task-none: #a5b3ae; --cp-pale-none: #27332f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cp-page); color: var(--cp-ink); font: 14px/1.35 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; list-style: none; }
+i { font-style: normal; }
+:focus-visible { outline: 3px solid var(--cp-ink); outline-offset: 2px; z-index: 2; }
+
+.wide { display: grid; grid-template-columns: minmax(0, 1fr) 368px; height: 100vh; }
+@media (max-width: 1439px) { .wide { grid-template-columns: minmax(0, 1fr) 294px; } }
+.wide main, .wide aside { overflow: auto; }
+main { padding: 14px 16px; }
+.wide main { padding: 14px 16px 12px 18px; }
+.tasked main { padding-top: 7px; padding-bottom: 0; }
+aside { padding: 14px 16px 16px; background: var(--cp-panel); }
+
+.top { display: flex; align-items: baseline; gap: 16px; }
+.narrow .top, aside .top { flex-wrap: wrap; row-gap: 4px; }
+h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.narrow h1, aside h1 { flex: 1; }
+.goal { flex: 1; min-width: 0; font-size: 15px; }
+.narrow .goal, aside .goal { order: 3; flex-basis: 100%; }
+.plain .goal { font-size: 18px; font-weight: 600; }
+.busy h1 { font-size: 16px; }
+.busy .goal { font-size: 14px; color: var(--cp-dim); }
+aside .top { margin-bottom: 16px; }
+#tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
+.slot { overflow: hidden; }
+.wide .slot { display: flex; align-items: center; }
+.slot .top { flex: 1; }
+.slot .goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.narrow .slot .top { height: 100%; align-content: center; }
+.narrow .slot h1 { font-size: 30px; }
+.narrow .slot .goal { font-size: 19px; }
+.narrow.busy .slot .top { height: 72px; align-content: start; }
+.narrow.busy .slot h1 { font-size: 16px; }
+.narrow.busy .slot .goal { font-size: 14px; -webkit-line-clamp: 2; }
+.heads { flex: 1; display: flex; gap: 14px; align-items: center; min-width: 0; }
+.narrow .heads { height: calc(100% - 72px); align-items: start; }
+.heads > div { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px 14px; }
+.narrow .heads > div { grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+.heads .row { min-height: 0; margin: 0; padding: 0; }
+.heads :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heads p b { font-size: 19px; }
+
+.summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 7px 0 9px; white-space: nowrap; }
+.summary b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.tasked .summary { flex-wrap: nowrap; height: 24px; margin: 3px 0 4px; line-height: 24px; }
+.tasks { font-size: 16px; margin-right: 18px; }
+.tasks b { font-size: 22px; }
+.tasks > * { margin-right: 9px; }
+.tasks i { font-size: 14px; color: var(--cp-dim); }
+.states { display: flex; gap: 16px; }
+.sample { width: 22px; height: 16px; margin-right: 7px; vertical-align: -2px; }
+.narrow.tasked .summary { display: grid; height: 54px; grid-template: 28px 26px / auto 1fr; gap: 0 16px; }
+.narrow .tasks { grid-column: 1 / -1; }
+@media (max-width: 481px) {
+  .heads { display: block; }
+  .heads p { height: 28px; }
+  .narrow .heads > div { grid-template-columns: 1fr; }
+  .narrow.tasked .summary { height: 102px; grid-template: 28px 24px 50px / 1fr; }
+  .states { flex-wrap: wrap; gap: 0 14px; }
+}
+
+.map { position: relative; }
+.map > svg { position: absolute; left: 0; top: 0; }
+.zone, .i.outside, .gap { fill: var(--cp-panel); }
+.zone[data-colour="1"] { fill: var(--cp-pale-1); }
+.zone[data-colour="2"] { fill: var(--cp-pale-2); }
+.zone[data-colour="3"] { fill: var(--cp-pale-3); }
+.zone[data-colour="4"] { fill: var(--cp-pale-4); }
+.zone-name { position: absolute; display: flex; align-items: baseline; white-space: nowrap; font-weight: 600; letter-spacing: .13em; line-height: 1; }
+.zone-name span { overflow: hidden; text-overflow: ellipsis; padding: 3px 0; margin: -3px 0; }
+.zone-name small { flex: none; margin-left: .7em; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--cp-dim); }
+.plain .zone-name small { color: var(--cp-ink); }
+
+.o.outside { fill: var(--cp-line); }
+.plain .o.outside { fill: var(--cp-dim); }
+.o.done, .i.done { fill: var(--cp-done); }
+.o.planned:is(.outside, .done) { fill: var(--cp-panel); }
+
+.now { fill: var(--cp-task-none); }
+.o.next { fill: var(--cp-task-none); }
+.i.next, .o.next.planned { fill: var(--cp-pale-none); }
+.dash.next, .num.next .a { stroke: var(--cp-task-none); }
+.num.next .b { stroke: var(--cp-pale-none); }
+.badge.now { background: var(--cp-task-none); }
+.badge.next { background: var(--cp-pale-none); box-shadow: inset 0 0 0 2px var(--cp-task-none); }
+
+.now[data-colour="1"] { fill: var(--cp-task-1); }
+.o.next[data-colour="1"] { fill: var(--cp-task-1); }
+.i.next[data-colour="1"], .o.next.planned[data-colour="1"] { fill: var(--cp-pale-1); }
+.dash.next[data-colour="1"], .num.next[data-colour="1"] .a { stroke: var(--cp-task-1); }
+.num.next[data-colour="1"] .b { stroke: var(--cp-pale-1); }
+.badge.now[data-colour="1"] { background: var(--cp-task-1); }
+.badge.next[data-colour="1"] { background: var(--cp-pale-1); box-shadow: inset 0 0 0 2px var(--cp-task-1); }
+.now[data-colour="2"] { fill: var(--cp-task-2); }
+.o.next[data-colour="2"] { fill: var(--cp-task-2); }
+.i.next[data-colour="2"], .o.next.planned[data-colour="2"] { fill: var(--cp-pale-2); }
+.dash.next[data-colour="2"], .num.next[data-colour="2"] .a { stroke: var(--cp-task-2); }
+.num.next[data-colour="2"] .b { stroke: var(--cp-pale-2); }
+.badge.now[data-colour="2"] { background: var(--cp-task-2); }
+.badge.next[data-colour="2"] { background: var(--cp-pale-2); box-shadow: inset 0 0 0 2px var(--cp-task-2); }
+.now[data-colour="3"] { fill: var(--cp-task-3); }
+.o.next[data-colour="3"] { fill: var(--cp-task-3); }
+.i.next[data-colour="3"], .o.next.planned[data-colour="3"] { fill: var(--cp-pale-3); }
+.dash.next[data-colour="3"], .num.next[data-colour="3"] .a { stroke: var(--cp-task-3); }
+.num.next[data-colour="3"] .b { stroke: var(--cp-pale-3); }
+.badge.now[data-colour="3"] { background: var(--cp-task-3); }
+.badge.next[data-colour="3"] { background: var(--cp-pale-3); box-shadow: inset 0 0 0 2px var(--cp-task-3); }
+.now[data-colour="4"] { fill: var(--cp-task-4); }
+.o.next[data-colour="4"] { fill: var(--cp-task-4); }
+.i.next[data-colour="4"], .o.next.planned[data-colour="4"] { fill: var(--cp-pale-4); }
+.dash.next[data-colour="4"], .num.next[data-colour="4"] .a { stroke: var(--cp-task-4); }
+.num.next[data-colour="4"] .b { stroke: var(--cp-pale-4); }
+.badge.now[data-colour="4"] { background: var(--cp-task-4); }
+.badge.next[data-colour="4"] { background: var(--cp-pale-4); box-shadow: inset 0 0 0 2px var(--cp-task-4); }
+.num path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.num.now path { stroke: var(--cp-on-task); }
+.o.band.now, .i.band.now, .sample .now, .sample .o.next { fill: var(--cp-ink); }
+.o.band.next { fill: var(--cp-dim); }
+.i.band.next, .o.band.next.planned, .sample .i.next { fill: var(--cp-panel); }
+.dash { fill: none; stroke: var(--cp-dim); stroke-width: 2; stroke-dasharray: 6 4; }
+.dash.now { fill: none; stroke: var(--cp-on-task); }
+.dash.band.next { stroke: var(--cp-dim); }
+.dash.band.now { stroke: var(--cp-panel); }
+.ring { fill: none; stroke: var(--cp-ink); stroke-width: 2.5; }
+.ring[data-ring="used-by"] { stroke-dasharray: 7 5; }
+.ring:is([data-ring="chosen"], [data-ring="step"]) { stroke-width: 5; }
+
+.card { position: absolute; border-radius: 4px; }
+.card > * { position: absolute; white-space: nowrap; }
+.card .name { font-weight: 700; }
+.card .name i { display: block; font-weight: 500; }
+.card :is(.name, .about, .title) > span, .title small { display: block; }
+.card:is([data-state="outside"], [data-state="done"]) { color: var(--cp-dim); }
+.card:is([data-state="outside"], [data-state="done"]) .name { font-weight: 600; }
+.card[data-state="now"], .word.now, .title.now { color: var(--cp-on-task); }
+.card[data-state="now"].several { color: var(--cp-panel); }
+.word.next, .title.next { color: var(--cp-ink); }
+.word, .title small { font-size: 11px; line-height: 14px; font-weight: 600; }
+.title { font-weight: 700; }
+.check { fill: none; stroke: var(--cp-dim); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.sample .check { stroke-width: 2.2; }
+.steps { display: flex; gap: 3px; align-items: center; right: 6px; top: calc(100% - 7px); }
+.stamp { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--cp-panel); color: var(--cp-ink); box-shadow: inset 0 0 0 1.5px var(--cp-ink); font-size: 13px; font-weight: 700; }
+[aria-current] .stamp, .stamp[aria-current] { background: var(--cp-ink); color: var(--cp-panel); }
+.card .stamp[aria-current] { min-width: 26px; height: 24px; border-radius: 12px; font-size: 15px; }
+
+.map .o[data-off] { fill: var(--cp-line) !important; }
+.map .i[data-off] { fill: var(--cp-panel) !important; }
+.map .dash[data-off], .map .num[data-off] path { stroke: var(--cp-line) !important; }
+.map .num.next[data-off] .b { stroke: var(--cp-panel) !important; }
+.map .card[data-off], .map [data-by][data-off] { color: var(--cp-dim) !important; }
+.map .card[data-active]:not([data-state="now"]) { color: var(--cp-ink); }
+
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 3px; font-size: 13px; line-height: 20px; }
+.wide .under { flex-wrap: nowrap; height: 20px; white-space: nowrap; }
+.away { display: flex; align-items: center; gap: 7px; }
+.narrow .away { flex-wrap: wrap; }
+.badge { flex: none; display: grid; place-items: center; border-radius: 4px; }
+.under .badge { border-radius: 3px; }
+
+h3, summary { font-size: 17px; font-weight: 700; margin: 14px 0 5px; }
+summary { cursor: pointer; }
+.row { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 36px; padding: 2px 6px 2px 0; border-radius: 4px; line-height: 1.2; overflow-wrap: anywhere; }
+.row + .row { margin-top: 1px; }
+.row :is(b, small) { display: block; }
+.row small { font-size: 12px; line-height: 1.25; color: var(--cp-dim); }
+.row.done { grid-template-columns: 1fr; min-height: 0; padding: 3px 6px; }
+.row.done b { font-weight: 500; }
+.row[aria-pressed="true"], .scenario[aria-pressed="true"] { background: var(--cp-done); }
+.row[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cp-ink); }
+.row[data-off] b { font-weight: 500; color: var(--cp-dim); }
+.scenario { display: block; width: 100%; padding: 4px 6px; border-radius: 4px; }
+.scenario[aria-pressed="true"] { font-weight: 700; }
+.scenario, .link { text-decoration: underline; text-decoration-color: var(--cp-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+.info { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--cp-ink); overflow-wrap: anywhere; }
+.info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+.info h2 { font-size: 20px; line-height: 1.2; }
+.info p { margin-top: 6px; }
+.info h4, .info summary { font-size: 13px; margin: 10px 0 0; }
+.info summary h4 { display: inline; }
+.info li { margin-top: 3px; }
+.info small { color: var(--cp-dim); }
+.uses::before, .used-by::before { content: ""; display: inline-block; width: 22px; margin-right: 7px; border-top: 3px solid var(--cp-ink); vertical-align: 4px; }
+.used-by::before { border-top-style: dashed; }
+.walk { display: flex; gap: 8px; margin-top: 8px; }
+.walk button { padding: 4px 14px; font-size: 14px; }
+.walk button:disabled { color: var(--cp-dim); border-style: dotted; cursor: default; }
+.step { font-size: 16px; }
+.info ol { margin-top: 10px; }
+.info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
+.info [aria-current] { background: var(--cp-done); font-weight: 700; }
+.narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; margin: 0; padding: 14px 16px; background: var(--cp-panel); border: 0; border-top: 3px solid var(--cp-ink); }
 </style>
 <script>try { var t = localStorage.getItem("codeplan-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
 </head>
 <body>
-<main>
 <div id="tools"></div>
-<div id="view">
-<svg id="plane" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="parts of the repository"></svg>
-</div>
-<div id="zones"></div>
-<div id="tasks"></div>
-<div id="walk"></div>
-<div id="legend"></div>
-</main>
-<script type="application/json" id="codeplan-data">{"format":2,"plan":{"format":1,"name":"codeplan","about":"A command line tool that keeps a plan of a repository beside its code. {cli} runs each command with {settings}, {plan-check}, {counting} and {imports}, and writes its results through {page} and {reports}. {scripts} bundles the sources into {skill-codeplan}.","parts":[{"id":"cli","name":"Commands","zone":"src","about":"The entry point and the commands: it reads the arguments, runs check, update, draft, summary, snapshot, report, history and stamps, and turns each result into standard output, standard error and an exit code. It is the only part that calls every other part under src.","start":"src/cli.ts","paths":["src/bin.ts","src/cli.ts","src/index.ts"],"uses":[{"to":"settings","why":"to read codeplan.json","evidence":["src/cli.ts:271#cbd0e4f2"]},{"to":"draft","why":"to run the draft command","evidence":["src/cli.ts:670#3cdd9f28"]},{"to":"reports","why":"to print summary, snapshot, report and history","evidence":["src/cli.ts:530#a592687b","src/cli.ts:490#821d5613","src/cli.ts:520#b45b644d"]},{"to":"imports","why":"to find which part imports which","evidence":["src/cli.ts:195#f9c6f719","src/cli.ts:220#1ccb8be9"]},{"to":"counting","why":"to count the files and lines of each part","evidence":["src/cli.ts:185#4dd09b32"]},{"to":"plan-check","why":"to read plan.json, get its findings and judge evidence stamps","evidence":["src/cli.ts:276#3542d986","src/cli.ts:184#ad17b0f8","src/cli.ts:196#b95b3c49","src/cli.ts:259#2f415136"]},{"to":"page","why":"to make the page that update writes and check compares","evidence":["src/cli.ts:322#8555f75a","src/cli.ts:323#d1ce29f5"]}]},{"id":"settings","name":"Config and globs","zone":"src","about":"Reads and checks codeplan.json, holds the rules of each language, and compiles glob patterns with their strength. It imports no other part; {counting}, {plan-check}, {draft} and {reports} use it as well as {cli}.","start":"src/config.ts","paths":["src/config.ts","src/glob.ts"]},{"id":"counting","name":"Watch set and ownership","zone":"src","about":"Decides which files are watched and which part owns each one, and counts files and lines. It reads every watched file once and keeps what {imports} needs from it. {plan-check}, {draft}, {page} and {reports} use its byCodeUnit sort order.","start":"src/measure.ts","paths":["src/measure.ts","src/lines.ts"],"uses":[{"to":"settings","why":"for the language rules and to compile the patterns of parts","evidence":["src/measure.ts:85#bf3e0dc6","src/measure.ts:196#18fea5be"]},{"to":"imports","why":"to read the package and import lines of a .java file, and to know which JS and TS files to keep","evidence":["src/measure.ts:271#9fa33df6","src/measure.ts:272#7e759053"]},{"to":"plan-check","why":"for the type of a part of the plan file","evidence":["src/measure.ts:9#0888f7e2"]}]},{"id":"plan-check","name":"Plan file and findings","zone":"src","about":"Reads plan.json, checks every field and makes the findings that check prints, and works out the stamps of evidence lines. It is separate from {counting}: this part looks at what people wrote, that one at the files.","start":"src/validate.ts","paths":["src/plan.ts","src/validate.ts","src/stamp.ts"],"uses":[{"to":"settings","why":"to check the form of a path in an evidence or a start","evidence":["src/stamp.ts:69#b17d74a1","src/validate.ts:464#7cf460fa"]},{"to":"counting","why":"to know whether an evidence path is a plain file, and for the sort order","evidence":["src/stamp.ts:50#2c0c0df8","src/validate.ts:9#62023e7a"]},{"to":"imports","why":"for the types of the import pairs it makes findings from","evidence":["src/validate.ts:7#e6e488c4","src/validate.ts:8#110d0397"]}]},{"id":"imports","name":"Imports of java and js files","zone":"src","about":"Finds what the .java files and the JS and TS files of the parts import, without a parser, and which part owns each imported file. It imports no other part.","start":"src/jsimports.ts","paths":["src/imports.ts","src/jsimports.ts"]},{"id":"draft","name":"Draft","zone":"src","about":"Reads a repository and proposes a first plan file and config file. It lists files with {counting} but decides the parts itself, so it does not need a plan file.","start":"src/draft.ts","paths":["src/draft.ts"],"uses":[{"to":"settings","why":"to read the config file and compile patterns","evidence":["src/draft.ts:406#cb02c585","src/draft.ts:527#8848f9c4"]},{"to":"counting","why":"to list the files of the repository and count lines","evidence":["src/draft.ts:434#02c73164","src/draft.ts:451#d2b94d75"]}]},{"id":"page","name":"Page","zone":"src","about":"Makes the HTML page: the plane layout of parts, zones and lines, and the frame with the viewer code. A new map is ready beside it and not on the page yet: where its parts and zones go, and the number, colour and state it shows. It gets its inputs from {cli} and reads no file.","start":"src/page.ts","paths":["src/layout.ts","src/map.ts","src/mapdata.ts","src/page.ts"],"uses":[{"to":"counting","why":"for the sort order of names and ids, and for the measurement type","evidence":["src/layout.ts:6#62023e7a","src/mapdata.ts:4#4151eb09"]},{"to":"plan-check","why":"for the type of a task of the plan file","evidence":["src/mapdata.ts:5#8e754813"]}]},{"id":"reports","name":"Text outputs","zone":"src","about":"The outputs other than the page: the Markdown summary and mermaid diagram, the snapshot and the pull request report, and the history file made from a directory of snapshots.","start":"src/report.ts","paths":["src/summary.ts","src/report.ts","src/history.ts"],"uses":[{"to":"counting","why":"for the measurement type and the sort order","evidence":["src/summary.ts:4#4151eb09","src/report.ts:154#1ff243f9"]},{"to":"page","why":"for the theme styles and theme button of the history file","evidence":["src/history.ts:7#2739e5d7"]},{"to":"settings","why":"for the config type and the fixed start of a pattern","evidence":["src/report.ts:3#42c3e154","src/report.ts:420#3ee068af"]},{"to":"plan-check","why":"for the reference pattern, the task statuses, the finding types and the evidence entries","evidence":["src/summary.ts:100#a54581c6","src/report.ts:241#bd83e92c"]}]},{"id":"scripts","name":"Build script","zone":"scripts","about":"Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}.","start":"scripts/build.mjs","paths":["scripts/**"],"uses":[{"to":"cli","why":"its entry file is where the bundle starts","evidence":["scripts/build.mjs:20#33c6d1a4"]},{"to":"skill-codeplan","why":"the file it writes or compares","evidence":["scripts/build.mjs:14#90e7a391"]},{"to":"esbuild","why":"to bundle","evidence":["scripts/build.mjs:8#86b8af7c"]}]},{"id":"skill-codeplan","name":"Bundled tool","zone":"skill","about":"The skill folder. The one code file in it is codeplan.mjs, the bundle that {scripts} builds; it is committed so that the tool runs with Node alone.","start":"skill/codeplan/SKILL.md","paths":["skill/codeplan/**"]},{"id":"test-config","name":"Test config","about":"The vitest config at the repository root.","start":"vitest.config.ts","paths":["vitest.config.ts"],"uses":[{"to":"vitest","why":"to define the config","evidence":["vitest.config.ts:1#f209e2ce"]}]}],"externals":[{"id":"esbuild","name":"esbuild","about":"The bundler package, a development dependency."},{"id":"vitest","name":"vitest","about":"The test runner package, a development dependency."}],"scenarios":[{"id":"check-command","name":"One run of check","steps":[{"at":"cli","does":"The entry file hands the arguments to main; run finds the command check and calls check."},{"at":"settings","does":"Reads codeplan.json, or takes the defaults, and gives back the config."},{"at":"cli","does":"With the config's home, asks {plan-check} for the plan file."},{"at":"plan-check","does":"Reads plan.json and prepares its parts for counting."},{"at":"cli","does":"Hands the config and the parts to {counting}."},{"at":"counting","does":"Lists the files, keeps the watched ones, gives each to the part with the strongest pattern and counts its lines."},{"at":"cli","does":"When every part is counted and no file is contested, asks {imports} for the import pairs."},{"at":"imports","does":"Finds the import paths of the JS and TS files and the parts that own the imported files."},{"at":"cli","does":"Hands the prepared plan, the counts and the import pairs to {plan-check}."},{"at":"plan-check","does":"Makes the findings, and judges each evidence against the stamps of its file."},{"at":"cli","does":"When there is no error and no contested file, asks {page} for the page as it would be written now."},{"at":"page","does":"Lays out the parts and returns the HTML."},{"at":"cli","does":"Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."}]}]},"measure":{"parts":[{"id":"cli","files":3,"lines":720},{"id":"settings","files":2,"lines":356},{"id":"counting","files":2,"lines":295},{"id":"plan-check","files":3,"lines":800},{"id":"imports","files":2,"lines":521},{"id":"draft","files":1,"lines":1028},{"id":"page","files":4,"lines":1734},{"id":"reports","files":3,"lines":1144},{"id":"scripts","files":1,"lines":45},{"id":"skill-codeplan","files":1,"lines":4645},{"id":"test-config","files":1,"lines":7}],"files":23,"lines":11295},"orphans":[],"unwatched":0,"tasks":[],"layout":{"width":579,"height":1084,"zones":[{"name":"scripts","x":8,"y":8,"w":120,"h":100,"title":{"x":16,"y":8,"w":61,"h":20}},{"name":"skill","x":136,"y":8,"w":190,"h":209,"title":{"x":144,"y":8,"w":47,"h":20}},{"name":"src","x":8,"y":241,"w":458,"h":651,"title":{"x":16,"y":241,"w":33,"h":20}}],"parts":[{"id":"cli","x":16,"y":269,"w":104,"h":104,"label":{"x":16,"y":269,"w":75,"h":56}},{"id":"settings","x":128,"y":269,"w":124,"h":61,"label":{"x":128,"y":269,"w":124,"h":56}},{"id":"counting","x":16,"y":405,"w":173,"h":56,"label":{"x":16,"y":405,"w":173,"h":56}},{"id":"plan-check","x":16,"y":485,"w":166,"h":69,"label":{"x":16,"y":485,"w":166,"h":56}},{"id":"imports","x":16,"y":578,"w":208,"h":56,"label":{"x":16,"y":578,"w":208,"h":56}},{"id":"draft","x":232,"y":578,"w":114,"h":113,"label":{"x":232,"y":578,"w":82,"h":56}},{"id":"page","x":16,"y":723,"w":130,"h":129,"label":{"x":16,"y":723,"w":82,"h":56}},{"id":"reports","x":154,"y":723,"w":117,"h":116,"label":{"x":154,"y":723,"w":96,"h":56}},{"id":"scripts","x":16,"y":36,"w":96,"h":56,"label":{"x":16,"y":36,"w":96,"h":56}},{"id":"skill-codeplan","x":144,"y":36,"w":166,"h":165,"label":{"x":144,"y":36,"w":96,"h":56}},{"id":"test-config","x":474,"y":241,"w":89,"h":56,"label":{"x":474,"y":241,"w":89,"h":56}}],"externals":[{"id":"esbuild","x":8,"y":1020,"w":68,"h":40,"label":{"x":8,"y":1020,"w":68,"h":40}},{"id":"vitest","x":84,"y":1020,"w":68,"h":40,"label":{"x":84,"y":1020,"w":68,"h":40}}],"edges":[{"from":"cli","to":"settings","points":[[50,373],[50,397],[190,397],[190,330]]},{"from":"cli","to":"draft","points":[[50,373],[50,397],[442,397],[442,699],[308,699],[308,691]]},{"from":"cli","to":"reports","points":[[50,373],[50,397],[442,397],[442,860],[232,860],[232,839]]},{"from":"cli","to":"imports","points":[[50,373],[50,397],[442,397],[442,715],[120,715],[120,634]]},{"from":"cli","to":"counting","points":[[50,373],[50,397],[442,397],[442,469],[131,469],[131,461]]},{"from":"cli","to":"plan-check","points":[[50,373],[50,397],[442,397],[442,562],[126,562],[126,554]]},{"from":"cli","to":"page","points":[[50,373],[50,397],[442,397],[442,876],[102,876],[102,852]]},{"from":"counting","to":"settings","points":[[73,461],[73,477],[458,477],[458,381],[190,381],[190,330]]},{"from":"counting","to":"imports","points":[[73,461],[73,477],[426,477],[426,715],[120,715],[120,634]]},{"from":"counting","to":"plan-check","points":[[73,461],[73,477],[426,477],[426,562],[126,562],[126,554]]},{"from":"plan-check","to":"settings","points":[[71,554],[71,570],[458,570],[458,381],[190,381],[190,330]]},{"from":"plan-check","to":"counting","points":[[71,554],[71,570],[434,570],[434,469],[131,469],[131,461]]},{"from":"plan-check","to":"imports","points":[[71,554],[71,570],[410,570],[410,715],[120,715],[120,634]]},{"from":"draft","to":"settings","points":[[270,691],[270,707],[458,707],[458,381],[190,381],[190,330]]},{"from":"draft","to":"counting","points":[[270,691],[270,707],[434,707],[434,469],[131,469],[131,461]]},{"from":"page","to":"counting","points":[[59,852],[59,884],[434,884],[434,469],[131,469],[131,461]]},{"from":"page","to":"plan-check","points":[[59,852],[59,884],[418,884],[418,562],[126,562],[126,554]]},{"from":"reports","to":"counting","points":[[193,839],[193,868],[434,868],[434,469],[131,469],[131,461]]},{"from":"reports","to":"page","points":[[193,839],[193,876],[102,876],[102,852]]},{"from":"reports","to":"settings","points":[[193,839],[193,868],[458,868],[458,381],[190,381],[190,330]]},{"from":"reports","to":"plan-check","points":[[193,839],[193,868],[418,868],[418,562],[126,562],[126,554]]},{"from":"scripts","to":"cli","points":[[64,92],[64,100],[120,100],[120,233],[112,233],[112,269]]},{"from":"scripts","to":"skill-codeplan","points":[[64,92],[64,100],[120,100],[120,233],[318,233],[318,209],[227,209],[227,201]]},{"from":"scripts","to":"esbuild","points":[[64,92],[64,100],[120,100],[120,233],[571,233],[571,1076],[42,1076],[42,1060]]},{"from":"test-config","to":"vitest","points":[[518,297],[518,900],[151,900],[151,1020]]}],"connectors":[]}}</script>
+<div id="app"></div>
+<script type="application/json" id="codeplan-data">{"format":3,"plan":{"format":1,"name":"codeplan","about":"A command line tool that keeps a plan of a repository beside its code. {cli} runs each command with {settings}, {plan-check}, {counting} and {imports}, and writes its results through {page} and {reports}. {scripts} bundles the sources into {skill-codeplan}.","parts":[{"id":"cli","name":"Commands","zone":"src","about":"The entry point and the commands: it reads the arguments, runs check, update, draft, summary, snapshot, report, history and stamps, and turns each result into standard output, standard error and an exit code. It is the only part that calls every other part under src.","start":"src/cli.ts","paths":["src/bin.ts","src/cli.ts","src/index.ts"],"uses":[{"to":"settings","why":"to read codeplan.json","evidence":["src/cli.ts:271#cbd0e4f2"]},{"to":"draft","why":"to run the draft command","evidence":["src/cli.ts:626#3cdd9f28"]},{"to":"reports","why":"to print summary, snapshot, report and history","evidence":["src/cli.ts:486#a592687b","src/cli.ts:446#821d5613","src/cli.ts:476#b45b644d"]},{"to":"imports","why":"to find which part imports which","evidence":["src/cli.ts:195#f9c6f719","src/cli.ts:220#1ccb8be9"]},{"to":"counting","why":"to count the files and lines of each part","evidence":["src/cli.ts:185#4dd09b32"]},{"to":"plan-check","why":"to read plan.json, get its findings and judge evidence stamps","evidence":["src/cli.ts:276#3542d986","src/cli.ts:184#ad17b0f8","src/cli.ts:196#b95b3c49","src/cli.ts:259#2f415136"]},{"to":"page","why":"to make the page that update writes and check compares","evidence":["src/cli.ts:285#d1ce29f5","src/cli.ts:295#8040b775"]}]},{"id":"settings","name":"Config and globs","zone":"src","about":"Reads and checks codeplan.json, holds the rules of each language, and compiles glob patterns with their strength. It imports no other part; {counting}, {plan-check}, {draft} and {reports} use it as well as {cli}.","start":"src/config.ts","paths":["src/config.ts","src/glob.ts"]},{"id":"counting","name":"Watch set and ownership","zone":"src","about":"Decides which files are watched and which part owns each one, and counts files and lines. It reads every watched file once and keeps what {imports} needs from it. {plan-check}, {draft}, {page} and {reports} use its byCodeUnit sort order.","start":"src/measure.ts","paths":["src/measure.ts","src/lines.ts"],"uses":[{"to":"settings","why":"for the language rules and to compile the patterns of parts","evidence":["src/measure.ts:85#bf3e0dc6","src/measure.ts:196#18fea5be"]},{"to":"imports","why":"to read the package and import lines of a .java file, and to know which JS and TS files to keep","evidence":["src/measure.ts:271#9fa33df6","src/measure.ts:272#7e759053"]},{"to":"plan-check","why":"for the type of a part of the plan file","evidence":["src/measure.ts:9#0888f7e2"]}]},{"id":"plan-check","name":"Plan file and findings","zone":"src","about":"Reads plan.json, checks every field and makes the findings that check prints, and works out the stamps of evidence lines. It is separate from {counting}: this part looks at what people wrote, that one at the files.","start":"src/validate.ts","paths":["src/plan.ts","src/validate.ts","src/stamp.ts"],"uses":[{"to":"settings","why":"to check the form of a path in an evidence or a start","evidence":["src/stamp.ts:69#b17d74a1","src/validate.ts:464#7cf460fa"]},{"to":"counting","why":"to know whether an evidence path is a plain file, and for the sort order","evidence":["src/stamp.ts:50#2c0c0df8","src/validate.ts:9#62023e7a"]},{"to":"imports","why":"for the types of the import pairs it makes findings from","evidence":["src/validate.ts:7#e6e488c4","src/validate.ts:8#110d0397"]}]},{"id":"imports","name":"Imports of java and js files","zone":"src","about":"Finds what the .java files and the JS and TS files of the parts import, without a parser, and which part owns each imported file. It imports no other part.","start":"src/jsimports.ts","paths":["src/imports.ts","src/jsimports.ts"]},{"id":"draft","name":"Draft","zone":"src","about":"Reads a repository and proposes a first plan file and config file. It lists files with {counting} but decides the parts itself, so it does not need a plan file.","start":"src/draft.ts","paths":["src/draft.ts"],"uses":[{"to":"settings","why":"to read the config file and compile patterns","evidence":["src/draft.ts:406#cb02c585","src/draft.ts:527#8848f9c4"]},{"to":"counting","why":"to list the files of the repository and count lines","evidence":["src/draft.ts:434#02c73164","src/draft.ts:451#d2b94d75"]}]},{"id":"page","name":"Page","zone":"src","about":"Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.","start":"src/page.ts","paths":["src/map.ts","src/map-text.d.ts","src/mapdata.ts","src/page.ts","src/viewer.ts"],"uses":[{"to":"counting","why":"for the sort order of names and ids, and for the measurement type","evidence":["src/mapdata.ts:4#4151eb09"]},{"to":"plan-check","why":"for the type of a task of the plan file","evidence":["src/mapdata.ts:5#8e754813"]}]},{"id":"reports","name":"Text outputs","zone":"src","about":"The outputs other than the page: the Markdown summary and mermaid diagram, the snapshot and the pull request report, and the history file made from a directory of snapshots.","start":"src/report.ts","paths":["src/summary.ts","src/report.ts","src/history.ts"],"uses":[{"to":"counting","why":"for the measurement type and the sort order","evidence":["src/summary.ts:4#4151eb09","src/report.ts:154#1ff243f9"]},{"to":"page","why":"for the theme styles and theme button of the history file","evidence":["src/history.ts:7#2739e5d7"]},{"to":"settings","why":"for the config type and the fixed start of a pattern","evidence":["src/report.ts:3#42c3e154","src/report.ts:420#3ee068af"]},{"to":"plan-check","why":"for the reference pattern, the task statuses, the finding types and the evidence entries","evidence":["src/summary.ts:100#a54581c6","src/report.ts:241#bd83e92c"]}]},{"id":"scripts","name":"Build script","zone":"scripts","about":"Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}. It also makes the text of the layout function that {page} holds, the same for the build and for the tests.","start":"scripts/build.mjs","paths":["scripts/**"],"uses":[{"to":"cli","why":"its entry file is where the bundle starts","evidence":["scripts/build.mjs:21#33c6d1a4"]},{"to":"skill-codeplan","why":"the file it writes or compares","evidence":["scripts/build.mjs:15#90e7a391"]},{"to":"page","why":"to read the layout function","evidence":["scripts/map-text.mjs:14#32b5d997"]},{"to":"esbuild","why":"to bundle","evidence":["scripts/build.mjs:8#86b8af7c"]}]},{"id":"skill-codeplan","name":"Bundled tool","zone":"skill","about":"The skill folder. The one code file in it is codeplan.mjs, the bundle that {scripts} builds; it is committed so that the tool runs with Node alone.","start":"skill/codeplan/SKILL.md","paths":["skill/codeplan/**"]},{"id":"test-config","name":"Test config","about":"The vitest config at the repository root.","start":"vitest.config.ts","paths":["vitest.config.ts"],"uses":[{"to":"scripts","why":"for the text of the layout function","evidence":["vitest.config.ts:2#bac8dcc7"]},{"to":"vitest","why":"to define the config","evidence":["vitest.config.ts:1#f209e2ce"]}]}],"externals":[{"id":"esbuild","name":"esbuild","about":"The bundler package, a development dependency."},{"id":"vitest","name":"vitest","about":"The test runner package, a development dependency."}],"scenarios":[{"id":"check-command","name":"One run of check","steps":[{"at":"cli","does":"The entry file hands the arguments to main; run finds the command check and calls check."},{"at":"settings","does":"Reads codeplan.json, or takes the defaults, and gives back the config."},{"at":"cli","does":"With the config's home, asks {plan-check} for the plan file."},{"at":"plan-check","does":"Reads plan.json and prepares its parts for counting."},{"at":"cli","does":"Hands the config and the parts to {counting}."},{"at":"counting","does":"Lists the files, keeps the watched ones, gives each to the part with the strongest pattern and counts its lines."},{"at":"cli","does":"When every part is counted and no file is contested, asks {imports} for the import pairs."},{"at":"imports","does":"Finds the import paths of the JS and TS files and the parts that own the imported files."},{"at":"cli","does":"Hands the prepared plan, the counts and the import pairs to {plan-check}."},{"at":"plan-check","does":"Makes the findings, and judges each evidence against the stamps of its file."},{"at":"cli","does":"When there is no error and no contested file, asks {page} for the page as it would be written now."},{"at":"page","does":"Works out what the map shows and returns the HTML."},{"at":"cli","does":"Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."}]}]},"measure":{"parts":[{"id":"cli","files":3,"lines":676},{"id":"settings","files":2,"lines":356},{"id":"counting","files":2,"lines":295},{"id":"plan-check","files":3,"lines":800},{"id":"imports","files":2,"lines":521},{"id":"draft","files":1,"lines":1028},{"id":"page","files":5,"lines":1530},{"id":"reports","files":3,"lines":1144},{"id":"scripts","files":2,"lines":85},{"id":"skill-codeplan","files":1,"lines":4460},{"id":"test-config","files":1,"lines":9}],"files":25,"lines":10904},"orphans":[],"unwatched":0,"tasks":[],"parts":[{"id":"cli","state":"outside"},{"id":"settings","state":"outside"},{"id":"counting","state":"outside"},{"id":"plan-check","state":"outside"},{"id":"imports","state":"outside"},{"id":"draft","state":"outside"},{"id":"page","state":"outside"},{"id":"reports","state":"outside"},{"id":"scripts","state":"outside"},{"id":"skill-codeplan","state":"outside"},{"id":"test-config","state":"outside"}],"zones":[{"name":"src","lines":6350,"parts":["page","reports","draft","plan-check","cli","imports","settings","counting"]},{"name":"skill","lines":4460,"parts":["skill-codeplan"]},{"name":"scripts","lines":85,"parts":["scripts"]},{"name":"","lines":9,"parts":["test-config"]}]}</script>
 <script>
-(function () {
-  var NS = "http://www.w3.org/2000/svg";
-  var data = JSON.parse(document.getElementById("codeplan-data").textContent);
-  var plan = data.plan;
-  var layout = data.layout;
-  var plane = document.getElementById("plane");
-  plane.setAttribute("viewBox", "0 0 " + layout.width + " " + layout.height);
-  function make(name, attrs, parent) {
-    var el = document.createElementNS(NS, name);
-    for (var k in attrs) el.setAttribute(k, String(attrs[k]));
-    parent.appendChild(el);
-    return el;
+(() => {
+  const pen = document.createElement("canvas").getContext("2d");
+  const textWidth = (text, size, weight) => {
+    pen.font = weight + " " + size + 'px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+    return pen.measureText(text).width;
+  };
+  const { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf } = (function mapTools(textWidth) {
+  const GAP = 9;
+  const ZONE_GAP = 13;
+  const PAD = 9;
+  const CELL_GAP = 3;
+  const TRIES = 12;
+  const NOISE = 1e-6;
+  const BREAKS = /[^\s\-./_]*[\-./_]+|[^\s\-./_]+\s*|\s+/g;
+  const WORDS = /[^\s-]*-+|[^\s-]+\s*|\s+/g;
+  const DIGIT_WIDTHS = [60, 41, 60, 60, 63, 60, 60, 57, 60, 60];
+  const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
+  const count = (n, one) => `${String(n).replace(/\B(?=(\d{3})+$)/g, ",")} ${one}${n === 1 ? "" : "s"}`;
+  const numberWidth = (n, height) => {
+    const digits = [...String(n)];
+    return (sum(digits, (d) => DIGIT_WIDTHS[Number(d)]) + (digits.length - 1) * 5) * height / 100;
+  };
+  const weightOf = (lines) => 1 + 0.36 * (lines < 100 ? 0 : Math.floor(Math.log(lines / 100) / Math.log(4)) + 1);
+  const checkHeight = (h) => Math.max(15, Math.min(26, h * 0.24));
+  function wrap(text, size, weight, width, breaks = BREAKS) {
+    const lines = [];
+    let now = "";
+    for (const word of text.match(breaks) ?? []) {
+      if (now && textWidth((now + word).trimEnd(), size, weight) > width) {
+        lines.push(now.trimEnd());
+        now = word;
+      } else now += word;
+      if (textWidth(now.trimEnd(), size, weight) > width) return null;
+    }
+    if (now) lines.push(now.trimEnd());
+    return lines;
   }
-  function html(name, parent) {
-    var el = document.createElement(name);
-    parent.appendChild(el);
-    return el;
+  function wrapAnywhere(text, size, weight, width) {
+    const lines = [""];
+    for (const c of text) {
+      const last = lines[lines.length - 1];
+      if (last && textWidth(last + c, size, weight) > width) lines.push(c);
+      else lines[lines.length - 1] = last + c;
+    }
+    return lines;
   }
-  // The first n lines (one when n is not given) are name lines.
-  function textBox(box, lines, cls, parent, n) {
-    var clip = make("svg", { x: box.x, y: box.y, width: box.w, height: box.h, overflow: "hidden" }, parent);
-    for (var i = 0; i < lines.length; i++) {
-      var t = make("text", { x: 6, y: 16 * (i + 1), "class": i < (n || 1) ? cls + " name" : cls }, clip);
-      t.textContent = lines[i];
+  function clip(lines, most, size, weight, width) {
+    if (lines.length <= most) return lines;
+    const end = [...lines[most - 1]];
+    while (end.length > 0 && textWidth(end.join("") + "\u2026", size, weight) > width) end.pop();
+    return [...lines.slice(0, most - 1), end.join("").trimEnd() + "\u2026"];
+  }
+  function sharedStart(names) {
+    if (names.length < 3) return "";
+    let start = names[0];
+    for (const name of names) while (!name.startsWith(start)) start = start.slice(0, -1);
+    start = start.slice(0, Math.max(...["-", "/", ".", "_", " "].map((c) => start.lastIndexOf(c))) + 1);
+    return start.length >= 6 ? start : "";
+  }
+  function needOf(part, start) {
+    const rest = part.name.slice(start.length);
+    const words = rest.match(BREAKS) ?? [];
+    const widths = words.flatMap((_, i) => words.slice(i).map((_2, j) => textWidth(words.slice(i, i + j + 1).join("").trimEnd(), 12, 700))).sort((a, b) => a - b);
+    const all = textWidth(rest, 12, 700);
+    const unbroken = words.some((word) => textWidth(word.trimEnd(), 12, 700) > 150);
+    const known = /* @__PURE__ */ new Map();
+    return {
+      rows: (width) => {
+        if (unbroken) return Math.min(4, Math.ceil(all * 1.05 / Math.max(1, width)));
+        const w = Math.floor(width);
+        const at = widths.findIndex((x) => x > w);
+        if (!known.has(at)) known.set(at, wrap(rest, 12, 700, w)?.length ?? 0);
+        return known.get(at);
+      },
+      least: Math.max(start ? textWidth(start, 11, 500) : 0, textWidth(part.planned ? "planned" : count(part.lines, "line"), 11, 500), numberWidth(20, 30)),
+      extra: (start ? 14 : 0) + 27
+    };
+  }
+  function partCost(need, w, h) {
+    const rows = need.rows(w - 14);
+    const short = Math.max(0, need.least + 14 - w);
+    const high = (rows || 5) * 13.7 + need.extra;
+    const over = Math.max(0, high - h);
+    const low = Math.max(0, high + 38 - h);
+    return (rows ? 0 : 200) + short * 20 + over * 20 + low * low * 0.04 + low * 0.5 + Math.log(w / h / 1.45) ** 2;
+  }
+  function split(n, k, cost, limit) {
+    const best = Array.from({ length: k + 1 }, () => Array(n + 1).fill(Infinity));
+    const from = best.map(() => Array(n + 1).fill(0));
+    best[0][0] = 0;
+    for (let i = 0; i < n; i++) {
+      let spent = Infinity;
+      for (let r = Math.max(0, k - n + i); r < k; r++) spent = Math.min(spent, best[r][i]);
+      if (spent === Infinity) continue;
+      for (let j = i + 1; j <= n; j++) {
+        const low = Math.max(0, k - 1 - n + j);
+        const high = Math.min(i, j < n ? k - 2 : k - 1);
+        if (low > high) continue;
+        const c = cost(i, j, spent);
+        for (let r = low; r <= high; r++) {
+          const all = best[r][i] + c;
+          if (all <= limit && all < best[r + 1][j]) {
+            best[r + 1][j] = all;
+            from[r + 1][j] = i;
+          }
+        }
+      }
+    }
+    if (best[k][n] === Infinity) return null;
+    const cuts = [n];
+    for (let r = k; r > 0; r--) cuts.unshift(from[r][cuts[0]]);
+    return { cost: best[k][n], cuts };
+  }
+  function placeParts(items, w, h, limit) {
+    const n = items.length;
+    const total = sum(items, (p) => p.weight);
+    const guess = Math.sqrt(n * 1.45 * h / w);
+    const counts = [];
+    for (let k = 1; k <= n && h - GAP * (k - 1) >= k * 24; k++) counts.push(k);
+    if (counts.length === 0) return { cost: 1e7 };
+    let best = null;
+    for (const k of counts.sort((a, b) => Math.abs(a - guess) - Math.abs(b - guess))) {
+      const H = h - GAP * (k - 1);
+      const found = split(n, k, (i, j, spent) => {
+        const W = w - GAP * (j - i - 1);
+        if (W < (j - i) * 24) return 1e6;
+        let row = 0;
+        for (let a = i; a < j; a++) row += items[a].weight;
+        let c = 0;
+        for (let a = i; a < j && spent + c <= limit; a++) c += partCost(items[a].need, W * items[a].weight / row, H * row / total);
+        return c;
+      }, limit);
+      if (found && (!best || found.cost < best.cost || k < best.k)) {
+        best = { ...found, k };
+        limit = found.cost;
+      }
+    }
+    if (!best) return { cost: Infinity };
+    const at = /* @__PURE__ */ new Map();
+    let y = 0;
+    for (let r = 0; r < best.k; r++) {
+      const row = items.slice(best.cuts[r], best.cuts[r + 1]);
+      const weight = sum(row, (p) => p.weight);
+      const W = w - GAP * (row.length - 1);
+      const high = (h - GAP * (best.k - 1)) * weight / total;
+      let x = 0;
+      for (const p of row) {
+        const wide = W * p.weight / weight;
+        at.set(p.id, { x, y, w: wide, h: high });
+        x += wide + GAP;
+      }
+      y += high + GAP;
+    }
+    return { cost: best.cost, at };
+  }
+  const headOf = (input) => input.zones.filter((z) => z.name).length > 5 ? 29 : 40;
+  function layOut(input, items, H) {
+    const { W, wide } = input;
+    const head = headOf(input);
+    const zones = input.zones.map((z) => {
+      const list = z.parts.map((id) => items.get(id));
+      const title = textWidth(z.name, 11, 600) + z.name.length * 11 * 0.13 + 16 + textWidth(count(z.lines, "line"), 12, 500) + 2 * PAD;
+      return { list, weight: sum(list, (p) => p.weight), top: z.name ? head : PAD, title: z.name ? Math.min(W - 1, title) : 0 };
+    });
+    const total = sum(zones, (z) => z.weight);
+    const known = /* @__PURE__ */ new Map();
+    const inside = (i, w, h, limit) => {
+      const key = `${i} ${w.toFixed(1)} ${h.toFixed(1)}`;
+      const old = known.get(key);
+      if (old && (old.at || old.tried >= limit)) return old;
+      const found = { ...placeParts(zones[i].list, w - 2 * PAD, h - zones[i].top - PAD, limit), tried: limit };
+      known.set(key, found);
+      return found;
+    };
+    let best = null;
+    const consider = (rows2, k2) => {
+      const boxes2 = (i, j) => {
+        const run = zones.slice(i, j);
+        const weight = sum(run, (z) => z.weight);
+        if (rows2) {
+          const w2 = W - ZONE_GAP * (run.length - 1);
+          const h2 = H - (ZONE_GAP * (k2 - 1) + k2 * (head + PAD));
+          return run.map((z) => ({ w: w2 * z.weight / weight, h: h2 * weight / total + head + PAD }));
+        }
+        const w = (W - ZONE_GAP * (k2 - 1)) * weight / total;
+        const h = H - ZONE_GAP * (run.length - 1) - sum(run, (z) => z.top + PAD);
+        return run.map((z) => ({ w, h: h * z.weight / weight + z.top + PAD }));
+      };
+      const limit = best ? best.cost : Infinity;
+      const found = split(zones.length, k2, (i, j, spent) => {
+        const run = boxes2(i, j);
+        const bad = run.map((b, n) => b.w < Math.max(60, zones[i + n].title) || b.h < 60);
+        if (bad.filter(Boolean).length * 1e6 > limit) return Infinity;
+        return run.reduce((c, b, n) => c + (bad[n] ? 1e6 : spent + c > limit ? 0 : inside(i + n, b.w, b.h, limit - spent - c + 1e-6).cost), 0);
+      }, limit);
+      if (found && (!best || found.cost < best.cost)) best = { ...found, rows: rows2, k: k2, boxes: boxes2 };
+    };
+    for (let k2 = 1; k2 <= Math.min(zones.length, wide ? 6 : zones.length); k2++) {
+      consider(true, k2);
+      if (wide && k2 > 1) consider(false, k2);
+    }
+    const { cuts, rows, k, boxes } = best;
+    const places = { zones: [], parts: /* @__PURE__ */ new Map(), H, rows };
+    const whole = (r) => {
+      const x = Math.round(r.x + NOISE);
+      const y = Math.round(r.y + NOISE);
+      return { x, y, w: Math.round(r.x + r.w + NOISE) - x, h: Math.round(r.y + r.h + NOISE) - y };
+    };
+    let across = 0;
+    for (let r = 0; r < k; r++) {
+      const run = boxes(cuts[r], cuts[r + 1]);
+      let along = 0;
+      run.forEach((box, n) => {
+        const i = cuts[r] + n;
+        const x = rows ? along : across;
+        const y = rows ? across : along;
+        places.zones.push(whole({ x, y, ...box }));
+        for (const [id, q] of inside(i, box.w, box.h, Infinity).at ?? []) {
+          places.parts.set(id, whole({ x: x + PAD + q.x, y: y + zones[i].top + q.y, w: q.w, h: q.h }));
+        }
+        along += (rows ? box.w : box.h) + ZONE_GAP;
+      });
+      across += (rows ? run[0].h : run[0].w) + ZONE_GAP;
+    }
+    return places;
+  }
+  function stack(input) {
+    const parts = /* @__PURE__ */ new Map();
+    let y = -ZONE_GAP;
+    const zones = input.zones.map((zone) => {
+      const from = y += ZONE_GAP;
+      y += zone.name ? headOf(input) : PAD;
+      for (const id of zone.parts) {
+        parts.set(id, { x: PAD, y, w: Math.max(1, input.W - 2 * PAD), h: 60 });
+        y += 60 + GAP;
+      }
+      return { x: 0, y: from, w: Math.max(1 + 2 * PAD, input.W), h: y - from };
+    });
+    return { zones, parts, H: Math.max(input.H0, y), rows: true };
+  }
+  function place(input, raised = true) {
+    const given = new Map(input.parts.map((p) => [p.id, p]));
+    const items = /* @__PURE__ */ new Map();
+    for (const zone of input.zones) {
+      const list = zone.parts.map((id) => given.get(id));
+      const start = sharedStart(list.map((p) => p.name));
+      for (const p of list) {
+        items.set(p.id, { ...p, start, need: needOf(p, start), weight: weightOf(p.lines) });
+      }
+    }
+    let H = input.H0;
+    let places = null;
+    for (let i = 0; i < TRIES && !places; i++) {
+      places = layOut(input, items, H);
+      if (places.parts.size < items.size || [...places.zones, ...places.parts.values()].some((r) => r.w <= 0 || r.h <= 0)) places = null;
+      H = Math.ceil(H * 1.1);
+    }
+    places ??= stack(input);
+    if (raised) raise(input, items, places);
+    return places;
+  }
+  function face(part, start, w, h, shown, done, least, say, small = false) {
+    const n = shown.length;
+    const several = n > 1;
+    const words = several && w / n >= 34 && new Set(shown.map((t) => t.doing)).size > 1;
+    const pad = w > 210 && h > 110 ? 13 : w > 140 && h > 84 ? 9 : 7;
+    const inner = w - 2 * pad;
+    const top = h >= 84 ? pad - 2 : 4;
+    const word = words ? 14 : 0;
+    const cellPad = several ? Math.round(Math.max(3, Math.min(10, Math.max(4, h * 0.055), (w / n - 28) / 2))) : pad;
+    const low = several || h >= 84 ? cellPad : 4;
+    const under = n === 0 ? pad : several ? 2 * cellPad + 5 + word : low + 2;
+    const biggest = small ? 11 : Math.round(Math.max(12, Math.min(27, Math.sqrt(w * h) / 8.6)));
+    const keep = n > 0 ? Math.max(Math.min(30, h * 0.36), h * 0.4) : done ? checkHeight(h) : 0;
+    let rest = part.name.slice(start.length);
+    let size = 11;
+    let startSize = 0;
+    let lines = null;
+    for (const [below, smallest] of [[keep, 12], [keep && 26, 11], [keep && 20, 11]]) {
+      for (let s = biggest; s >= smallest && !lines; s--) {
+        const wrapped = wrap(rest, s, 700, inner);
+        const above = start ? Math.max(11, Math.min(14, s * 0.72)) : 0;
+        if (!wrapped || start && textWidth(start, above, 500) > inner) continue;
+        if (wrapped.length > (s > 13 ? 2 : 4) || top + above * 1.2 + wrapped.length * s * 1.14 + 15 + below + under > h) continue;
+        lines = wrapped;
+        size = s;
+        startSize = above;
+      }
+    }
+    let cut = "";
+    if (!lines) {
+      if (start && textWidth(start, 11, 500) > inner) {
+        start = "";
+        rest = part.name;
+      }
+      startSize = start ? 11 : 0;
+      const wrapped = wrap(rest, 11, 700, inner);
+      const room = (below) => Math.max(1, Math.floor((h - top - startSize * 1.2 - 15 - under - below) / 12.54));
+      const most = room(n > 0 ? 14 : done ? 12 : 0);
+      lines = wrapped && wrapped.length <= most ? wrapped : clip(wrapped ?? wrapAnywhere(rest, 11, 700, inner), room(n > 0 ? 22 : done ? 12 : 0), 11, 700, inner);
+      if (lines[lines.length - 1].endsWith("\u2026")) cut = wrapped ? "words" : "letters";
+    }
+    const nameHeight = startSize * 1.2 + lines.length * size * 1.14;
+    const countSize = Math.min(13, Math.max(11, size * 0.62));
+    const y = top + nameHeight + 2 + countSize * 1.3;
+    const cellWidth = (t, H) => several ? Math.max(numberWidth(t.number, H), words ? 25 : 0) + 2 * cellPad : numberWidth(t.number, H);
+    let numberHeight = 0;
+    let inLane = n;
+    if (n > 0) {
+      const width = (H) => sum(shown, (t) => cellWidth(t, H)) + CELL_GAP * (n - 1);
+      numberHeight = Math.min(180, h * (w < 190 || w / h > 1.3 ? 0.66 : 0.5), h - y - under);
+      while (numberHeight > 0 && width(numberHeight) > (several ? w : inner)) numberHeight -= 0.5;
+      numberHeight = Math.floor(numberHeight);
+      if (several && numberHeight < least) {
+        for (let k = 2; k <= n; k++) {
+          const each = Math.ceil(n / k);
+          const rows = Math.ceil(n / each);
+          const room = (w - CELL_GAP * (each - 1)) / each;
+          let H = Math.floor((h - y - 5 - CELL_GAP * (rows - 1)) / rows - 2 * cellPad - word);
+          while (H > 0 && shown.some((t) => cellWidth(t, H) > room)) H--;
+          if (H > numberHeight) {
+            numberHeight = H;
+            inLane = each;
+          }
+        }
+      }
+      if (numberHeight < least && size > 11 && !small) {
+        const smaller = face(part, start, w, h, shown, done, least, say, true);
+        if (smaller.numberHeight > numberHeight) return smaller;
+      }
+    }
+    const base = { pad, cut, numberHeight, end: top + nameHeight + 2 + countSize * 1.2 };
+    const name = { x: pad, y: top, size, lines };
+    const plain = { ...base, start, startSize, name, counts: null, words, cells: [], titles: [], about: null };
+    if (!say) return plain;
+    const counts = say.counts.find((text, i, all) => textWidth(text, countSize, 500) <= (i === all.length - 1 ? w - pad - 3 : inner));
+    const cellsAt = (H, above) => {
+      const lanes = Math.ceil(n / inLane);
+      const tall = H + 2 * cellPad + word + above;
+      const even = Math.floor((w - CELL_GAP * (n - 1)) / n);
+      const fit = shown.every((t) => cellWidth(t, H) <= even);
+      const spare = (w - sum(shown, (t) => cellWidth(t, H)) - CELL_GAP * (n - 1)) / n;
+      let next = 0;
+      return shown.map((t, i) => {
+        if (lanes > 1) {
+          const wide2 = (w - CELL_GAP * (inLane - 1)) / inLane;
+          const x2 = i % inLane * (wide2 + CELL_GAP);
+          const top3 = h - (lanes - Math.floor(i / inLane)) * (tall + CELL_GAP) + CELL_GAP;
+          return { x: x2, y: top3, w: wide2, h: tall, numberX: x2 + cellPad, numberY: top3 + cellPad + word };
+        }
+        const x = next;
+        const wide = i === n - 1 ? w - x : fit ? even : Math.round(cellWidth(t, H) + spare);
+        const top2 = several ? h - tall : 0;
+        next += wide + CELL_GAP;
+        return { x, y: top2, w: wide, h: h - top2, numberX: x + cellPad, numberY: h - low - H };
+      });
+    };
+    const LINE = 1.18;
+    const named = (H) => {
+      const all = cellsAt(H, 0);
+      for (let s = Math.min(16, Math.max(12, size * 0.64)); s >= 11; s -= 0.5) {
+        const titles2 = shown.map((t, i) => {
+          const c = all[i];
+          const x = c.numberX + numberWidth(t.number, H) + Math.max(7, H * 0.12);
+          const room = c.x + c.w - cellPad - x;
+          const fits = words || textWidth(t.doing ? "now" : "next", 11, 600) <= room;
+          const lines2 = fits ? wrap(t.name, s, 700, room, WORDS) : null;
+          const high = (lines2?.length ?? 6) * s * LINE + (words ? 0 : 14);
+          return { x, y: h - low - high, size: s, lines: lines2 ?? [], word: !words, high };
+        });
+        if (titles2.every((t) => t.lines.length > 0 && t.lines.length <= 5 && t.high <= H + 2)) return { above: 0, titles: titles2 };
+      }
+      if (several && h > 150) {
+        for (let s = 14; s >= 11.5; s -= 0.5) {
+          const lines2 = shown.map((t, i) => wrap(t.name, s, 700, all[i].w - 2 * cellPad, WORDS));
+          const above = Math.max(...lines2.map((l) => l ? l.length * s * LINE + 7 : Infinity));
+          if (y + CELL_GAP + 4 + above + word + H + 2 * cellPad > h) continue;
+          return { above, titles: lines2.map((l, i) => ({ x: all[i].numberX, y: h - low - H - word - above, size: s, lines: l, word: false })) };
+        }
+      }
+      return null;
+    };
+    let found = null;
+    if (n > 0 && inLane === n && shown.every((t) => t.name)) {
+      const smallest = Math.max(24, numberHeight * (several && h > 150 ? 0.6 : 0.85));
+      for (let H = numberHeight; H >= smallest && !found; H--) {
+        found = named(H);
+        if (found) numberHeight = H;
+      }
+    }
+    const cells = n > 0 ? cellsAt(numberHeight, found?.above ?? 0) : [];
+    const titles = found?.titles ?? [];
+    const describe = (x, from, to) => {
+      const room = w - pad - x;
+      if (room < 98) return null;
+      for (let s = Math.min(15, Math.max(12, size * 0.66)); s >= 12; s--) {
+        const most = Math.min(8, Math.floor((to - from) / (s * 1.32)));
+        let text = "";
+        let fitting = null;
+        for (const sentence of say.sentences) {
+          text = (text + " " + sentence).trim();
+          const wrapped = wrap(text, s, 500, Math.min(room, s * 31), WORDS);
+          if (!wrapped || wrapped.length > most) break;
+          fitting = wrapped;
+        }
+        if (fitting) return { x, y: from, size: s, lines: fitting };
+      }
+      return null;
+    };
+    const floor = several ? cells[0].y - CELL_GAP : n > 0 ? cells[0].numberY : h - (done ? pad + checkHeight(h) - 4 : 4);
+    let about = describe(pad, y + 5, floor - 4);
+    if (!about && titles.length === 1) about = describe(titles[0].x, cells[0].numberY - 2, titles[0].y - 7);
+    return {
+      ...plain,
+      numberHeight,
+      counts: counts === void 0 ? null : { x: pad, y: top + nameHeight + 2, size: countSize, lines: [counts] },
+      cells,
+      titles,
+      about
+    };
+  }
+  function raise(input, items, places) {
+    const { zones, parts: at, rows } = places;
+    const least = input.wide ? 21 : 18;
+    const widest = Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100));
+    const lacks = (id) => {
+      const p = items.get(id);
+      const { w, h } = at.get(id);
+      const shown = widest.slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
+      for (let H = h; H <= h + 240; H += 2) {
+        const all = face(p, p.start, w, H, shown, false, least);
+        if (all.cut === "words" || all.end > H) continue;
+        if (!p.tasks || all.numberHeight >= least && face(p, p.start, w, H, [], true, least).end <= H - all.pad - checkHeight(H) + 2) return H - h;
+      }
+      return 0;
+    };
+    const groups = (list, key) => {
+      const out = /* @__PURE__ */ new Map();
+      for (const x of list) out.set(key(x), [...out.get(key(x)) ?? [], x]);
+      return [...out.values()];
+    };
+    const share = (list, extra) => list.map((x, i) => x + Math.floor(extra * (i + 1) / list.length) - Math.floor(extra * i / list.length));
+    const total = (list) => sum(list, (x) => x);
+    const own = (run) => rows ? Math.max(...run.map((q) => total(q.add))) : sum(run, (q) => total(q.add));
+    for (let turn = 0; turn < 3; turn++) {
+      const state = zones.map((zone, i) => {
+        const lines = groups(input.zones[i].parts, (id) => at.get(id).y);
+        return { zone, lines, add: lines.map((line) => Math.max(...line.map(lacks))) };
+      });
+      const runs = groups(state, ({ zone }) => rows ? zone.y : zone.x);
+      const most = Math.max(...runs.map(own));
+      let down = 0;
+      for (const run of runs) {
+        const extra = rows ? own(run) : most;
+        const shares = rows ? run.map(() => extra) : share(run.map((q) => total(q.add)), extra - own(run));
+        let y = down;
+        run.forEach((q, i) => {
+          const add = share(q.add, shares[i] - total(q.add));
+          let moved = y;
+          q.lines.forEach((line, k) => {
+            for (const id of line) {
+              const r = at.get(id);
+              r.y += moved;
+              r.h += add[k];
+            }
+            moved += add[k];
+          });
+          q.zone.y += y;
+          q.zone.h += total(add);
+          if (!rows) y += total(add);
+        });
+        if (rows) down += extra;
+      }
+      places.H += rows ? down : most;
     }
   }
-  function str(v) { return typeof v === "string" ? v : ""; }
-  function points(list) {
-    var out = [];
-    for (var i = 0; i < list.length; i++) out.push(list[i][0] + "," + list[i][1]);
-    return out.join(" ");
-  }
-
-  var names = Object.create(null);
-  var planParts = plan.parts || [];
-  var planExternals = plan.externals || [];
-  var planned = Object.create(null);
-  for (var i = 0; i < planParts.length; i++) {
-    names[planParts[i].id] = str(planParts[i].name) || planParts[i].id;
-    if (planParts[i].planned === true) planned[planParts[i].id] = true;
-  }
-  // The zones in the order they first come in the plan's parts; the i-th
-  // takes colour (i mod 6) + 1.
-  var zoneColour = Object.create(null);
-  var zoneOrder = [];
-  for (var y = 0; y < planParts.length; y++) {
-    var zn = str(planParts[y].zone);
-    if (zn && !(zn in zoneColour)) zoneColour[zn] = zoneOrder.push(zn) % 6 || 6;
-  }
-  var zoneList = document.getElementById("zones");
-  for (var yo = 0; yo < zoneOrder.length; yo++) {
-    var item = html("span", zoneList);
-    item.setAttribute("data-zone", zoneOrder[yo]);
-    item.setAttribute("data-colour", zoneColour[zoneOrder[yo]]);
-    item.textContent = zoneOrder[yo];
-  }
-  for (var e = 0; e < planExternals.length; e++) names[planExternals[e].id] = str(planExternals[e].name) || planExternals[e].id;
-  var measured = Object.create(null);
-  for (var j = 0; j < data.measure.parts.length; j++) measured[data.measure.parts[j].id] = data.measure.parts[j];
-
-  // A part's label: its name on one line, or the two lines of wrap, then
-  // the line count and the file count.
-  function partText(part, m, parent) {
-    var name = part.label.wrap || [names[part.id] || part.id];
-    textBox(part.label, name.concat([m.lines + " lines", planned[part.id] ? "planned" : m.files + " files"]), "label", parent, name.length);
-  }
-
-  var defs = make("defs", {}, plane);
-  // The arrowhead is 6 drawing units whatever the line width or highlight,
-  // so it stays in the gap of 8 before the rectangle and inside the canvas.
-  var marker = make("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 6, markerHeight: 6, markerUnits: "userSpaceOnUse", orient: "auto" }, defs);
-  make("path", { d: "M0,0 L10,5 L0,10 z", "class": "arrow" }, marker);
-
-  for (var z = 0; z < layout.zones.length; z++) {
-    var zone = layout.zones[z];
-    make("rect", { x: zone.x, y: zone.y, width: zone.w, height: zone.h, "class": "zone", "data-zone": zone.name, "data-colour": zoneColour[zone.name] }, plane);
-    textBox(zone.title, [zone.name], "zone-title", plane);
-  }
-  var rects = Object.create(null);
-  for (var p = 0; p < layout.parts.length; p++) {
-    var part = layout.parts[p];
-    var m = measured[part.id] || { lines: 0, files: 0 };
-    rects[part.id] = make("rect", { x: part.x, y: part.y, width: part.w, height: part.h, "class": "part", "data-id": part.id }, plane);
-    if (planned[part.id]) rects[part.id].setAttribute("data-planned", "true");
-    partText(part, m, plane);
-  }
-  for (var x = 0; x < layout.externals.length; x++) {
-    var ext = layout.externals[x];
-    rects[ext.id] = make("rect", { x: ext.x, y: ext.y, width: ext.w, height: ext.h, "class": "external", "data-id": ext.id }, plane);
-    textBox(ext.label, [names[ext.id] || ext.id, "external"], "label", plane);
-  }
-  var edges = [];
-  for (var d = 0; d < layout.edges.length; d++) {
-    var edge = layout.edges[d];
-    edges.push({ from: edge.from, to: edge.to, el: make("polyline", { points: points(edge.points), "class": "edge", "marker-end": "url(#arrow)", "data-from": edge.from, "data-to": edge.to }, plane) });
-  }
-  var connectors = [];
-  for (var c = 0; c < layout.connectors.length; c++) {
-    var con = layout.connectors[c];
-    connectors.push({ scenario: con.scenario, step: con.step, el: make("polyline", { points: points(con.points), "class": "connector", "data-scenario": con.scenario, "data-step": con.step }, plane) });
-  }
-
-  var legend = document.getElementById("legend");
-  function line(text) { html("p", legend).textContent = text; }
-  var title = str(plan.name);
-  line(data.measure.files + " files, " + data.measure.lines + " lines" + (title ? " \u00b7 " + title : ""));
-  if (data.orphans.length > 0) line(data.orphans.length + " orphan files: no part owns them");
-  if (data.unwatched > 0) line(data.unwatched + " unwatched files: code outside the watch set");
-  if (title) document.title = title;
-
-  // The view: the picture at scale s in the scroll frame. Its width and
-  // height attributes are the size times s; the frame scrolls the rest.
-  var view = document.getElementById("view");
-  var S_MAX = 4;
-  var R = 1.25;
-  var scale = 1;
-  var frameWidth = -1;
-  function setScale(s) {
-    scale = s;
-    plane.setAttribute("width", layout.width * s);
-    plane.setAttribute("height", layout.height * s);
-  }
-  function smallest() { return Math.min(view.clientWidth / layout.width, view.clientHeight / layout.height, S_MAX); }
-  // The first state: as wide as the frame, at most 2, top left.
-  function start() {
-    frameWidth = view.clientWidth;
-    var s = Math.min(frameWidth / layout.width, 2);
-    view.style.height = layout.height * s + "px";
-    setScale(s);
-    view.scrollLeft = 0;
-    view.scrollTop = 0;
-  }
-  function fit() {
-    setScale(smallest());
-    view.scrollLeft = 0;
-    view.scrollTop = 0;
-  }
-  // The gap before a picture smaller than the frame on one axis.
-  function gap(f, l, s) { return Math.max(0, (f - l * s) / 2); }
-  // The drawing point at (x, y) in the frame stays there.
-  function zoomTo(s, x, y) {
-    s = Math.min(Math.max(s, smallest()), S_MAX);
-    if (s === scale) return;
-    var fw = view.clientWidth;
-    var fh = view.clientHeight;
-    var w = layout.width;
-    var h = layout.height;
-    var drawX = (view.scrollLeft + x - gap(fw, w, scale)) / scale;
-    var drawY = (view.scrollTop + y - gap(fh, h, scale)) / scale;
-    setScale(s);
-    view.scrollLeft = drawX * s + gap(fw, w, s) - x;
-    view.scrollTop = drawY * s + gap(fh, h, s) - y;
-  }
-  function stepScale(f) { zoomTo(scale * f, view.clientWidth / 2, view.clientHeight / 2); }
-  function tool(role, text, title, act) {
-    var button = html("button", document.getElementById("tools"));
-    button.type = "button";
-    button.setAttribute("data-role", role);
-    button.textContent = text;
-    button.title = title;
-    button.addEventListener("click", act);
-  }
-  tool("zoom-in", "+", "Zoom in (+ key)", function () { stepScale(R); });
-  tool("zoom-out", "−", "Zoom out (- key)", function () { stepScale(1 / R); });
-  tool("fit", "fit", "Show the whole picture (0 key)", fit);
-  tool("fit-width", "width", "Fit the picture to the width of the page", start);
-  // Ctrl or Cmd with the wheel, and a pinch on a trackpad, zoom at the
-  // pointer; the page itself never zooms from it.
-  view.addEventListener("wheel", function (event) {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    var d = event.deltaY;
-    if (d === 0) return;
-    var f = event.deltaMode === 0 ? Math.min(Math.max(Math.pow(R, -d / 100), 1 / R), R) : d < 0 ? R : 1 / R;
-    var box = view.getBoundingClientRect();
-    zoomTo(scale * f, event.clientX - box.left, event.clientY - box.top);
-  }, { passive: false });
-  // A drag with the mouse or a pen moves the picture after 4px.
-  var drag = null;
-  view.addEventListener("pointerdown", function (event) {
-    var box = view.getBoundingClientRect();
-    if (event.button !== 0 || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
-    if (event.clientX - box.left >= view.clientWidth || event.clientY - box.top >= view.clientHeight) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop, on: false };
-  });
-  view.addEventListener("pointermove", function (event) {
-    if (drag === null || event.pointerId !== drag.id) return;
-    if (!(event.buttons & 1)) return stopDrag();
-    var dx = event.clientX - drag.x;
-    var dy = event.clientY - drag.y;
-    if (!drag.on) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
-      drag.on = true;
-      view.setPointerCapture(drag.id);
-    }
-    view.scrollLeft = drag.left - dx;
-    view.scrollTop = drag.top - dy;
-  });
-  function stopDrag() { drag = null; }
-  view.addEventListener("pointerup", stopDrag);
-  view.addEventListener("pointercancel", stopDrag);
-  window.addEventListener("resize", function () {
-    if (view.clientWidth === frameWidth) return;
-    start();
-    if (current !== null) reach();
-  });
-
-  start();
-
-  // The theme button: auto, then light, then dark, then auto again.
+  return { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
+})(textWidth);
+  const DIGITS = ["M30 9C43 9 51 18 51 31V69C51 82 43 91 30 91C17 91 9 82 9 69V31C9 18 17 9 30 9Z","M9 26L30 9V91","M9 31C9 17 18 9 30 9C43 9 51 18 51 31C51 42 45 49 37 58L9 91H51","M10 9H49L28 41C43 41 51 51 51 65C51 81 42 91 29 91C19 91 11 86 9 75","M34 9L9 69H54M42 48V91","M48 9H15L12 45C17 41 23 39 29 39C43 39 51 49 51 64C51 81 42 91 29 91C19 91 11 86 9 76","M39 9L14 49C11 54 9 60 9 66C9 81 18 91 30 91C42 91 51 81 51 66C51 52 42 43 30 43C23 43 17 46 13 51","M9 9H48L23 91","M30 9C41 9 48 16 48 27C48 38 41 46 30 46C19 46 12 38 12 27C12 16 19 9 30 9ZM30 46C43 46 51 55 51 68C51 82 43 91 30 91C17 91 9 82 9 68C9 55 17 46 30 46Z","M21 91L46 51C49 46 51 40 51 34C51 19 42 9 30 9C18 9 9 19 9 34C9 48 18 57 30 57C37 57 43 54 47 49"];
+  const app = document.getElementById("app");
+  const tools = document.getElementById("tools");
+  const page = document.documentElement;
+  const html = (name, parent) => parent.appendChild(document.createElement(name));
   var root = document.documentElement;
   var themeButton = html("button", document.getElementById("tools"));
   themeButton.type = "button";
@@ -301,268 +720,446 @@ button:disabled { opacity: 0.5; }
     } catch (e) {}
   });
 
-  var scenarios = plan.scenarios || [];
-  var tasks = data.tasks || [];
-  function setHash(text) {
-    history.replaceState(null, "", text ? "#" + text : location.pathname + location.search);
-  }
-  function clearActive() {
-    for (var id in rects) rects[id].removeAttribute("data-active");
-    for (var i = 0; i < edges.length; i++) edges[i].el.removeAttribute("data-active");
-    for (var k = 0; k < connectors.length; k++) connectors[k].el.removeAttribute("data-active");
-  }
+  const data = JSON.parse(document.getElementById("codeplan-data").textContent);
+  const plan = data.plan;
+  const by = (list) => list.reduce((all, x) => ((all[x.id] = x), all), Object.create(null));
+  const called = (x) => x.name || x.id;
+  const names = Object.create(null);
+  for (const x of (plan.externals || []).concat(plan.parts)) names[x.id] = called(x);
+  const fill = (text) => (text || "").replace(/\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\}/g, (all, id) => names[id] || all);
+  const sentences = (text) => text.split(/(?<=\.)\s+/).filter((s) => s);
 
-  // The task pane: one button for each task, the done tasks in a closed
-  // details element after the others. Choosing a task marks its parts; a scenario
-  // walk-through and a chosen task end each other.
-  var pane = document.getElementById("tasks");
-  var written = Object.create(null);
-  var planTasks = plan.tasks || [];
-  for (var w = 0; w < planTasks.length; w++) written[planTasks[w].id] = planTasks[w];
-  var taskRows = Object.create(null);
-  var chosen = null;
-  var current = null;
-  function addTask(task, parent, fold) {
-    var from = written[task.id];
-    var button = html("button", parent);
-    button.type = "button";
-    button.setAttribute("data-task", task.id);
-    html("span", button).textContent = str(from.name) || task.id;
-    html("span", button).textContent = from.status;
-    var makes = from.makes || [];
-    var counted = Object.create(null);
-    var m = 0;
-    for (var i = 0; i < makes.length; i++) {
-      if (!counted[makes[i]]) m++;
-      counted[makes[i]] = true;
-    }
-    if (m > 0) {
-      var n = m - task.missing.length;
-      html("span", button).textContent = n + " of " + m + " files";
-      var bar = make("svg", { width: 66, height: 10, viewBox: "0 0 66 10", "class": "bar", "aria-hidden": "true" }, button);
-      make("rect", { x: 0.5, y: 0.5, width: 65, height: 9, "class": "bar-line" }, bar);
-      make("rect", { x: 1, y: 1, width: Math.round(64 * n / m), height: 8, "class": "bar-fill" }, bar);
-    }
-    taskRows[task.id] = { button: button, fold: fold, marks: task.marks, missing: null };
-    button.addEventListener("click", function () {
-      if (chosen === task.id) endTask();
-      else chooseTask(task.id);
-    });
-  }
-  if (tasks.length > 0) {
-    var doneCount = 0;
-    for (var a = 0; a < tasks.length; a++) {
-      if (written[tasks[a].id].status === "done") doneCount++;
-      else addTask(tasks[a], pane, null);
-    }
-    if (doneCount > 0) {
-      var doneFold = html("details", pane);
-      html("summary", doneFold).textContent = "Done (" + doneCount + ")";
-      for (var b = 0; b < tasks.length; b++) {
-        if (written[tasks[b].id].status === "done") addTask(tasks[b], doneFold, doneFold);
-      }
-    }
-    for (var g = 0; g < tasks.length; g++) {
-      if (tasks[g].missing.length === 0) continue;
-      var box = html("div", pane);
-      box.setAttribute("hidden", "");
-      html("p", box).textContent = "Files this task makes that are not in the repository:";
-      for (var h = 0; h < tasks[g].missing.length; h++) html("p", box).textContent = tasks[g].missing[h];
-      taskRows[tasks[g].id].missing = box;
-    }
-  }
-  // keep: the fragment is left as it is.
-  function endTask(keep) {
-    if (chosen === null) return;
-    var row = taskRows[chosen];
-    row.button.removeAttribute("aria-pressed");
-    if (row.missing) row.missing.setAttribute("hidden", "");
-    chosen = null;
-    clearActive();
-    if (!keep) setHash("");
-  }
-  function chooseTask(id, keep) {
-    if (current !== null) close(true);
-    endTask(true);
-    var row = taskRows[id];
-    chosen = id;
-    row.button.setAttribute("aria-pressed", "true");
-    if (row.fold) row.fold.setAttribute("open", "");
-    for (var i = 0; i < row.marks.length; i++) {
-      if (rects[row.marks[i]]) rects[row.marks[i]].setAttribute("data-active", "");
-    }
-    if (row.missing) row.missing.removeAttribute("hidden");
-    if (!keep) setHash("task=" + id);
-  }
-
-  var select, prev, next, stepText;
-  if (scenarios.length > 0) {
-    var walk = document.getElementById("walk");
-    select = html("select", walk);
-    select.setAttribute("aria-label", "Scenario");
-    var none = html("option", select);
-    none.value = "";
-    none.textContent = "(none)";
-    for (var s = 0; s < scenarios.length; s++) {
-      var option = html("option", select);
-      option.value = String(s);
-      option.textContent = str(scenarios[s].name) || scenarios[s].id;
-    }
-    prev = html("button", walk);
-    prev.type = "button";
-    prev.textContent = "Previous";
-    prev.title = "Previous step (Left arrow key)";
-    next = html("button", walk);
-    next.type = "button";
-    next.textContent = "Next";
-    next.title = "Next step (Right arrow key). Esc ends the walk-through.";
-    stepText = html("span", walk);
-    stepText.setAttribute("data-role", "step");
-    prev.disabled = true;
-    next.disabled = true;
-    select.addEventListener("change", function () {
-      if (select.value === "") {
-        if (current !== null) close();
-      } else open(Number(select.value), 0);
-    });
-    prev.addEventListener("click", function () { move(-1); });
-    next.addEventListener("click", function () { move(1); });
-  }
-
-  var REF = /\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\}/g;
-  function fill(text) {
-    return str(text).replace(REF, function (whole, id) { return id in names ? names[id] : whole; });
-  }
-  // keep: opened from the fragment, which is then left as it is.
-  function show(keep) {
-    clearActive();
-    var scenario = scenarios[current.index];
-    var steps = scenario.steps || [];
-    if (steps.length === 0) {
-      stepText.textContent = "This scenario has no steps";
-      prev.disabled = true;
-      next.disabled = true;
-      if (!keep) setHash("scenario=" + scenario.id);
-      return;
-    }
-    var k = current.step;
-    var at = steps[k].at;
-    if (rects[at]) rects[at].setAttribute("data-active", "");
-    if (k > 0 && steps[k - 1].at !== at) {
-      var before = steps[k - 1].at;
-      var lit = false;
-      for (var i = 0; i < edges.length; i++) {
-        if ((edges[i].from === before && edges[i].to === at) || (edges[i].from === at && edges[i].to === before)) {
-          edges[i].el.setAttribute("data-active", "");
-          lit = true;
-        }
-      }
-      if (!lit) {
-        for (var c = 0; c < connectors.length; c++) {
-          if (connectors[c].scenario === scenario.id && connectors[c].step === k) connectors[c].el.setAttribute("data-active", "");
-        }
-      }
-    }
-    reach();
-    stepText.textContent = (k + 1) + "/" + steps.length + " " + (names[at] || at) + ": " + fill(steps[k].does);
-    prev.disabled = k === 0;
-    next.disabled = k === steps.length - 1;
-    if (!keep) setHash("scenario=" + scenario.id + "&step=" + (k + 1));
-  }
-  // When the rectangle of the step is not all in the frame, the frame
-  // scrolls on each axis where it is not: by the least, 16px in, or to
-  // the middle or the start when it does not fit.
-  function axis(key, f, l, at, len) {
-    var a = at * scale + gap(f, l, scale) - view[key];
-    var b = a + len * scale;
-    if (a >= 0 && b <= f) return;
-    var to = b - a <= f - 32 ? (a < 0 ? 16 : f - 16 - (b - a)) : Math.max(0, (f - (b - a)) / 2);
-    view[key] += a - to;
-  }
-  function reach() {
-    var steps = scenarios[current.index].steps || [];
-    var el = steps.length > 0 ? rects[steps[current.step].at] : null;
-    if (!el) return;
-    axis("scrollLeft", view.clientWidth, layout.width, Number(el.getAttribute("x")), Number(el.getAttribute("width")));
-    axis("scrollTop", view.clientHeight, layout.height, Number(el.getAttribute("y")), Number(el.getAttribute("height")));
-  }
-  function open(index, step, fromHash) {
-    endTask(true);
-    current = { index: index, step: step };
-    select.value = String(index);
-    show(fromHash);
-    if (!next.disabled) next.focus();
-  }
-  // keep: the fragment is left as it is.
-  function close(keep) {
-    current = null;
-    clearActive();
-    select.value = "";
-    stepText.textContent = "";
-    prev.disabled = true;
-    next.disabled = true;
-    if (!keep) setHash("");
-  }
-  function move(by) {
-    if (current === null) return;
-    var steps = scenarios[current.index].steps || [];
-    var k = current.step + by;
-    if (k < 0 || k >= steps.length) return;
-    current.step = k;
-    show();
-  }
-  document.addEventListener("keydown", function (event) {
-    if (!event.altKey && !event.ctrlKey && !event.metaKey && document.activeElement !== select) {
-      if (event.key === "+" || event.key === "=") stepScale(R);
-      else if (event.key === "-") stepScale(1 / R);
-      else if (event.key === "0") fit();
-    }
-    if (current === null) {
-      if (chosen !== null && event.key === "Escape" && !event.altKey && !event.ctrlKey && !event.metaKey) endTask();
-      return;
-    }
-    if (document.activeElement === select) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
-    else if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
-    else if (event.key === "Escape") close();
+  const found = by(data.tasks);
+  const tasks = (plan.tasks || [])
+    .filter((t) => found[t.id])
+    .map((t) => ({ ...found[t.id], name: called(t), status: t.status, doing: t.status === "doing", makes: new Set(t.makes).size }))
+    .sort((a, b) => (a.number || 1e9) - (b.number || 1e9));
+  const measured = by(data.measure.parts);
+  const states = by(data.parts);
+  const parts = plan.parts.map((p) => {
+    const mine = tasks.filter((t) => t.marks.includes(p.id));
+    return {
+      ...measured[p.id],
+      name: called(p),
+      about: fill(p.about),
+      planned: !!p.planned,
+      state: tasks.length ? states[p.id].state : "",
+      tasks: mine,
+      open: mine.filter((t) => t.number),
+      uses: [...new Set((p.uses || []).map((u) => u.to))].filter((id) => id !== p.id),
+      usedBy: [],
+    };
   });
-
-  // Opens what the fragment names: on load, and when the fragment changes
-  // later (replaceState above does not fire hashchange). A scenario key is
-  // read first and the task key is then not looked at. An unknown id is
-  // ignored; no fragment at all ends the walk-through and the chosen task.
-  function fromHash(onLoad) {
-    var text = location.hash.replace(/^#/, "");
-    if (text === "") {
-      if (!onLoad) {
-        if (current !== null) close();
-        endTask();
-      }
-      return;
-    }
-    var wanted = Object.create(null);
-    var pieces = text.split("&");
-    for (var q = 0; q < pieces.length; q++) {
-      var eq = pieces[q].indexOf("=");
-      if (eq > 0) {
-        try { wanted[decodeURIComponent(pieces[q].slice(0, eq))] = decodeURIComponent(pieces[q].slice(eq + 1)); } catch (err) {}
-      }
-    }
-    if ("scenario" in wanted) {
-      for (var w = 0; w < scenarios.length; w++) {
-        if (scenarios[w].id !== wanted.scenario) continue;
-        var n = (scenarios[w].steps || []).length;
-        var k = /^[0-9]+$/.test(wanted.step || "") ? parseInt(wanted.step, 10) : 0;
-        open(w, k >= 1 && k <= n ? k - 1 : 0, true);
-        return;
-      }
-      return;
-    }
-    if ("task" in wanted && taskRows[wanted.task]) chooseTask(wanted.task, true);
+  const things = { part: by(parts), task: by(tasks), scenario: by((plan.scenarios || []).map((s) => ({ ...s, name: called(s), steps: s.steps || [] }))) };
+  const part = things.part;
+  const scenarios = Object.values(things.scenario);
+  const zones = data.zones.filter((z) => z.name);
+  for (const p of parts) for (const id of p.uses) if (part[id]) part[id].usedBy.push(p.id);
+  for (const z of data.zones) {
+    const start = sharedStart(z.parts.map((id) => names[id]));
+    for (const id of z.parts) part[id].start = start;
   }
-  window.addEventListener("hashchange", function () { fromHash(false); });
-  fromHash(true);
+  for (const p of parts) {
+    const say = (verb, ids) => {
+      const list = ids.map((id) => names[id].slice(part[id] ? part[id].start.length : 0));
+      const all = ids.length > 3 ? ids.length + (ids.every((id) => part[id]) ? " parts" : " parts and externals") : list.join(", ").replace(/, ([^,]*)$/, " and $1");
+      return ids.length ? [verb + " " + all + "."] : [];
+    };
+    p.counts = p.planned ? ["planned"] : [count(p.lines, "line") + ", " + count(p.files, "file"), count(p.lines, "line"), count(p.lines, "line").split(" ")[0]];
+    p.sentences = sentences(p.about).concat(say("Used by", p.usedBy), say("Uses", p.uses));
+  }
+  const title = plan.name || "codeplan";
+  document.title = title;
+
+  const NOTHING = { kind: "", id: "", step: 1 };
+  let chosen = NOTHING;
+  let at;
+  let drawn = [];
+
+  function readFragment() {
+    const said = Object.create(null);
+    for (const piece of location.hash.slice(1).split("&")) {
+      const i = piece.indexOf("=");
+      try {
+        if (i > 0) said[decodeURIComponent(piece.slice(0, i))] = decodeURIComponent(piece.slice(i + 1));
+      } catch (e) {}
+    }
+    const kind = ["scenario", "task", "part"].find((k) => k in said);
+    const thing = kind && things[kind][said[kind]];
+    if (location.hash.length < 2) chosen = NOTHING;
+    else if (thing) {
+      const step = /^[0-9]+$/.test(said.step) ? parseInt(said.step, 10) : 0;
+      chosen = { kind, id: thing.id, step: thing.steps && step >= 1 && step <= thing.steps.length ? step : 1 };
+    }
+  }
+  function writeFragment() {
+    const { kind, id, step } = chosen;
+    const steps = kind === "scenario" && things.scenario[id].steps.length ? "&step=" + step : "";
+    history.replaceState(null, "", kind ? "#" + kind + "=" + id + steps : location.pathname + location.search);
+  }
+
+  const el = (tag, attrs, ...kids) => {
+    const svg = /^(svg|g|rect|path)$/.test(tag);
+    const e = document.createElementNS("http://www.w3.org/" + (svg ? "2000/svg" : "1999/xhtml"), tag);
+    if (typeof attrs === "string") attrs = { class: attrs };
+    for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    e.append(...kids.flat(9).filter((x) => x || x === 0));
+    return e;
+  };
+  const pair = (n, text) => [el("b", null, n), " " + text];
+  const counted = (n, one) => pair(...count(n, one).split(" "));
+  const px = (n) => +n.toFixed(1) + "px";
+  const put = (x, y, more = "") => "left:" + px(x) + ";top:" + px(y) + ";" + more;
+  const letters = (size, high) => "font-size:" + px(size) + ";line-height:" + high;
+  const rows = (lines) => lines.map((line) => el("span", null, line));
+  const word = (t) => (t.doing ? "now" : "next");
+  const box = (name, x, y, w, h, round, more) => el("rect", { class: name, x: +x.toFixed(1), y: +y.toFixed(1), width: +Math.max(0, w).toFixed(1), height: +Math.max(0, h).toFixed(1), rx: round, ...more });
+
+  function digits(t, high, more) {
+    const line = Math.max(1.7, high * 0.034) * (100 / high);
+    const paths = [];
+    for (const name of t.doing ? ["a"] : ["a", "b"]) {
+      let x = 0;
+      for (const d of String(t.number)) {
+        paths.push(el("path", { class: name, "stroke-width": (name === "a" ? 17.5 : 17.5 - 2 * line).toFixed(1), transform: "translate(" + x + " 0)", d: DIGITS[d] }));
+        x += numberWidth(d, 100) + 5;
+      }
+    }
+    return el("svg", { class: "num " + word(t), "data-colour": t.colour, ...more, width: +numberWidth(t.number, high).toFixed(1), height: high, viewBox: "0 0 " + numberWidth(t.number, 100) + " 100", "aria-hidden": "true" }, paths);
+  }
+  const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high));
+  const where = (t) => t.marks.map((id) => names[id]).join(", ") || "no place on the map";
+
+  function faces() {
+    const under = [];
+    const over = [];
+    for (const p of parts) {
+      const { x, y, w, h } = at.get(p.id);
+      const { cells } = p.face;
+      const several = cells.length > 1;
+      const one = several ? null : p.open[0];
+      const high = several ? cells[0].y - 3 : h;
+      const rect = (to, name, t, ...size) => to.push(box(name, ...size, { "data-of": p.id, "data-by": t && t.id, "data-colour": t && t.colour }));
+      const face = (to, name, t, line, x, y, w, h, round) => {
+        rect(to, "o " + name, t, x, y, w, h, 4);
+        rect(to, "i " + name, t, x + line, y + line, w - 2 * line, h - 2 * line, round);
+      };
+      const name = (p.state || "outside") + (p.planned ? " planned" : "");
+      if (several) {
+        face(under, "band " + name, null, 2, x, y, w, h, 2);
+        over.push(box("gap", x, y + high, w, h - high, 0));
+      } else {
+        const line = p.state === "next" ? 2 : 1;
+        face(under, name, one, line, x, y, w, h, 4 - line);
+      }
+      if (p.planned) {
+        const d = p.state === "now" ? 2.5 : 1;
+        rect(several ? over : under, "dash " + name + (several ? " band" : ""), one, x + d, y + d, w - 2 * d, high - 2 * d, 3);
+      }
+      if (several) cells.forEach((c, i) => face(over, word(p.open[i]), p.open[i], p.open[i].doing ? 1 : 2, x + c.x, y + c.y, c.w, c.h, 2));
+    }
+    return under.concat(over);
+  }
+
+  function card(p) {
+    const { x, y, w, h } = at.get(p.id);
+    const f = p.face;
+    const check = checkHeight(h);
+    const said = [p.name, p.state === "outside" ? "outside the plan" : p.state, ...p.open.map((t) => "Task " + t.number + ", " + t.name), p.counts[0]];
+    return el("button", {
+      type: "button", class: "card" + (f.cells.length > 1 ? " several" : ""), title: f.cut ? p.name : null,
+      "data-part": p.id, "data-state": p.state || null, "data-planned": p.planned ? "true" : null,
+      "aria-label": said.filter((s) => s).join(". "), style: put(x, y, "width:" + w + "px;height:" + h + "px"),
+    },
+    el("span", { class: "name", style: put(f.name.x, f.name.y, letters(f.name.size, 1.14)) }, f.start && el("i", { style: letters(f.startSize, 1.2) }, f.start), rows(f.name.lines)),
+    f.counts && el("span", { class: "counts", style: put(f.counts.x, f.counts.y, letters(f.counts.size, 1.2)) }, f.counts.lines),
+    f.about && el("span", { class: "about", style: put(f.about.x, f.about.y, letters(f.about.size, 1.32)) }, rows(f.about.lines)),
+    f.cells.map((c, i) => {
+      const t = p.open[i];
+      const title = f.titles[i];
+      const mine = { "data-by": t.id };
+      return [
+        f.words && el("span", { class: "word " + word(t), ...mine, style: put(c.numberX, c.numberY - 15) }, word(t)),
+        digits(t, f.numberHeight, { ...mine, "data-number": t.number, "data-for": t.id, style: put(c.numberX, c.numberY) }),
+        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && el("small", null, word(t)), rows(title.lines)),
+      ];
+    }),
+    p.state === "done" && el("svg", { class: "check", "data-role": "check", width: +(check * 1.25).toFixed(1), height: +check.toFixed(1), viewBox: "0 0 25 20", style: "right:" + f.pad + "px;bottom:" + f.pad + "px", "aria-hidden": "true" }, el("path", { d: "M3 11l6 6L22 3" })),
+    el("span", "steps"));
+  }
+
+  function zoneName(z, r, head) {
+    const lines = count(z.lines, "line");
+    const room = r.w - 18;
+    const width = (size) => textWidth(z.name, size, 600) + z.name.length * size * 0.13 + 16 + textWidth(lines, 12, 500);
+    let size = head * 0.62;
+    while (size > 11 && width(size) > room) size = Math.max(11, size - 0.5);
+    return el("div", { class: "zone-name", title: width(size) > room + 16 ? z.name : null, style: put(r.x + 10, r.y + (head - size) / 2 + 1, "font-size:" + px(size) + ";max-width:" + room + "px") }, el("span", null, z.name), el("small", null, lines));
+  }
+
+  const taskRow = (t, brief) =>
+    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, title: brief ? t.name : null, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
+      t.number && badge(t, 46, 32, 22), el("span", null, el("b", null, t.name), t.number && el("small", null, where(t))));
+
+  const sample = (state) =>
+    el("svg", { class: "sample", viewBox: "0 0 22 16", "aria-hidden": "true" }, box("o " + state, 0, 0, 22, 16, 3),
+      state === "next" && box("i next", 2.4, 2.4, 17.2, 11.2, 1), state === "outside" && box("i outside", 1.2, 1.2, 19.6, 13.6, 2),
+      state === "done" && el("path", { class: "check", d: "M6.5 8.3l3 3 6-6.5" }));
+
+  const keys = (e) => {
+    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"]) {
+      const value = e.getAttribute("data-" + k);
+      if (value) return "button[data-" + k + '="' + value + '"]';
+    }
+    return e.parentNode && e.parentNode.tagName === "DETAILS" ? 'details[data-list="' + e.parentNode.getAttribute("data-list") + '"] > summary' : "";
+  };
+  function focusOn(e) {
+    if (e) e.focus({ preventScroll: true });
+  }
+  function kept(change) {
+    const had = document.activeElement;
+    const key = had && app.contains(had) ? keys(had) : "";
+    const nth = key ? [...app.querySelectorAll(key)].indexOf(had) : 0;
+    change();
+    if (!key || document.activeElement === had) return;
+    const now = app.querySelectorAll(key);
+    const next = now[nth] || now[0];
+    focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
+  }
+
+  function draw() {
+    const narrow = innerWidth < 1366;
+    const tiny = innerWidth < 482;
+    const plain = tasks.length === 0;
+    const having = (status) => tasks.filter((t) => t.status === status);
+    const doing = having("doing");
+    const todo = having("todo");
+    const done = having("done");
+    const open = new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list")));
+    const scrolled = [...app.children].map((e) => e.scrollTop);
+    const down = scrollY;
+    drawn = [innerWidth, innerHeight];
+
+    const goal = sentences(fill(plan.about))[0] || "";
+    const top = el("div", "top", el("h1", null, title), el("p", { class: "goal", title: goal }, goal), tools);
+    const some = Math.min(tasks.length, tiny ? 4 : 8);
+    const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
+    const heads = doing.slice(0, some);
+    const beside = doing.length > 0 && !narrow;
+    const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" },
+      doing.length > 0 && el("div", "heads", doing.length > 1 && el("p", null, el("b", null, doing.length), " doing"), el("div", null, heads.map((t) => taskRow(t, true)))),
+      !beside && top);
+
+    const held = parts.filter((p) => p.state !== "outside").length;
+    const summary = el("div", { class: "summary", "data-role": "summary" }, plain
+      ? [[parts.length, "part"], [zones.length, "zone"], [data.measure.lines, "line"], [data.measure.files, "file"]].map(([n, one]) => el("span", null, counted(n, one)))
+      : [
+        el("span", "tasks", doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task"))),
+        el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
+        el("span", "states", ["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))),
+      ]);
+
+    const away = tasks.filter((t) => t.number && !t.marks.length);
+    const few = away.slice(0, narrow ? 8 : 4);
+    const orphans = data.orphans.length;
+    const counts = [
+      !plain && el("span", null, count(data.measure.lines, "line") + ", " + count(data.measure.files, "file")),
+      orphans > 0 && el("span", null, count(orphans, "orphan file") + ": no part owns " + (orphans === 1 ? "it" : "them")),
+      data.unwatched > 0 && el("span", null, count(data.unwatched, "unwatched file") + ": code outside the watch set"),
+      few.length > 0 && el("span", "away", "Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more"),
+    ].filter((x) => x);
+
+    const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
+    const main = el("main", null, slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, counts));
+    const heading = (text) => el("h3", null, text);
+    const aside = el("aside", null, beside && top, el("div", { class: "pane", "aria-live": "polite" }),
+      !plain && [
+        doing.length > heads.length && [heading(doing.length - heads.length + " more doing"), doing.slice(heads.length).map((t) => taskRow(t))],
+        !doing.length && heading("0 doing"),
+        heading(todo.length + " to do"), todo.map((t) => taskRow(t)),
+        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map((t) => taskRow(t))),
+      ],
+      scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name))]);
+    app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
+    app.replaceChildren(main, aside);
+
+    if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
+    else {
+      const W = main.clientWidth - (narrow ? 32 : 34);
+      const units = parts.reduce((s, p) => s + weightOf(p.lines), 0);
+      const head = headOf({ zones });
+      const free = innerHeight - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
+      const H0 = narrow ? Math.max(innerHeight * 0.7, units * 8200 / W + zones.length * (head + 24)) : Math.max(Math.floor(free), units * 7600 / W);
+      const places = place({ zones: data.zones, parts: parts.map((p) => ({ id: p.id, name: p.name, lines: p.lines, planned: p.planned, tasks: p.tasks.length })), tasks: tasks.length, W, H0: Math.round(H0), wide: !narrow });
+      at = places.parts;
+      for (const p of parts) {
+        const { w, h } = at.get(p.id);
+        p.face = face(p, p.start, w, h, p.open, p.state === "done", narrow ? 18 : 21, p);
+      }
+      const plates = data.zones.map((z, i) => ({ z, r: places.zones[i] })).filter(({ z }) => z.name);
+      map.style.height = places.H + "px";
+      map.append(
+        el("svg", { width: W, height: places.H, "aria-hidden": "true" },
+          plates.map(({ z, r }, i) => box("zone", r.x, r.y, r.w, r.h, 6, { "data-zone": z.name, "data-colour": plain ? (i % 4) + 1 : null })),
+          faces(), el("g", "rings")),
+        ...plates.map(({ z, r }) => zoneName(z, r, head)),
+        ...data.zones.flatMap((z) => z.parts.map((id) => card(part[id]))));
+    }
+    show(open);
+    [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
+    scrollTo(0, down);
+    toStep();
+  }
+
+  function info(open) {
+    const thing = things[chosen.kind][chosen.id];
+    const button = (attrs, text) => el("button", { type: "button", ...attrs }, text);
+    const outside = () => el("small", null, "outside the repository");
+    const link = (id) => (part[id] ? button({ class: "link", "data-go": id }, names[id]) : [names[id] + " ", outside()]);
+    const list = (key, head, items) => {
+      if (!items.length) return null;
+      const lines = el("ul", null, items.map((x) => el("li", null, x)));
+      const top = heading(head, key);
+      return items.length > 6 && key ? el("details", { "data-list": key, open: open && open.has(key) ? "" : null }, el("summary", null, top), lines) : [top, lines];
+    };
+    const heading = (text, key) => el("h4", key && key !== "missing" ? key : null, text);
+    let head = thing.name;
+    let body;
+    if (chosen.kind === "part") {
+      const n = [counted(thing.lines, "line"), ", ", counted(thing.files, "file")];
+      body = [
+        el("p", null, thing.planned ? [el("b", null, "planned"), thing.files ? [", ", n] : " (no files yet)"] : n, thing.state && ", " + (thing.state === "outside" ? "outside the plan" : thing.state)),
+        thing.about && el("p", null, thing.about),
+        list("uses", "Uses " + thing.uses.length, thing.uses.map(link)),
+        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link)),
+        list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status)])),
+      ];
+    } else if (chosen.kind === "task") {
+      if (thing.number) head = thing.number + ". " + head;
+      body = [
+        el("p", null, (thing.status === "todo" ? "to do" : thing.status) + (thing.makes ? ", " + (thing.makes - thing.missing.length) + " of " + count(thing.makes, "file") : "")),
+        list("missing", count(thing.missing.length, "file") + " not there yet", thing.missing.map((path) => el("span", null, path))),
+        list("", count(thing.marks.length, "part"), thing.marks.map(link)) || el("p", null, "no place on the map"),
+      ];
+    } else {
+      const { steps } = thing;
+      const now = steps[chosen.step - 1];
+      const off = (yes) => (yes ? "" : null);
+      body = !now ? el("p", null, "This scenario has no steps") : [
+        el("div", "walk",
+          button({ "data-role": "prev", title: "Previous step (Left arrow key)", disabled: off(chosen.step === 1) }, "Previous"),
+          button({ "data-role": "next", title: "Next step (Right arrow key). Esc ends the walk-through.", disabled: off(chosen.step === steps.length) }, "Next")),
+        el("p", { class: "step", "data-role": "step" }, el("b", null, chosen.step + "/" + steps.length + " " + names[now.at] + ":"), " " + fill(now.does)),
+        !part[now.at] && el("p", null, outside()),
+        el("ol", null, steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))),
+      ];
+    }
+    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, el("div", "head", el("h2", null, head), button({ "data-role": "close" }, "Close")), body);
+  }
+
+  function show(open) {
+    const { kind, id } = chosen;
+    const thing = kind && things[kind][id];
+    const steps = kind === "scenario" ? thing.steps : [];
+    const now = steps.length ? steps[chosen.step - 1].at : "";
+    const uses = kind === "part" ? thing.uses.filter((x) => part[x]) : [];
+    const lit = new Set(kind === "part" ? [id, ...uses, ...thing.usedBy] : kind === "task" ? thing.marks : steps.map((s) => s.at));
+    const on = (p, t) => !kind || (lit.has(p) && (kind !== "task" || !t || t === id || !thing.number));
+    const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
+    for (const e of app.querySelectorAll("[data-of]")) flag(e, "data-off", !on(e.getAttribute("data-of"), e.getAttribute("data-by")));
+    for (const e of app.querySelectorAll(".card")) {
+      const p = part[e.getAttribute("data-part")];
+      flag(e, "data-active", kind && lit.has(p.id));
+      flag(e, "data-off", !on(p.id, p.open.length === 1 ? p.open[0].id : ""));
+      e.setAttribute("aria-pressed", kind === "part" && id === p.id);
+      for (const n of e.querySelectorAll("[data-by]")) flag(n, "data-off", !on(p.id, n.getAttribute("data-by")));
+      e.querySelector(".steps").replaceChildren(...steps.flatMap((s, i) => (s.at === p.id ? [el("span", { class: "stamp", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, i + 1)] : [])));
+    }
+    const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => {
+      const r = at.get(x);
+      return box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": x });
+    });
+    app.querySelector(".rings").replaceChildren(...ring("uses", uses), ...ring("used-by", kind === "part" ? thing.usedBy.filter((x) => !uses.includes(x)) : []),
+      ...ring("chosen", kind === "part" ? [id] : []), ...ring("task", kind === "task" ? thing.marks : []), ...ring("step", now ? [now] : []));
+    for (const e of app.querySelectorAll("[data-task]")) {
+      const t = e.getAttribute("data-task");
+      flag(e, "data-off", kind === "part" ? !thing.tasks.some((x) => x.id === t) : kind === "task" && t !== id);
+      e.setAttribute("aria-pressed", kind === "task" && t === id);
+    }
+    for (const e of app.querySelectorAll("[data-scenario]")) e.setAttribute("aria-pressed", kind === "scenario" && e.getAttribute("data-scenario") === id);
+    if (kind === "task" && thing.status === "done") app.querySelector('[data-list="done"]').setAttribute("open", "");
+    const pane = app.querySelector(".pane");
+    pane.replaceChildren(...(kind ? [info(open)] : []));
+    const low = innerWidth < 1366 && kind ? pane.firstChild.offsetHeight + "px" : "";
+    app.style.paddingBottom = low;
+    page.style.scrollPaddingBottom = low;
+  }
+  function toStep() {
+    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
+    const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
+    if (now) now.scrollIntoView({ block: "nearest" });
+  }
+  function choose(kind, id, step = 1) {
+    const other = chosen.kind !== kind || chosen.id !== id;
+    chosen = kind ? { kind, id, step } : NOTHING;
+    writeFragment();
+    kept(show);
+    if (other && kind && innerWidth >= 1366) app.lastChild.scrollTop = 0;
+    toStep();
+  }
+  function end() {
+    const { kind, id } = chosen;
+    if (!kind) return;
+    choose("");
+    focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+  }
+  function step(by) {
+    const to = chosen.step + by;
+    if (chosen.kind === "scenario" && to >= 1 && to <= things.scenario[chosen.id].steps.length) choose("scenario", chosen.id, to);
+  }
+
+  app.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const said = (k) => button.getAttribute("data-" + k);
+    for (const kind of ["part", "task", "scenario"]) {
+      const id = said(kind);
+      if (id) return chosen.kind === kind && chosen.id === id ? choose("") : choose(kind, id);
+    }
+    for (const [k, kind] of [["go", "part"], ["go-task", "task"]]) {
+      const id = said(k);
+      if (id) {
+        choose(kind, id);
+        return focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+      }
+    }
+    if (said("at")) step(said("at") - chosen.step);
+    if (said("role") === "prev") step(-1);
+    if (said("role") === "next") step(1);
+    if (said("role") === "close") end();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape") end();
+    else if (chosen.kind === "scenario" && /^Arrow(Left|Right)$/.test(event.key)) {
+      event.preventDefault();
+      step(event.key === "ArrowLeft" ? -1 : 1);
+    }
+  });
+  let timer;
+  window.addEventListener("resize", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) kept(draw);
+    }, 150);
+  });
+  window.addEventListener("hashchange", () => {
+    readFragment();
+    kept(show);
+    toStep();
+  });
+  readFragment();
+  draw();
 })();
 </script>
 </body>

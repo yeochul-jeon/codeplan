@@ -1,19 +1,21 @@
 // The viewer page: the whole file is made here. The frame (HTML, CSS and
 // viewer code) is part of codeplan.mjs, so a new frame makes old pages
 // outdated.
-import type { Layout } from "./layout.js";
+import type { MapData } from "./mapdata.js";
+import { FONT, viewer } from "./viewer.js";
 
 export const PAGE_MARK = "<!doctype html><!-- codeplan page -->";
 const BLOCK_OPEN = '<script type="application/json" id="codeplan-data">';
 
 export interface PageData {
-  format: 2;
+  format: 3;
   plan: unknown;
   measure: { parts: { id: string; files: number; lines: number }[]; files: number; lines: number };
   orphans: string[];
   unwatched: number;
-  tasks: { id: string; marks: string[]; missing: string[] }[];
-  layout: Layout;
+  tasks: MapData["tasks"];
+  parts: MapData["parts"];
+  zones: MapData["zones"];
 }
 
 // JSON for the data block: `<`, `>`, `&`, U+2028 and U+2029 written as
@@ -80,60 +82,194 @@ export const THEME_STYLE = `:root { color-scheme: light dark; ${tokens(THEMES.li
 :root[data-theme="light"] { color-scheme: light; ${tokens(THEMES.light)} }
 :root[data-theme="dark"] { color-scheme: dark; ${tokens(THEMES.dark)} }`;
 
-// The zone colours: the page alone uses them, so the history file and
-// THEME_STYLE do not have them.
-export const ZONES = {
-  light: { "--cp-zone-1": "#d9eaf2", "--cp-zone-2": "#e1d9f2", "--cp-zone-3": "#f2d9ea", "--cp-zone-4": "#f2e1d9", "--cp-zone-5": "#eaf2d9", "--cp-zone-6": "#d9f2e1" },
-  dark: { "--cp-zone-1": "#20323c", "--cp-zone-2": "#29203c", "--cp-zone-3": "#3c2032", "--cp-zone-4": "#3c2920", "--cp-zone-5": "#323c20", "--cp-zone-6": "#203c29" },
+// The colours of the page: the page alone uses them, so the history file and
+// THEME_STYLE do not have them. task-1 to task-4 are the colours of tasks,
+// pale-1 to pale-4 the same colours for a task that is not started and for
+// the zones of a plan without tasks; none is for a task with no part.
+const PAGE_KEYS = "page panel ink dim line done on-task task-1 task-2 task-3 task-4 pale-1 pale-2 pale-3 pale-4 task-none pale-none".split(" ");
+const pageColours = (values: string) => Object.fromEntries(values.split(" ").map((v, i) => [`--cp-${PAGE_KEYS[i]}`, `#${v}`]));
+export const PAGE_COLOURS = {
+  light: pageColours("d9e2de f8faf9 12201c 4e5d58 72807b dfe7e4 ffffff b5350f 1d4f9e 176548 83296e fbe6df e3ebf8 ddf0e6 f5e3f0 4d5a56 e8edeb"),
+  dark: pageColours("0b1211 18221f e9f1ee a5b3ae 6c7b76 26332f 0b1211 ff9d75 82b7ff 66d3a0 f0a0dc 3b2821 1d2b40 1a3429 38253a a5b3ae 27332f"),
 };
 
+// The rules that need the colour of a task: colour is an attribute selector,
+// "" for a task with no part.
+const taskRules = (colour: string, key: string) => `
+.now${colour} { fill: var(--cp-task-${key}); }
+.o.next${colour} { fill: var(--cp-task-${key}); }
+.i.next${colour}, .o.next.planned${colour} { fill: var(--cp-pale-${key}); }
+.dash.next${colour}, .num.next${colour} .a { stroke: var(--cp-task-${key}); }
+.num.next${colour} .b { stroke: var(--cp-pale-${key}); }
+.badge.now${colour} { background: var(--cp-task-${key}); }
+.badge.next${colour} { background: var(--cp-pale-${key}); box-shadow: inset 0 0 0 2px var(--cp-task-${key}); }`;
+// Every colour is a token. In a wide window the page is two columns that
+// scroll each on its own; in a narrow one it is one column and the info pane
+// is at the foot of the window. What is over the map has a height that does
+// not depend on the status of a task.
 const STYLE = `
 ${THEME_STYLE}
-:root { ${tokens(ZONES.light)} }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${tokens(ZONES.dark)} } }
-:root[data-theme="light"] { ${tokens(ZONES.light)} }
-:root[data-theme="dark"] { ${tokens(ZONES.dark)} }
-html, body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font: 13px/1.4 system-ui, sans-serif; }
-main { padding: 16px; }
-#tools { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 8px; }
-#view { display: grid; max-height: 80vh; overflow: auto; scrollbar-gutter: stable; user-select: none; -webkit-user-select: none; cursor: grab; }
-#plane { display: block; margin: auto; background: transparent; }
-.zone { stroke: var(--cp-zone-line); stroke-width: 1; }
-.zone[data-colour="1"], #zones [data-colour="1"]::before { fill: var(--cp-zone-1); background: var(--cp-zone-1); }
-.zone[data-colour="2"], #zones [data-colour="2"]::before { fill: var(--cp-zone-2); background: var(--cp-zone-2); }
-.zone[data-colour="3"], #zones [data-colour="3"]::before { fill: var(--cp-zone-3); background: var(--cp-zone-3); }
-.zone[data-colour="4"], #zones [data-colour="4"]::before { fill: var(--cp-zone-4); background: var(--cp-zone-4); }
-.zone[data-colour="5"], #zones [data-colour="5"]::before { fill: var(--cp-zone-5); background: var(--cp-zone-5); }
-.zone[data-colour="6"], #zones [data-colour="6"]::before { fill: var(--cp-zone-6); background: var(--cp-zone-6); }
-#zones { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--cp-zone-title); }
-#zones:empty, #zones[hidden] { display: none; }
-#zones span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 0; border: 1px solid var(--cp-zone-line); vertical-align: -1px; }
-.zone-title { fill: var(--cp-zone-title); font-size: 12px; font-weight: 600; }
-.part { fill: var(--cp-part-fill); stroke: var(--cp-part-line); stroke-width: 1; }
-.part[data-planned] { stroke-dasharray: 6 3; }
-.external { fill: var(--cp-ext-fill); stroke: var(--cp-ext-line); stroke-width: 1; stroke-dasharray: 4 2; }
-.label { fill: var(--cp-text-dim); font-size: 12px; }
-.label.name { fill: var(--cp-text); }
-.name { font-weight: 600; }
-.edge { fill: none; stroke: var(--cp-edge); stroke-width: 1.25; }
-.connector { fill: none; stroke: var(--cp-connector); stroke-width: 1.25; stroke-dasharray: 5 4; }
-.arrow { fill: var(--cp-edge); stroke: none; }
-rect[data-active] { stroke: var(--cp-active); stroke-width: 3; }
-polyline[data-active] { stroke: var(--cp-active); stroke-width: 3; }
-button, select { background: var(--cp-control-fill); color: var(--cp-control-text); border: 1px solid var(--cp-control-line); border-radius: 4px; font: inherit; padding: 2px 8px; }
-button:disabled { opacity: 0.5; }
-#tasks { margin: 8px 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-#tasks:empty { display: none; }
-#tasks button { display: flex; align-items: center; gap: 8px; text-align: left; }
-#tasks details button { margin: 4px 0 0; }
-#tasks button[aria-pressed="true"] { border-color: var(--cp-active); box-shadow: inset 0 0 0 1px var(--cp-active); }
-#tasks p { margin: 0; color: var(--cp-text-dim); }
-.bar-line { fill: none; stroke: var(--cp-control-line); stroke-width: 1; }
-.bar-fill { fill: var(--cp-text-dim); stroke: none; }
-#walk { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--cp-text); }
-#walk:empty { display: none; }
-#legend { margin: 8px 0 0; color: var(--cp-text-dim); }
-#legend p { margin: 0; }
+:root { ${tokens(PAGE_COLOURS.light)} }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${tokens(PAGE_COLOURS.dark)} } }
+:root[data-theme="light"] { ${tokens(PAGE_COLOURS.light)} }
+:root[data-theme="dark"] { ${tokens(PAGE_COLOURS.dark)} }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cp-page); color: var(--cp-ink); font: 14px/1.35 ${FONT}; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; list-style: none; }
+i { font-style: normal; }
+:focus-visible { outline: 3px solid var(--cp-ink); outline-offset: 2px; z-index: 2; }
+
+.wide { display: grid; grid-template-columns: minmax(0, 1fr) 368px; height: 100vh; }
+@media (max-width: 1439px) { .wide { grid-template-columns: minmax(0, 1fr) 294px; } }
+.wide main, .wide aside { overflow: auto; }
+main { padding: 14px 16px; }
+.wide main { padding: 14px 16px 12px 18px; }
+.tasked main { padding-top: 7px; padding-bottom: 0; }
+aside { padding: 14px 16px 16px; background: var(--cp-panel); }
+
+.top { display: flex; align-items: baseline; gap: 16px; }
+.narrow .top, aside .top { flex-wrap: wrap; row-gap: 4px; }
+h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.narrow h1, aside h1 { flex: 1; }
+.goal { flex: 1; min-width: 0; font-size: 15px; }
+.narrow .goal, aside .goal { order: 3; flex-basis: 100%; }
+.plain .goal { font-size: 18px; font-weight: 600; }
+.busy h1 { font-size: 16px; }
+.busy .goal { font-size: 14px; color: var(--cp-dim); }
+aside .top { margin-bottom: 16px; }
+#tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
+.slot { overflow: hidden; }
+.wide .slot { display: flex; align-items: center; }
+.slot .top { flex: 1; }
+.slot .goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.narrow .slot .top { height: 100%; align-content: center; }
+.narrow .slot h1 { font-size: 30px; }
+.narrow .slot .goal { font-size: 19px; }
+.narrow.busy .slot .top { height: 72px; align-content: start; }
+.narrow.busy .slot h1 { font-size: 16px; }
+.narrow.busy .slot .goal { font-size: 14px; -webkit-line-clamp: 2; }
+.heads { flex: 1; display: flex; gap: 14px; align-items: center; min-width: 0; }
+.narrow .heads { height: calc(100% - 72px); align-items: start; }
+.heads > div { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px 14px; }
+.narrow .heads > div { grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+.heads .row { min-height: 0; margin: 0; padding: 0; }
+.heads :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heads p b { font-size: 19px; }
+
+.summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 7px 0 9px; white-space: nowrap; }
+.summary b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.tasked .summary { flex-wrap: nowrap; height: 24px; margin: 3px 0 4px; line-height: 24px; }
+.tasks { font-size: 16px; margin-right: 18px; }
+.tasks b { font-size: 22px; }
+.tasks > * { margin-right: 9px; }
+.tasks i { font-size: 14px; color: var(--cp-dim); }
+.states { display: flex; gap: 16px; }
+.sample { width: 22px; height: 16px; margin-right: 7px; vertical-align: -2px; }
+.narrow.tasked .summary { display: grid; height: 54px; grid-template: 28px 26px / auto 1fr; gap: 0 16px; }
+.narrow .tasks { grid-column: 1 / -1; }
+@media (max-width: 481px) {
+  .heads { display: block; }
+  .heads p { height: 28px; }
+  .narrow .heads > div { grid-template-columns: 1fr; }
+  .narrow.tasked .summary { height: 102px; grid-template: 28px 24px 50px / 1fr; }
+  .states { flex-wrap: wrap; gap: 0 14px; }
+}
+
+.map { position: relative; }
+.map > svg { position: absolute; left: 0; top: 0; }
+.zone, .i.outside, .gap { fill: var(--cp-panel); }
+${[1, 2, 3, 4].map((c) => `.zone[data-colour="${c}"] { fill: var(--cp-pale-${c}); }`).join("\n")}
+.zone-name { position: absolute; display: flex; align-items: baseline; white-space: nowrap; font-weight: 600; letter-spacing: .13em; line-height: 1; }
+.zone-name span { overflow: hidden; text-overflow: ellipsis; padding: 3px 0; margin: -3px 0; }
+.zone-name small { flex: none; margin-left: .7em; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--cp-dim); }
+.plain .zone-name small { color: var(--cp-ink); }
+
+.o.outside { fill: var(--cp-line); }
+.plain .o.outside { fill: var(--cp-dim); }
+.o.done, .i.done { fill: var(--cp-done); }
+.o.planned:is(.outside, .done) { fill: var(--cp-panel); }
+${taskRules("", "none")}
+${[1, 2, 3, 4].map((c) => taskRules(`[data-colour="${c}"]`, String(c))).join("")}
+.num path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.num.now path { stroke: var(--cp-on-task); }
+.o.band.now, .i.band.now, .sample .now, .sample .o.next { fill: var(--cp-ink); }
+.o.band.next { fill: var(--cp-dim); }
+.i.band.next, .o.band.next.planned, .sample .i.next { fill: var(--cp-panel); }
+.dash { fill: none; stroke: var(--cp-dim); stroke-width: 2; stroke-dasharray: 6 4; }
+.dash.now { fill: none; stroke: var(--cp-on-task); }
+.dash.band.next { stroke: var(--cp-dim); }
+.dash.band.now { stroke: var(--cp-panel); }
+.ring { fill: none; stroke: var(--cp-ink); stroke-width: 2.5; }
+.ring[data-ring="used-by"] { stroke-dasharray: 7 5; }
+.ring:is([data-ring="chosen"], [data-ring="step"]) { stroke-width: 5; }
+
+.card { position: absolute; border-radius: 4px; }
+.card > * { position: absolute; white-space: nowrap; }
+.card .name { font-weight: 700; }
+.card .name i { display: block; font-weight: 500; }
+.card :is(.name, .about, .title) > span, .title small { display: block; }
+.card:is([data-state="outside"], [data-state="done"]) { color: var(--cp-dim); }
+.card:is([data-state="outside"], [data-state="done"]) .name { font-weight: 600; }
+.card[data-state="now"], .word.now, .title.now { color: var(--cp-on-task); }
+.card[data-state="now"].several { color: var(--cp-panel); }
+.word.next, .title.next { color: var(--cp-ink); }
+.word, .title small { font-size: 11px; line-height: 14px; font-weight: 600; }
+.title { font-weight: 700; }
+.check { fill: none; stroke: var(--cp-dim); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.sample .check { stroke-width: 2.2; }
+.steps { display: flex; gap: 3px; align-items: center; right: 6px; top: calc(100% - 7px); }
+.stamp { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--cp-panel); color: var(--cp-ink); box-shadow: inset 0 0 0 1.5px var(--cp-ink); font-size: 13px; font-weight: 700; }
+[aria-current] .stamp, .stamp[aria-current] { background: var(--cp-ink); color: var(--cp-panel); }
+.card .stamp[aria-current] { min-width: 26px; height: 24px; border-radius: 12px; font-size: 15px; }
+
+.map .o[data-off] { fill: var(--cp-line) !important; }
+.map .i[data-off] { fill: var(--cp-panel) !important; }
+.map .dash[data-off], .map .num[data-off] path { stroke: var(--cp-line) !important; }
+.map .num.next[data-off] .b { stroke: var(--cp-panel) !important; }
+.map .card[data-off], .map [data-by][data-off] { color: var(--cp-dim) !important; }
+.map .card[data-active]:not([data-state="now"]) { color: var(--cp-ink); }
+
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 3px; font-size: 13px; line-height: 20px; }
+.wide .under { flex-wrap: nowrap; height: 20px; white-space: nowrap; }
+.away { display: flex; align-items: center; gap: 7px; }
+.narrow .away { flex-wrap: wrap; }
+.badge { flex: none; display: grid; place-items: center; border-radius: 4px; }
+.under .badge { border-radius: 3px; }
+
+h3, summary { font-size: 17px; font-weight: 700; margin: 14px 0 5px; }
+summary { cursor: pointer; }
+.row { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 36px; padding: 2px 6px 2px 0; border-radius: 4px; line-height: 1.2; overflow-wrap: anywhere; }
+.row + .row { margin-top: 1px; }
+.row :is(b, small) { display: block; }
+.row small { font-size: 12px; line-height: 1.25; color: var(--cp-dim); }
+.row.done { grid-template-columns: 1fr; min-height: 0; padding: 3px 6px; }
+.row.done b { font-weight: 500; }
+.row[aria-pressed="true"], .scenario[aria-pressed="true"] { background: var(--cp-done); }
+.row[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cp-ink); }
+.row[data-off] b { font-weight: 500; color: var(--cp-dim); }
+.scenario { display: block; width: 100%; padding: 4px 6px; border-radius: 4px; }
+.scenario[aria-pressed="true"] { font-weight: 700; }
+.scenario, .link { text-decoration: underline; text-decoration-color: var(--cp-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+.info { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--cp-ink); overflow-wrap: anywhere; }
+.info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+.info h2 { font-size: 20px; line-height: 1.2; }
+.info p { margin-top: 6px; }
+.info h4, .info summary { font-size: 13px; margin: 10px 0 0; }
+.info summary h4 { display: inline; }
+.info li { margin-top: 3px; }
+.info small { color: var(--cp-dim); }
+.uses::before, .used-by::before { content: ""; display: inline-block; width: 22px; margin-right: 7px; border-top: 3px solid var(--cp-ink); vertical-align: 4px; }
+.used-by::before { border-top-style: dashed; }
+.walk { display: flex; gap: 8px; margin-top: 8px; }
+.walk button { padding: 4px 14px; font-size: 14px; }
+.walk button:disabled { color: var(--cp-dim); border-style: dotted; cursor: default; }
+.step { font-size: 16px; }
+.info ol { margin-top: 10px; }
+.info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
+.info [aria-current] { background: var(--cp-done); font-weight: 700; }
+.narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; margin: 0; padding: 14px 16px; background: var(--cp-panel); border: 0; border-top: 3px solid var(--cp-ink); }
 `;
 
 // Applies a stored theme before the body is drawn.
@@ -163,498 +299,13 @@ export const THEME_BUTTON = `  var root = document.documentElement;
     } catch (e) {}
   });`;
 
-// The viewer: reads the data block and draws the layout as SVG, then the
-// task pane when the plan has tasks and the scenario walk-through when it
-// has scenarios. Plan text is always set with textContent; label and title
-// text is clipped to its box by a nested svg element. Nothing moves on its
-// own.
-const VIEWER = `
-(function () {
-  var NS = "http://www.w3.org/2000/svg";
-  var data = JSON.parse(document.getElementById("codeplan-data").textContent);
-  var plan = data.plan;
-  var layout = data.layout;
-  var plane = document.getElementById("plane");
-  plane.setAttribute("viewBox", "0 0 " + layout.width + " " + layout.height);
-  function make(name, attrs, parent) {
-    var el = document.createElementNS(NS, name);
-    for (var k in attrs) el.setAttribute(k, String(attrs[k]));
-    parent.appendChild(el);
-    return el;
-  }
-  function html(name, parent) {
-    var el = document.createElement(name);
-    parent.appendChild(el);
-    return el;
-  }
-  // The first n lines (one when n is not given) are name lines.
-  function textBox(box, lines, cls, parent, n) {
-    var clip = make("svg", { x: box.x, y: box.y, width: box.w, height: box.h, overflow: "hidden" }, parent);
-    for (var i = 0; i < lines.length; i++) {
-      var t = make("text", { x: 6, y: 16 * (i + 1), "class": i < (n || 1) ? cls + " name" : cls }, clip);
-      t.textContent = lines[i];
-    }
-  }
-  function str(v) { return typeof v === "string" ? v : ""; }
-  function points(list) {
-    var out = [];
-    for (var i = 0; i < list.length; i++) out.push(list[i][0] + "," + list[i][1]);
-    return out.join(" ");
-  }
-
-  var names = Object.create(null);
-  var planParts = plan.parts || [];
-  var planExternals = plan.externals || [];
-  var planned = Object.create(null);
-  for (var i = 0; i < planParts.length; i++) {
-    names[planParts[i].id] = str(planParts[i].name) || planParts[i].id;
-    if (planParts[i].planned === true) planned[planParts[i].id] = true;
-  }
-  // The zones in the order they first come in the plan's parts; the i-th
-  // takes colour (i mod 6) + 1.
-  var zoneColour = Object.create(null);
-  var zoneOrder = [];
-  for (var y = 0; y < planParts.length; y++) {
-    var zn = str(planParts[y].zone);
-    if (zn && !(zn in zoneColour)) zoneColour[zn] = zoneOrder.push(zn) % 6 || 6;
-  }
-  var zoneList = document.getElementById("zones");
-  for (var yo = 0; yo < zoneOrder.length; yo++) {
-    var item = html("span", zoneList);
-    item.setAttribute("data-zone", zoneOrder[yo]);
-    item.setAttribute("data-colour", zoneColour[zoneOrder[yo]]);
-    item.textContent = zoneOrder[yo];
-  }
-  for (var e = 0; e < planExternals.length; e++) names[planExternals[e].id] = str(planExternals[e].name) || planExternals[e].id;
-  var measured = Object.create(null);
-  for (var j = 0; j < data.measure.parts.length; j++) measured[data.measure.parts[j].id] = data.measure.parts[j];
-
-  // A part's label: its name on one line, or the two lines of wrap, then
-  // the line count and the file count.
-  function partText(part, m, parent) {
-    var name = part.label.wrap || [names[part.id] || part.id];
-    textBox(part.label, name.concat([m.lines + " lines", planned[part.id] ? "planned" : m.files + " files"]), "label", parent, name.length);
-  }
-
-  var defs = make("defs", {}, plane);
-  // The arrowhead is 6 drawing units whatever the line width or highlight,
-  // so it stays in the gap of 8 before the rectangle and inside the canvas.
-  var marker = make("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 6, markerHeight: 6, markerUnits: "userSpaceOnUse", orient: "auto" }, defs);
-  make("path", { d: "M0,0 L10,5 L0,10 z", "class": "arrow" }, marker);
-
-  for (var z = 0; z < layout.zones.length; z++) {
-    var zone = layout.zones[z];
-    make("rect", { x: zone.x, y: zone.y, width: zone.w, height: zone.h, "class": "zone", "data-zone": zone.name, "data-colour": zoneColour[zone.name] }, plane);
-    textBox(zone.title, [zone.name], "zone-title", plane);
-  }
-  var rects = Object.create(null);
-  for (var p = 0; p < layout.parts.length; p++) {
-    var part = layout.parts[p];
-    var m = measured[part.id] || { lines: 0, files: 0 };
-    rects[part.id] = make("rect", { x: part.x, y: part.y, width: part.w, height: part.h, "class": "part", "data-id": part.id }, plane);
-    if (planned[part.id]) rects[part.id].setAttribute("data-planned", "true");
-    partText(part, m, plane);
-  }
-  for (var x = 0; x < layout.externals.length; x++) {
-    var ext = layout.externals[x];
-    rects[ext.id] = make("rect", { x: ext.x, y: ext.y, width: ext.w, height: ext.h, "class": "external", "data-id": ext.id }, plane);
-    textBox(ext.label, [names[ext.id] || ext.id, "external"], "label", plane);
-  }
-  var edges = [];
-  for (var d = 0; d < layout.edges.length; d++) {
-    var edge = layout.edges[d];
-    edges.push({ from: edge.from, to: edge.to, el: make("polyline", { points: points(edge.points), "class": "edge", "marker-end": "url(#arrow)", "data-from": edge.from, "data-to": edge.to }, plane) });
-  }
-  var connectors = [];
-  for (var c = 0; c < layout.connectors.length; c++) {
-    var con = layout.connectors[c];
-    connectors.push({ scenario: con.scenario, step: con.step, el: make("polyline", { points: points(con.points), "class": "connector", "data-scenario": con.scenario, "data-step": con.step }, plane) });
-  }
-
-  var legend = document.getElementById("legend");
-  function line(text) { html("p", legend).textContent = text; }
-  var title = str(plan.name);
-  line(data.measure.files + " files, " + data.measure.lines + " lines" + (title ? " \\u00b7 " + title : ""));
-  if (data.orphans.length > 0) line(data.orphans.length + " orphan files: no part owns them");
-  if (data.unwatched > 0) line(data.unwatched + " unwatched files: code outside the watch set");
-  if (title) document.title = title;
-
-  // The view: the picture at scale s in the scroll frame. Its width and
-  // height attributes are the size times s; the frame scrolls the rest.
-  var view = document.getElementById("view");
-  var S_MAX = 4;
-  var R = 1.25;
-  var scale = 1;
-  var frameWidth = -1;
-  function setScale(s) {
-    scale = s;
-    plane.setAttribute("width", layout.width * s);
-    plane.setAttribute("height", layout.height * s);
-  }
-  function smallest() { return Math.min(view.clientWidth / layout.width, view.clientHeight / layout.height, S_MAX); }
-  // The first state: as wide as the frame, at most 2, top left.
-  function start() {
-    frameWidth = view.clientWidth;
-    var s = Math.min(frameWidth / layout.width, 2);
-    view.style.height = layout.height * s + "px";
-    setScale(s);
-    view.scrollLeft = 0;
-    view.scrollTop = 0;
-  }
-  function fit() {
-    setScale(smallest());
-    view.scrollLeft = 0;
-    view.scrollTop = 0;
-  }
-  // The gap before a picture smaller than the frame on one axis.
-  function gap(f, l, s) { return Math.max(0, (f - l * s) / 2); }
-  // The drawing point at (x, y) in the frame stays there.
-  function zoomTo(s, x, y) {
-    s = Math.min(Math.max(s, smallest()), S_MAX);
-    if (s === scale) return;
-    var fw = view.clientWidth;
-    var fh = view.clientHeight;
-    var w = layout.width;
-    var h = layout.height;
-    var drawX = (view.scrollLeft + x - gap(fw, w, scale)) / scale;
-    var drawY = (view.scrollTop + y - gap(fh, h, scale)) / scale;
-    setScale(s);
-    view.scrollLeft = drawX * s + gap(fw, w, s) - x;
-    view.scrollTop = drawY * s + gap(fh, h, s) - y;
-  }
-  function stepScale(f) { zoomTo(scale * f, view.clientWidth / 2, view.clientHeight / 2); }
-  function tool(role, text, title, act) {
-    var button = html("button", document.getElementById("tools"));
-    button.type = "button";
-    button.setAttribute("data-role", role);
-    button.textContent = text;
-    button.title = title;
-    button.addEventListener("click", act);
-  }
-  tool("zoom-in", "+", "Zoom in (+ key)", function () { stepScale(R); });
-  tool("zoom-out", "\u2212", "Zoom out (- key)", function () { stepScale(1 / R); });
-  tool("fit", "fit", "Show the whole picture (0 key)", fit);
-  tool("fit-width", "width", "Fit the picture to the width of the page", start);
-  // Ctrl or Cmd with the wheel, and a pinch on a trackpad, zoom at the
-  // pointer; the page itself never zooms from it.
-  view.addEventListener("wheel", function (event) {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    var d = event.deltaY;
-    if (d === 0) return;
-    var f = event.deltaMode === 0 ? Math.min(Math.max(Math.pow(R, -d / 100), 1 / R), R) : d < 0 ? R : 1 / R;
-    var box = view.getBoundingClientRect();
-    zoomTo(scale * f, event.clientX - box.left, event.clientY - box.top);
-  }, { passive: false });
-  // A drag with the mouse or a pen moves the picture after 4px.
-  var drag = null;
-  view.addEventListener("pointerdown", function (event) {
-    var box = view.getBoundingClientRect();
-    if (event.button !== 0 || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
-    if (event.clientX - box.left >= view.clientWidth || event.clientY - box.top >= view.clientHeight) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop, on: false };
-  });
-  view.addEventListener("pointermove", function (event) {
-    if (drag === null || event.pointerId !== drag.id) return;
-    if (!(event.buttons & 1)) return stopDrag();
-    var dx = event.clientX - drag.x;
-    var dy = event.clientY - drag.y;
-    if (!drag.on) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
-      drag.on = true;
-      view.setPointerCapture(drag.id);
-    }
-    view.scrollLeft = drag.left - dx;
-    view.scrollTop = drag.top - dy;
-  });
-  function stopDrag() { drag = null; }
-  view.addEventListener("pointerup", stopDrag);
-  view.addEventListener("pointercancel", stopDrag);
-  window.addEventListener("resize", function () {
-    if (view.clientWidth === frameWidth) return;
-    start();
-    if (current !== null) reach();
-  });
-
-  start();
-
-  // The theme button: auto, then light, then dark, then auto again.
-${THEME_BUTTON}
-
-  var scenarios = plan.scenarios || [];
-  var tasks = data.tasks || [];
-  function setHash(text) {
-    history.replaceState(null, "", text ? "#" + text : location.pathname + location.search);
-  }
-  function clearActive() {
-    for (var id in rects) rects[id].removeAttribute("data-active");
-    for (var i = 0; i < edges.length; i++) edges[i].el.removeAttribute("data-active");
-    for (var k = 0; k < connectors.length; k++) connectors[k].el.removeAttribute("data-active");
-  }
-
-  // The task pane: one button for each task, the done tasks in a closed
-  // details element after the others. Choosing a task marks its parts; a scenario
-  // walk-through and a chosen task end each other.
-  var pane = document.getElementById("tasks");
-  var written = Object.create(null);
-  var planTasks = plan.tasks || [];
-  for (var w = 0; w < planTasks.length; w++) written[planTasks[w].id] = planTasks[w];
-  var taskRows = Object.create(null);
-  var chosen = null;
-  var current = null;
-  function addTask(task, parent, fold) {
-    var from = written[task.id];
-    var button = html("button", parent);
-    button.type = "button";
-    button.setAttribute("data-task", task.id);
-    html("span", button).textContent = str(from.name) || task.id;
-    html("span", button).textContent = from.status;
-    var makes = from.makes || [];
-    var counted = Object.create(null);
-    var m = 0;
-    for (var i = 0; i < makes.length; i++) {
-      if (!counted[makes[i]]) m++;
-      counted[makes[i]] = true;
-    }
-    if (m > 0) {
-      var n = m - task.missing.length;
-      html("span", button).textContent = n + " of " + m + " files";
-      var bar = make("svg", { width: 66, height: 10, viewBox: "0 0 66 10", "class": "bar", "aria-hidden": "true" }, button);
-      make("rect", { x: 0.5, y: 0.5, width: 65, height: 9, "class": "bar-line" }, bar);
-      make("rect", { x: 1, y: 1, width: Math.round(64 * n / m), height: 8, "class": "bar-fill" }, bar);
-    }
-    taskRows[task.id] = { button: button, fold: fold, marks: task.marks, missing: null };
-    button.addEventListener("click", function () {
-      if (chosen === task.id) endTask();
-      else chooseTask(task.id);
-    });
-  }
-  if (tasks.length > 0) {
-    var doneCount = 0;
-    for (var a = 0; a < tasks.length; a++) {
-      if (written[tasks[a].id].status === "done") doneCount++;
-      else addTask(tasks[a], pane, null);
-    }
-    if (doneCount > 0) {
-      var doneFold = html("details", pane);
-      html("summary", doneFold).textContent = "Done (" + doneCount + ")";
-      for (var b = 0; b < tasks.length; b++) {
-        if (written[tasks[b].id].status === "done") addTask(tasks[b], doneFold, doneFold);
-      }
-    }
-    for (var g = 0; g < tasks.length; g++) {
-      if (tasks[g].missing.length === 0) continue;
-      var box = html("div", pane);
-      box.setAttribute("hidden", "");
-      html("p", box).textContent = "Files this task makes that are not in the repository:";
-      for (var h = 0; h < tasks[g].missing.length; h++) html("p", box).textContent = tasks[g].missing[h];
-      taskRows[tasks[g].id].missing = box;
-    }
-  }
-  // keep: the fragment is left as it is.
-  function endTask(keep) {
-    if (chosen === null) return;
-    var row = taskRows[chosen];
-    row.button.removeAttribute("aria-pressed");
-    if (row.missing) row.missing.setAttribute("hidden", "");
-    chosen = null;
-    clearActive();
-    if (!keep) setHash("");
-  }
-  function chooseTask(id, keep) {
-    if (current !== null) close(true);
-    endTask(true);
-    var row = taskRows[id];
-    chosen = id;
-    row.button.setAttribute("aria-pressed", "true");
-    if (row.fold) row.fold.setAttribute("open", "");
-    for (var i = 0; i < row.marks.length; i++) {
-      if (rects[row.marks[i]]) rects[row.marks[i]].setAttribute("data-active", "");
-    }
-    if (row.missing) row.missing.removeAttribute("hidden");
-    if (!keep) setHash("task=" + id);
-  }
-
-  var select, prev, next, stepText;
-  if (scenarios.length > 0) {
-    var walk = document.getElementById("walk");
-    select = html("select", walk);
-    select.setAttribute("aria-label", "Scenario");
-    var none = html("option", select);
-    none.value = "";
-    none.textContent = "(none)";
-    for (var s = 0; s < scenarios.length; s++) {
-      var option = html("option", select);
-      option.value = String(s);
-      option.textContent = str(scenarios[s].name) || scenarios[s].id;
-    }
-    prev = html("button", walk);
-    prev.type = "button";
-    prev.textContent = "Previous";
-    prev.title = "Previous step (Left arrow key)";
-    next = html("button", walk);
-    next.type = "button";
-    next.textContent = "Next";
-    next.title = "Next step (Right arrow key). Esc ends the walk-through.";
-    stepText = html("span", walk);
-    stepText.setAttribute("data-role", "step");
-    prev.disabled = true;
-    next.disabled = true;
-    select.addEventListener("change", function () {
-      if (select.value === "") {
-        if (current !== null) close();
-      } else open(Number(select.value), 0);
-    });
-    prev.addEventListener("click", function () { move(-1); });
-    next.addEventListener("click", function () { move(1); });
-  }
-
-  var REF = /\\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\\}/g;
-  function fill(text) {
-    return str(text).replace(REF, function (whole, id) { return id in names ? names[id] : whole; });
-  }
-  // keep: opened from the fragment, which is then left as it is.
-  function show(keep) {
-    clearActive();
-    var scenario = scenarios[current.index];
-    var steps = scenario.steps || [];
-    if (steps.length === 0) {
-      stepText.textContent = "This scenario has no steps";
-      prev.disabled = true;
-      next.disabled = true;
-      if (!keep) setHash("scenario=" + scenario.id);
-      return;
-    }
-    var k = current.step;
-    var at = steps[k].at;
-    if (rects[at]) rects[at].setAttribute("data-active", "");
-    if (k > 0 && steps[k - 1].at !== at) {
-      var before = steps[k - 1].at;
-      var lit = false;
-      for (var i = 0; i < edges.length; i++) {
-        if ((edges[i].from === before && edges[i].to === at) || (edges[i].from === at && edges[i].to === before)) {
-          edges[i].el.setAttribute("data-active", "");
-          lit = true;
-        }
-      }
-      if (!lit) {
-        for (var c = 0; c < connectors.length; c++) {
-          if (connectors[c].scenario === scenario.id && connectors[c].step === k) connectors[c].el.setAttribute("data-active", "");
-        }
-      }
-    }
-    reach();
-    stepText.textContent = (k + 1) + "/" + steps.length + " " + (names[at] || at) + ": " + fill(steps[k].does);
-    prev.disabled = k === 0;
-    next.disabled = k === steps.length - 1;
-    if (!keep) setHash("scenario=" + scenario.id + "&step=" + (k + 1));
-  }
-  // When the rectangle of the step is not all in the frame, the frame
-  // scrolls on each axis where it is not: by the least, 16px in, or to
-  // the middle or the start when it does not fit.
-  function axis(key, f, l, at, len) {
-    var a = at * scale + gap(f, l, scale) - view[key];
-    var b = a + len * scale;
-    if (a >= 0 && b <= f) return;
-    var to = b - a <= f - 32 ? (a < 0 ? 16 : f - 16 - (b - a)) : Math.max(0, (f - (b - a)) / 2);
-    view[key] += a - to;
-  }
-  function reach() {
-    var steps = scenarios[current.index].steps || [];
-    var el = steps.length > 0 ? rects[steps[current.step].at] : null;
-    if (!el) return;
-    axis("scrollLeft", view.clientWidth, layout.width, Number(el.getAttribute("x")), Number(el.getAttribute("width")));
-    axis("scrollTop", view.clientHeight, layout.height, Number(el.getAttribute("y")), Number(el.getAttribute("height")));
-  }
-  function open(index, step, fromHash) {
-    endTask(true);
-    current = { index: index, step: step };
-    select.value = String(index);
-    show(fromHash);
-    if (!next.disabled) next.focus();
-  }
-  // keep: the fragment is left as it is.
-  function close(keep) {
-    current = null;
-    clearActive();
-    select.value = "";
-    stepText.textContent = "";
-    prev.disabled = true;
-    next.disabled = true;
-    if (!keep) setHash("");
-  }
-  function move(by) {
-    if (current === null) return;
-    var steps = scenarios[current.index].steps || [];
-    var k = current.step + by;
-    if (k < 0 || k >= steps.length) return;
-    current.step = k;
-    show();
-  }
-  document.addEventListener("keydown", function (event) {
-    if (!event.altKey && !event.ctrlKey && !event.metaKey && document.activeElement !== select) {
-      if (event.key === "+" || event.key === "=") stepScale(R);
-      else if (event.key === "-") stepScale(1 / R);
-      else if (event.key === "0") fit();
-    }
-    if (current === null) {
-      if (chosen !== null && event.key === "Escape" && !event.altKey && !event.ctrlKey && !event.metaKey) endTask();
-      return;
-    }
-    if (document.activeElement === select) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
-    else if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
-    else if (event.key === "Escape") close();
-  });
-
-  // Opens what the fragment names: on load, and when the fragment changes
-  // later (replaceState above does not fire hashchange). A scenario key is
-  // read first and the task key is then not looked at. An unknown id is
-  // ignored; no fragment at all ends the walk-through and the chosen task.
-  function fromHash(onLoad) {
-    var text = location.hash.replace(/^#/, "");
-    if (text === "") {
-      if (!onLoad) {
-        if (current !== null) close();
-        endTask();
-      }
-      return;
-    }
-    var wanted = Object.create(null);
-    var pieces = text.split("&");
-    for (var q = 0; q < pieces.length; q++) {
-      var eq = pieces[q].indexOf("=");
-      if (eq > 0) {
-        try { wanted[decodeURIComponent(pieces[q].slice(0, eq))] = decodeURIComponent(pieces[q].slice(eq + 1)); } catch (err) {}
-      }
-    }
-    if ("scenario" in wanted) {
-      for (var w = 0; w < scenarios.length; w++) {
-        if (scenarios[w].id !== wanted.scenario) continue;
-        var n = (scenarios[w].steps || []).length;
-        var k = /^[0-9]+$/.test(wanted.step || "") ? parseInt(wanted.step, 10) : 0;
-        open(w, k >= 1 && k <= n ? k - 1 : 0, true);
-        return;
-      }
-      return;
-    }
-    if ("task" in wanted && taskRows[wanted.task]) chooseTask(wanted.task, true);
-  }
-  window.addEventListener("hashchange", function () { fromHash(false); });
-  fromHash(true);
-})();
-`;
-
 export const FRAME = {
   head:
     `${PAGE_MARK}\n<html lang="en">\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
-    `<title>codeplan</title>\n<style>${STYLE}</style>\n<script>${EARLY}</script>\n</head>\n<body>\n<main>\n` +
-    `<div id="tools"></div>\n` +
-    `<div id="view">\n<svg id="plane" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="parts of the repository"></svg>\n</div>\n<div id="zones"></div>\n` +
-    `<div id="tasks"></div>\n<div id="walk"></div>\n<div id="legend"></div>\n</main>\n`,
-  tail: `\n<script>${VIEWER}</script>\n</body>\n</html>\n`,
+    `<title>codeplan</title>\n<style>${STYLE}</style>\n<script>${EARLY}</script>\n</head>\n<body>\n` +
+    `<div id="tools"></div>\n<div id="app"></div>\n`,
+  tail: `\n<script>${viewer(THEME_BUTTON)}</script>\n</body>\n</html>\n`,
 };
 
 export function pageHtml(data: PageData, frame: { head: string; tail: string } = FRAME): string {

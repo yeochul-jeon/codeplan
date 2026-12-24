@@ -1676,6 +1676,481 @@ function draft(repo, options) {
 // src/history.ts
 import { lstatSync as lstatSync4, readdirSync as readdirSync2, readFileSync as readFileSync6 } from "node:fs";
 
+// map-text:src/map.ts
+var map_default = 'function mapTools(textWidth) {\n  const GAP = 9;\n  const ZONE_GAP = 13;\n  const PAD = 9;\n  const CELL_GAP = 3;\n  const TRIES = 12;\n  const NOISE = 1e-6;\n  const BREAKS = /[^\\s\\-./_]*[\\-./_]+|[^\\s\\-./_]+\\s*|\\s+/g;\n  const WORDS = /[^\\s-]*-+|[^\\s-]+\\s*|\\s+/g;\n  const DIGIT_WIDTHS = [60, 41, 60, 60, 63, 60, 60, 57, 60, 60];\n  const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);\n  const count = (n, one) => `${String(n).replace(/\\B(?=(\\d{3})+$)/g, ",")} ${one}${n === 1 ? "" : "s"}`;\n  const numberWidth = (n, height) => {\n    const digits = [...String(n)];\n    return (sum(digits, (d) => DIGIT_WIDTHS[Number(d)]) + (digits.length - 1) * 5) * height / 100;\n  };\n  const weightOf = (lines) => 1 + 0.36 * (lines < 100 ? 0 : Math.floor(Math.log(lines / 100) / Math.log(4)) + 1);\n  const checkHeight = (h) => Math.max(15, Math.min(26, h * 0.24));\n  function wrap(text, size, weight, width, breaks = BREAKS) {\n    const lines = [];\n    let now = "";\n    for (const word of text.match(breaks) ?? []) {\n      if (now && textWidth((now + word).trimEnd(), size, weight) > width) {\n        lines.push(now.trimEnd());\n        now = word;\n      } else now += word;\n      if (textWidth(now.trimEnd(), size, weight) > width) return null;\n    }\n    if (now) lines.push(now.trimEnd());\n    return lines;\n  }\n  function wrapAnywhere(text, size, weight, width) {\n    const lines = [""];\n    for (const c of text) {\n      const last = lines[lines.length - 1];\n      if (last && textWidth(last + c, size, weight) > width) lines.push(c);\n      else lines[lines.length - 1] = last + c;\n    }\n    return lines;\n  }\n  function clip(lines, most, size, weight, width) {\n    if (lines.length <= most) return lines;\n    const end = [...lines[most - 1]];\n    while (end.length > 0 && textWidth(end.join("") + "\\u2026", size, weight) > width) end.pop();\n    return [...lines.slice(0, most - 1), end.join("").trimEnd() + "\\u2026"];\n  }\n  function sharedStart(names) {\n    if (names.length < 3) return "";\n    let start = names[0];\n    for (const name of names) while (!name.startsWith(start)) start = start.slice(0, -1);\n    start = start.slice(0, Math.max(...["-", "/", ".", "_", " "].map((c) => start.lastIndexOf(c))) + 1);\n    return start.length >= 6 ? start : "";\n  }\n  function needOf(part, start) {\n    const rest = part.name.slice(start.length);\n    const words = rest.match(BREAKS) ?? [];\n    const widths = words.flatMap((_, i) => words.slice(i).map((_2, j) => textWidth(words.slice(i, i + j + 1).join("").trimEnd(), 12, 700))).sort((a, b) => a - b);\n    const all = textWidth(rest, 12, 700);\n    const unbroken = words.some((word) => textWidth(word.trimEnd(), 12, 700) > 150);\n    const known = /* @__PURE__ */ new Map();\n    return {\n      rows: (width) => {\n        if (unbroken) return Math.min(4, Math.ceil(all * 1.05 / Math.max(1, width)));\n        const w = Math.floor(width);\n        const at = widths.findIndex((x) => x > w);\n        if (!known.has(at)) known.set(at, wrap(rest, 12, 700, w)?.length ?? 0);\n        return known.get(at);\n      },\n      least: Math.max(start ? textWidth(start, 11, 500) : 0, textWidth(part.planned ? "planned" : count(part.lines, "line"), 11, 500), numberWidth(20, 30)),\n      extra: (start ? 14 : 0) + 27\n    };\n  }\n  function partCost(need, w, h) {\n    const rows = need.rows(w - 14);\n    const short = Math.max(0, need.least + 14 - w);\n    const high = (rows || 5) * 13.7 + need.extra;\n    const over = Math.max(0, high - h);\n    const low = Math.max(0, high + 38 - h);\n    return (rows ? 0 : 200) + short * 20 + over * 20 + low * low * 0.04 + low * 0.5 + Math.log(w / h / 1.45) ** 2;\n  }\n  function split(n, k, cost, limit) {\n    const best = Array.from({ length: k + 1 }, () => Array(n + 1).fill(Infinity));\n    const from = best.map(() => Array(n + 1).fill(0));\n    best[0][0] = 0;\n    for (let i = 0; i < n; i++) {\n      let spent = Infinity;\n      for (let r = Math.max(0, k - n + i); r < k; r++) spent = Math.min(spent, best[r][i]);\n      if (spent === Infinity) continue;\n      for (let j = i + 1; j <= n; j++) {\n        const low = Math.max(0, k - 1 - n + j);\n        const high = Math.min(i, j < n ? k - 2 : k - 1);\n        if (low > high) continue;\n        const c = cost(i, j, spent);\n        for (let r = low; r <= high; r++) {\n          const all = best[r][i] + c;\n          if (all <= limit && all < best[r + 1][j]) {\n            best[r + 1][j] = all;\n            from[r + 1][j] = i;\n          }\n        }\n      }\n    }\n    if (best[k][n] === Infinity) return null;\n    const cuts = [n];\n    for (let r = k; r > 0; r--) cuts.unshift(from[r][cuts[0]]);\n    return { cost: best[k][n], cuts };\n  }\n  function placeParts(items, w, h, limit) {\n    const n = items.length;\n    const total = sum(items, (p) => p.weight);\n    const guess = Math.sqrt(n * 1.45 * h / w);\n    const counts = [];\n    for (let k = 1; k <= n && h - GAP * (k - 1) >= k * 24; k++) counts.push(k);\n    if (counts.length === 0) return { cost: 1e7 };\n    let best = null;\n    for (const k of counts.sort((a, b) => Math.abs(a - guess) - Math.abs(b - guess))) {\n      const H = h - GAP * (k - 1);\n      const found = split(n, k, (i, j, spent) => {\n        const W = w - GAP * (j - i - 1);\n        if (W < (j - i) * 24) return 1e6;\n        let row = 0;\n        for (let a = i; a < j; a++) row += items[a].weight;\n        let c = 0;\n        for (let a = i; a < j && spent + c <= limit; a++) c += partCost(items[a].need, W * items[a].weight / row, H * row / total);\n        return c;\n      }, limit);\n      if (found && (!best || found.cost < best.cost || k < best.k)) {\n        best = { ...found, k };\n        limit = found.cost;\n      }\n    }\n    if (!best) return { cost: Infinity };\n    const at = /* @__PURE__ */ new Map();\n    let y = 0;\n    for (let r = 0; r < best.k; r++) {\n      const row = items.slice(best.cuts[r], best.cuts[r + 1]);\n      const weight = sum(row, (p) => p.weight);\n      const W = w - GAP * (row.length - 1);\n      const high = (h - GAP * (best.k - 1)) * weight / total;\n      let x = 0;\n      for (const p of row) {\n        const wide = W * p.weight / weight;\n        at.set(p.id, { x, y, w: wide, h: high });\n        x += wide + GAP;\n      }\n      y += high + GAP;\n    }\n    return { cost: best.cost, at };\n  }\n  const headOf = (input) => input.zones.filter((z) => z.name).length > 5 ? 29 : 40;\n  function layOut(input, items, H) {\n    const { W, wide } = input;\n    const head = headOf(input);\n    const zones = input.zones.map((z) => {\n      const list = z.parts.map((id) => items.get(id));\n      const title = textWidth(z.name, 11, 600) + z.name.length * 11 * 0.13 + 16 + textWidth(count(z.lines, "line"), 12, 500) + 2 * PAD;\n      return { list, weight: sum(list, (p) => p.weight), top: z.name ? head : PAD, title: z.name ? Math.min(W - 1, title) : 0 };\n    });\n    const total = sum(zones, (z) => z.weight);\n    const known = /* @__PURE__ */ new Map();\n    const inside = (i, w, h, limit) => {\n      const key = `${i} ${w.toFixed(1)} ${h.toFixed(1)}`;\n      const old = known.get(key);\n      if (old && (old.at || old.tried >= limit)) return old;\n      const found = { ...placeParts(zones[i].list, w - 2 * PAD, h - zones[i].top - PAD, limit), tried: limit };\n      known.set(key, found);\n      return found;\n    };\n    let best = null;\n    const consider = (rows2, k2) => {\n      const boxes2 = (i, j) => {\n        const run = zones.slice(i, j);\n        const weight = sum(run, (z) => z.weight);\n        if (rows2) {\n          const w2 = W - ZONE_GAP * (run.length - 1);\n          const h2 = H - (ZONE_GAP * (k2 - 1) + k2 * (head + PAD));\n          return run.map((z) => ({ w: w2 * z.weight / weight, h: h2 * weight / total + head + PAD }));\n        }\n        const w = (W - ZONE_GAP * (k2 - 1)) * weight / total;\n        const h = H - ZONE_GAP * (run.length - 1) - sum(run, (z) => z.top + PAD);\n        return run.map((z) => ({ w, h: h * z.weight / weight + z.top + PAD }));\n      };\n      const limit = best ? best.cost : Infinity;\n      const found = split(zones.length, k2, (i, j, spent) => {\n        const run = boxes2(i, j);\n        const bad = run.map((b, n) => b.w < Math.max(60, zones[i + n].title) || b.h < 60);\n        if (bad.filter(Boolean).length * 1e6 > limit) return Infinity;\n        return run.reduce((c, b, n) => c + (bad[n] ? 1e6 : spent + c > limit ? 0 : inside(i + n, b.w, b.h, limit - spent - c + 1e-6).cost), 0);\n      }, limit);\n      if (found && (!best || found.cost < best.cost)) best = { ...found, rows: rows2, k: k2, boxes: boxes2 };\n    };\n    for (let k2 = 1; k2 <= Math.min(zones.length, wide ? 6 : zones.length); k2++) {\n      consider(true, k2);\n      if (wide && k2 > 1) consider(false, k2);\n    }\n    const { cuts, rows, k, boxes } = best;\n    const places = { zones: [], parts: /* @__PURE__ */ new Map(), H, rows };\n    const whole = (r) => {\n      const x = Math.round(r.x + NOISE);\n      const y = Math.round(r.y + NOISE);\n      return { x, y, w: Math.round(r.x + r.w + NOISE) - x, h: Math.round(r.y + r.h + NOISE) - y };\n    };\n    let across = 0;\n    for (let r = 0; r < k; r++) {\n      const run = boxes(cuts[r], cuts[r + 1]);\n      let along = 0;\n      run.forEach((box, n) => {\n        const i = cuts[r] + n;\n        const x = rows ? along : across;\n        const y = rows ? across : along;\n        places.zones.push(whole({ x, y, ...box }));\n        for (const [id, q] of inside(i, box.w, box.h, Infinity).at ?? []) {\n          places.parts.set(id, whole({ x: x + PAD + q.x, y: y + zones[i].top + q.y, w: q.w, h: q.h }));\n        }\n        along += (rows ? box.w : box.h) + ZONE_GAP;\n      });\n      across += (rows ? run[0].h : run[0].w) + ZONE_GAP;\n    }\n    return places;\n  }\n  function stack(input) {\n    const parts = /* @__PURE__ */ new Map();\n    let y = -ZONE_GAP;\n    const zones = input.zones.map((zone) => {\n      const from = y += ZONE_GAP;\n      y += zone.name ? headOf(input) : PAD;\n      for (const id of zone.parts) {\n        parts.set(id, { x: PAD, y, w: Math.max(1, input.W - 2 * PAD), h: 60 });\n        y += 60 + GAP;\n      }\n      return { x: 0, y: from, w: Math.max(1 + 2 * PAD, input.W), h: y - from };\n    });\n    return { zones, parts, H: Math.max(input.H0, y), rows: true };\n  }\n  function place(input, raised = true) {\n    const given = new Map(input.parts.map((p) => [p.id, p]));\n    const items = /* @__PURE__ */ new Map();\n    for (const zone of input.zones) {\n      const list = zone.parts.map((id) => given.get(id));\n      const start = sharedStart(list.map((p) => p.name));\n      for (const p of list) {\n        items.set(p.id, { ...p, start, need: needOf(p, start), weight: weightOf(p.lines) });\n      }\n    }\n    let H = input.H0;\n    let places = null;\n    for (let i = 0; i < TRIES && !places; i++) {\n      places = layOut(input, items, H);\n      if (places.parts.size < items.size || [...places.zones, ...places.parts.values()].some((r) => r.w <= 0 || r.h <= 0)) places = null;\n      H = Math.ceil(H * 1.1);\n    }\n    places ??= stack(input);\n    if (raised) raise(input, items, places);\n    return places;\n  }\n  function face(part, start, w, h, shown, done, least, say, small = false) {\n    const n = shown.length;\n    const several = n > 1;\n    const words = several && w / n >= 34 && new Set(shown.map((t) => t.doing)).size > 1;\n    const pad = w > 210 && h > 110 ? 13 : w > 140 && h > 84 ? 9 : 7;\n    const inner = w - 2 * pad;\n    const top = h >= 84 ? pad - 2 : 4;\n    const word = words ? 14 : 0;\n    const cellPad = several ? Math.round(Math.max(3, Math.min(10, Math.max(4, h * 0.055), (w / n - 28) / 2))) : pad;\n    const low = several || h >= 84 ? cellPad : 4;\n    const under = n === 0 ? pad : several ? 2 * cellPad + 5 + word : low + 2;\n    const biggest = small ? 11 : Math.round(Math.max(12, Math.min(27, Math.sqrt(w * h) / 8.6)));\n    const keep = n > 0 ? Math.max(Math.min(30, h * 0.36), h * 0.4) : done ? checkHeight(h) : 0;\n    let rest = part.name.slice(start.length);\n    let size = 11;\n    let startSize = 0;\n    let lines = null;\n    for (const [below, smallest] of [[keep, 12], [keep && 26, 11], [keep && 20, 11]]) {\n      for (let s = biggest; s >= smallest && !lines; s--) {\n        const wrapped = wrap(rest, s, 700, inner);\n        const above = start ? Math.max(11, Math.min(14, s * 0.72)) : 0;\n        if (!wrapped || start && textWidth(start, above, 500) > inner) continue;\n        if (wrapped.length > (s > 13 ? 2 : 4) || top + above * 1.2 + wrapped.length * s * 1.14 + 15 + below + under > h) continue;\n        lines = wrapped;\n        size = s;\n        startSize = above;\n      }\n    }\n    let cut = "";\n    if (!lines) {\n      if (start && textWidth(start, 11, 500) > inner) {\n        start = "";\n        rest = part.name;\n      }\n      startSize = start ? 11 : 0;\n      const wrapped = wrap(rest, 11, 700, inner);\n      const room = (below) => Math.max(1, Math.floor((h - top - startSize * 1.2 - 15 - under - below) / 12.54));\n      const most = room(n > 0 ? 14 : done ? 12 : 0);\n      lines = wrapped && wrapped.length <= most ? wrapped : clip(wrapped ?? wrapAnywhere(rest, 11, 700, inner), room(n > 0 ? 22 : done ? 12 : 0), 11, 700, inner);\n      if (lines[lines.length - 1].endsWith("\\u2026")) cut = wrapped ? "words" : "letters";\n    }\n    const nameHeight = startSize * 1.2 + lines.length * size * 1.14;\n    const countSize = Math.min(13, Math.max(11, size * 0.62));\n    const y = top + nameHeight + 2 + countSize * 1.3;\n    const cellWidth = (t, H) => several ? Math.max(numberWidth(t.number, H), words ? 25 : 0) + 2 * cellPad : numberWidth(t.number, H);\n    let numberHeight = 0;\n    let inLane = n;\n    if (n > 0) {\n      const width = (H) => sum(shown, (t) => cellWidth(t, H)) + CELL_GAP * (n - 1);\n      numberHeight = Math.min(180, h * (w < 190 || w / h > 1.3 ? 0.66 : 0.5), h - y - under);\n      while (numberHeight > 0 && width(numberHeight) > (several ? w : inner)) numberHeight -= 0.5;\n      numberHeight = Math.floor(numberHeight);\n      if (several && numberHeight < least) {\n        for (let k = 2; k <= n; k++) {\n          const each = Math.ceil(n / k);\n          const rows = Math.ceil(n / each);\n          const room = (w - CELL_GAP * (each - 1)) / each;\n          let H = Math.floor((h - y - 5 - CELL_GAP * (rows - 1)) / rows - 2 * cellPad - word);\n          while (H > 0 && shown.some((t) => cellWidth(t, H) > room)) H--;\n          if (H > numberHeight) {\n            numberHeight = H;\n            inLane = each;\n          }\n        }\n      }\n      if (numberHeight < least && size > 11 && !small) {\n        const smaller = face(part, start, w, h, shown, done, least, say, true);\n        if (smaller.numberHeight > numberHeight) return smaller;\n      }\n    }\n    const base = { pad, cut, numberHeight, end: top + nameHeight + 2 + countSize * 1.2 };\n    const name = { x: pad, y: top, size, lines };\n    const plain = { ...base, start, startSize, name, counts: null, words, cells: [], titles: [], about: null };\n    if (!say) return plain;\n    const counts = say.counts.find((text, i, all) => textWidth(text, countSize, 500) <= (i === all.length - 1 ? w - pad - 3 : inner));\n    const cellsAt = (H, above) => {\n      const lanes = Math.ceil(n / inLane);\n      const tall = H + 2 * cellPad + word + above;\n      const even = Math.floor((w - CELL_GAP * (n - 1)) / n);\n      const fit = shown.every((t) => cellWidth(t, H) <= even);\n      const spare = (w - sum(shown, (t) => cellWidth(t, H)) - CELL_GAP * (n - 1)) / n;\n      let next = 0;\n      return shown.map((t, i) => {\n        if (lanes > 1) {\n          const wide2 = (w - CELL_GAP * (inLane - 1)) / inLane;\n          const x2 = i % inLane * (wide2 + CELL_GAP);\n          const top3 = h - (lanes - Math.floor(i / inLane)) * (tall + CELL_GAP) + CELL_GAP;\n          return { x: x2, y: top3, w: wide2, h: tall, numberX: x2 + cellPad, numberY: top3 + cellPad + word };\n        }\n        const x = next;\n        const wide = i === n - 1 ? w - x : fit ? even : Math.round(cellWidth(t, H) + spare);\n        const top2 = several ? h - tall : 0;\n        next += wide + CELL_GAP;\n        return { x, y: top2, w: wide, h: h - top2, numberX: x + cellPad, numberY: h - low - H };\n      });\n    };\n    const LINE = 1.18;\n    const named = (H) => {\n      const all = cellsAt(H, 0);\n      for (let s = Math.min(16, Math.max(12, size * 0.64)); s >= 11; s -= 0.5) {\n        const titles2 = shown.map((t, i) => {\n          const c = all[i];\n          const x = c.numberX + numberWidth(t.number, H) + Math.max(7, H * 0.12);\n          const room = c.x + c.w - cellPad - x;\n          const fits = words || textWidth(t.doing ? "now" : "next", 11, 600) <= room;\n          const lines2 = fits ? wrap(t.name, s, 700, room, WORDS) : null;\n          const high = (lines2?.length ?? 6) * s * LINE + (words ? 0 : 14);\n          return { x, y: h - low - high, size: s, lines: lines2 ?? [], word: !words, high };\n        });\n        if (titles2.every((t) => t.lines.length > 0 && t.lines.length <= 5 && t.high <= H + 2)) return { above: 0, titles: titles2 };\n      }\n      if (several && h > 150) {\n        for (let s = 14; s >= 11.5; s -= 0.5) {\n          const lines2 = shown.map((t, i) => wrap(t.name, s, 700, all[i].w - 2 * cellPad, WORDS));\n          const above = Math.max(...lines2.map((l) => l ? l.length * s * LINE + 7 : Infinity));\n          if (y + CELL_GAP + 4 + above + word + H + 2 * cellPad > h) continue;\n          return { above, titles: lines2.map((l, i) => ({ x: all[i].numberX, y: h - low - H - word - above, size: s, lines: l, word: false })) };\n        }\n      }\n      return null;\n    };\n    let found = null;\n    if (n > 0 && inLane === n && shown.every((t) => t.name)) {\n      const smallest = Math.max(24, numberHeight * (several && h > 150 ? 0.6 : 0.85));\n      for (let H = numberHeight; H >= smallest && !found; H--) {\n        found = named(H);\n        if (found) numberHeight = H;\n      }\n    }\n    const cells = n > 0 ? cellsAt(numberHeight, found?.above ?? 0) : [];\n    const titles = found?.titles ?? [];\n    const describe = (x, from, to) => {\n      const room = w - pad - x;\n      if (room < 98) return null;\n      for (let s = Math.min(15, Math.max(12, size * 0.66)); s >= 12; s--) {\n        const most = Math.min(8, Math.floor((to - from) / (s * 1.32)));\n        let text = "";\n        let fitting = null;\n        for (const sentence of say.sentences) {\n          text = (text + " " + sentence).trim();\n          const wrapped = wrap(text, s, 500, Math.min(room, s * 31), WORDS);\n          if (!wrapped || wrapped.length > most) break;\n          fitting = wrapped;\n        }\n        if (fitting) return { x, y: from, size: s, lines: fitting };\n      }\n      return null;\n    };\n    const floor = several ? cells[0].y - CELL_GAP : n > 0 ? cells[0].numberY : h - (done ? pad + checkHeight(h) - 4 : 4);\n    let about = describe(pad, y + 5, floor - 4);\n    if (!about && titles.length === 1) about = describe(titles[0].x, cells[0].numberY - 2, titles[0].y - 7);\n    return {\n      ...plain,\n      numberHeight,\n      counts: counts === void 0 ? null : { x: pad, y: top + nameHeight + 2, size: countSize, lines: [counts] },\n      cells,\n      titles,\n      about\n    };\n  }\n  function raise(input, items, places) {\n    const { zones, parts: at, rows } = places;\n    const least = input.wide ? 21 : 18;\n    const widest = Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100));\n    const lacks = (id) => {\n      const p = items.get(id);\n      const { w, h } = at.get(id);\n      const shown = widest.slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));\n      for (let H = h; H <= h + 240; H += 2) {\n        const all = face(p, p.start, w, H, shown, false, least);\n        if (all.cut === "words" || all.end > H) continue;\n        if (!p.tasks || all.numberHeight >= least && face(p, p.start, w, H, [], true, least).end <= H - all.pad - checkHeight(H) + 2) return H - h;\n      }\n      return 0;\n    };\n    const groups = (list, key) => {\n      const out = /* @__PURE__ */ new Map();\n      for (const x of list) out.set(key(x), [...out.get(key(x)) ?? [], x]);\n      return [...out.values()];\n    };\n    const share = (list, extra) => list.map((x, i) => x + Math.floor(extra * (i + 1) / list.length) - Math.floor(extra * i / list.length));\n    const total = (list) => sum(list, (x) => x);\n    const own = (run) => rows ? Math.max(...run.map((q) => total(q.add))) : sum(run, (q) => total(q.add));\n    for (let turn = 0; turn < 3; turn++) {\n      const state = zones.map((zone, i) => {\n        const lines = groups(input.zones[i].parts, (id) => at.get(id).y);\n        return { zone, lines, add: lines.map((line) => Math.max(...line.map(lacks))) };\n      });\n      const runs = groups(state, ({ zone }) => rows ? zone.y : zone.x);\n      const most = Math.max(...runs.map(own));\n      let down = 0;\n      for (const run of runs) {\n        const extra = rows ? own(run) : most;\n        const shares = rows ? run.map(() => extra) : share(run.map((q) => total(q.add)), extra - own(run));\n        let y = down;\n        run.forEach((q, i) => {\n          const add = share(q.add, shares[i] - total(q.add));\n          let moved = y;\n          q.lines.forEach((line, k) => {\n            for (const id of line) {\n              const r = at.get(id);\n              r.y += moved;\n              r.h += add[k];\n            }\n            moved += add[k];\n          });\n          q.zone.y += y;\n          q.zone.h += total(add);\n          if (!rows) y += total(add);\n        });\n        if (rows) down += extra;\n      }\n      places.H += rows ? down : most;\n    }\n  }\n  return { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };\n}';
+
+// src/viewer.ts
+var FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
+var DIGITS = [
+  "M30 9C43 9 51 18 51 31V69C51 82 43 91 30 91C17 91 9 82 9 69V31C9 18 17 9 30 9Z",
+  "M9 26L30 9V91",
+  "M9 31C9 17 18 9 30 9C43 9 51 18 51 31C51 42 45 49 37 58L9 91H51",
+  "M10 9H49L28 41C43 41 51 51 51 65C51 81 42 91 29 91C19 91 11 86 9 75",
+  "M34 9L9 69H54M42 48V91",
+  "M48 9H15L12 45C17 41 23 39 29 39C43 39 51 49 51 64C51 81 42 91 29 91C19 91 11 86 9 76",
+  "M39 9L14 49C11 54 9 60 9 66C9 81 18 91 30 91C42 91 51 81 51 66C51 52 42 43 30 43C23 43 17 46 13 51",
+  "M9 9H48L23 91",
+  "M30 9C41 9 48 16 48 27C48 38 41 46 30 46C19 46 12 38 12 27C12 16 19 9 30 9ZM30 46C43 46 51 55 51 68C51 82 43 91 30 91C17 91 9 82 9 68C9 55 17 46 30 46Z",
+  "M21 91L46 51C49 46 51 40 51 34C51 19 42 9 30 9C18 9 9 19 9 34C9 48 18 57 30 57C37 57 43 54 47 49"
+];
+var viewer = (themeButton) => `
+(() => {
+  const pen = document.createElement("canvas").getContext("2d");
+  const textWidth = (text, size, weight) => {
+    pen.font = weight + " " + size + 'px ${FONT}';
+    return pen.measureText(text).width;
+  };
+  const { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf } = (${map_default})(textWidth);
+  const DIGITS = ${JSON.stringify(DIGITS)};
+  const app = document.getElementById("app");
+  const tools = document.getElementById("tools");
+  const page = document.documentElement;
+  const html = (name, parent) => parent.appendChild(document.createElement(name));
+${themeButton}
+
+  const data = JSON.parse(document.getElementById("codeplan-data").textContent);
+  const plan = data.plan;
+  const by = (list) => list.reduce((all, x) => ((all[x.id] = x), all), Object.create(null));
+  const called = (x) => x.name || x.id;
+  const names = Object.create(null);
+  for (const x of (plan.externals || []).concat(plan.parts)) names[x.id] = called(x);
+  const fill = (text) => (text || "").replace(/\\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\\}/g, (all, id) => names[id] || all);
+  const sentences = (text) => text.split(/(?<=\\.)\\s+/).filter((s) => s);
+
+  const found = by(data.tasks);
+  const tasks = (plan.tasks || [])
+    .filter((t) => found[t.id])
+    .map((t) => ({ ...found[t.id], name: called(t), status: t.status, doing: t.status === "doing", makes: new Set(t.makes).size }))
+    .sort((a, b) => (a.number || 1e9) - (b.number || 1e9));
+  const measured = by(data.measure.parts);
+  const states = by(data.parts);
+  const parts = plan.parts.map((p) => {
+    const mine = tasks.filter((t) => t.marks.includes(p.id));
+    return {
+      ...measured[p.id],
+      name: called(p),
+      about: fill(p.about),
+      planned: !!p.planned,
+      state: tasks.length ? states[p.id].state : "",
+      tasks: mine,
+      open: mine.filter((t) => t.number),
+      uses: [...new Set((p.uses || []).map((u) => u.to))].filter((id) => id !== p.id),
+      usedBy: [],
+    };
+  });
+  const things = { part: by(parts), task: by(tasks), scenario: by((plan.scenarios || []).map((s) => ({ ...s, name: called(s), steps: s.steps || [] }))) };
+  const part = things.part;
+  const scenarios = Object.values(things.scenario);
+  const zones = data.zones.filter((z) => z.name);
+  for (const p of parts) for (const id of p.uses) if (part[id]) part[id].usedBy.push(p.id);
+  for (const z of data.zones) {
+    const start = sharedStart(z.parts.map((id) => names[id]));
+    for (const id of z.parts) part[id].start = start;
+  }
+  for (const p of parts) {
+    const say = (verb, ids) => {
+      const list = ids.map((id) => names[id].slice(part[id] ? part[id].start.length : 0));
+      const all = ids.length > 3 ? ids.length + (ids.every((id) => part[id]) ? " parts" : " parts and externals") : list.join(", ").replace(/, ([^,]*)$/, " and $1");
+      return ids.length ? [verb + " " + all + "."] : [];
+    };
+    p.counts = p.planned ? ["planned"] : [count(p.lines, "line") + ", " + count(p.files, "file"), count(p.lines, "line"), count(p.lines, "line").split(" ")[0]];
+    p.sentences = sentences(p.about).concat(say("Used by", p.usedBy), say("Uses", p.uses));
+  }
+  const title = plan.name || "codeplan";
+  document.title = title;
+
+  const NOTHING = { kind: "", id: "", step: 1 };
+  let chosen = NOTHING;
+  let at;
+  let drawn = [];
+
+  function readFragment() {
+    const said = Object.create(null);
+    for (const piece of location.hash.slice(1).split("&")) {
+      const i = piece.indexOf("=");
+      try {
+        if (i > 0) said[decodeURIComponent(piece.slice(0, i))] = decodeURIComponent(piece.slice(i + 1));
+      } catch (e) {}
+    }
+    const kind = ["scenario", "task", "part"].find((k) => k in said);
+    const thing = kind && things[kind][said[kind]];
+    if (location.hash.length < 2) chosen = NOTHING;
+    else if (thing) {
+      const step = /^[0-9]+$/.test(said.step) ? parseInt(said.step, 10) : 0;
+      chosen = { kind, id: thing.id, step: thing.steps && step >= 1 && step <= thing.steps.length ? step : 1 };
+    }
+  }
+  function writeFragment() {
+    const { kind, id, step } = chosen;
+    const steps = kind === "scenario" && things.scenario[id].steps.length ? "&step=" + step : "";
+    history.replaceState(null, "", kind ? "#" + kind + "=" + id + steps : location.pathname + location.search);
+  }
+
+  const el = (tag, attrs, ...kids) => {
+    const svg = /^(svg|g|rect|path)$/.test(tag);
+    const e = document.createElementNS("http://www.w3.org/" + (svg ? "2000/svg" : "1999/xhtml"), tag);
+    if (typeof attrs === "string") attrs = { class: attrs };
+    for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    e.append(...kids.flat(9).filter((x) => x || x === 0));
+    return e;
+  };
+  const pair = (n, text) => [el("b", null, n), " " + text];
+  const counted = (n, one) => pair(...count(n, one).split(" "));
+  const px = (n) => +n.toFixed(1) + "px";
+  const put = (x, y, more = "") => "left:" + px(x) + ";top:" + px(y) + ";" + more;
+  const letters = (size, high) => "font-size:" + px(size) + ";line-height:" + high;
+  const rows = (lines) => lines.map((line) => el("span", null, line));
+  const word = (t) => (t.doing ? "now" : "next");
+  const box = (name, x, y, w, h, round, more) => el("rect", { class: name, x: +x.toFixed(1), y: +y.toFixed(1), width: +Math.max(0, w).toFixed(1), height: +Math.max(0, h).toFixed(1), rx: round, ...more });
+
+  function digits(t, high, more) {
+    const line = Math.max(1.7, high * 0.034) * (100 / high);
+    const paths = [];
+    for (const name of t.doing ? ["a"] : ["a", "b"]) {
+      let x = 0;
+      for (const d of String(t.number)) {
+        paths.push(el("path", { class: name, "stroke-width": (name === "a" ? 17.5 : 17.5 - 2 * line).toFixed(1), transform: "translate(" + x + " 0)", d: DIGITS[d] }));
+        x += numberWidth(d, 100) + 5;
+      }
+    }
+    return el("svg", { class: "num " + word(t), "data-colour": t.colour, ...more, width: +numberWidth(t.number, high).toFixed(1), height: high, viewBox: "0 0 " + numberWidth(t.number, 100) + " 100", "aria-hidden": "true" }, paths);
+  }
+  const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high));
+  const where = (t) => t.marks.map((id) => names[id]).join(", ") || "no place on the map";
+
+  function faces() {
+    const under = [];
+    const over = [];
+    for (const p of parts) {
+      const { x, y, w, h } = at.get(p.id);
+      const { cells } = p.face;
+      const several = cells.length > 1;
+      const one = several ? null : p.open[0];
+      const high = several ? cells[0].y - 3 : h;
+      const rect = (to, name, t, ...size) => to.push(box(name, ...size, { "data-of": p.id, "data-by": t && t.id, "data-colour": t && t.colour }));
+      const face = (to, name, t, line, x, y, w, h, round) => {
+        rect(to, "o " + name, t, x, y, w, h, 4);
+        rect(to, "i " + name, t, x + line, y + line, w - 2 * line, h - 2 * line, round);
+      };
+      const name = (p.state || "outside") + (p.planned ? " planned" : "");
+      if (several) {
+        face(under, "band " + name, null, 2, x, y, w, h, 2);
+        over.push(box("gap", x, y + high, w, h - high, 0));
+      } else {
+        const line = p.state === "next" ? 2 : 1;
+        face(under, name, one, line, x, y, w, h, 4 - line);
+      }
+      if (p.planned) {
+        const d = p.state === "now" ? 2.5 : 1;
+        rect(several ? over : under, "dash " + name + (several ? " band" : ""), one, x + d, y + d, w - 2 * d, high - 2 * d, 3);
+      }
+      if (several) cells.forEach((c, i) => face(over, word(p.open[i]), p.open[i], p.open[i].doing ? 1 : 2, x + c.x, y + c.y, c.w, c.h, 2));
+    }
+    return under.concat(over);
+  }
+
+  function card(p) {
+    const { x, y, w, h } = at.get(p.id);
+    const f = p.face;
+    const check = checkHeight(h);
+    const said = [p.name, p.state === "outside" ? "outside the plan" : p.state, ...p.open.map((t) => "Task " + t.number + ", " + t.name), p.counts[0]];
+    return el("button", {
+      type: "button", class: "card" + (f.cells.length > 1 ? " several" : ""), title: f.cut ? p.name : null,
+      "data-part": p.id, "data-state": p.state || null, "data-planned": p.planned ? "true" : null,
+      "aria-label": said.filter((s) => s).join(". "), style: put(x, y, "width:" + w + "px;height:" + h + "px"),
+    },
+    el("span", { class: "name", style: put(f.name.x, f.name.y, letters(f.name.size, 1.14)) }, f.start && el("i", { style: letters(f.startSize, 1.2) }, f.start), rows(f.name.lines)),
+    f.counts && el("span", { class: "counts", style: put(f.counts.x, f.counts.y, letters(f.counts.size, 1.2)) }, f.counts.lines),
+    f.about && el("span", { class: "about", style: put(f.about.x, f.about.y, letters(f.about.size, 1.32)) }, rows(f.about.lines)),
+    f.cells.map((c, i) => {
+      const t = p.open[i];
+      const title = f.titles[i];
+      const mine = { "data-by": t.id };
+      return [
+        f.words && el("span", { class: "word " + word(t), ...mine, style: put(c.numberX, c.numberY - 15) }, word(t)),
+        digits(t, f.numberHeight, { ...mine, "data-number": t.number, "data-for": t.id, style: put(c.numberX, c.numberY) }),
+        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && el("small", null, word(t)), rows(title.lines)),
+      ];
+    }),
+    p.state === "done" && el("svg", { class: "check", "data-role": "check", width: +(check * 1.25).toFixed(1), height: +check.toFixed(1), viewBox: "0 0 25 20", style: "right:" + f.pad + "px;bottom:" + f.pad + "px", "aria-hidden": "true" }, el("path", { d: "M3 11l6 6L22 3" })),
+    el("span", "steps"));
+  }
+
+  function zoneName(z, r, head) {
+    const lines = count(z.lines, "line");
+    const room = r.w - 18;
+    const width = (size) => textWidth(z.name, size, 600) + z.name.length * size * 0.13 + 16 + textWidth(lines, 12, 500);
+    let size = head * 0.62;
+    while (size > 11 && width(size) > room) size = Math.max(11, size - 0.5);
+    return el("div", { class: "zone-name", title: width(size) > room + 16 ? z.name : null, style: put(r.x + 10, r.y + (head - size) / 2 + 1, "font-size:" + px(size) + ";max-width:" + room + "px") }, el("span", null, z.name), el("small", null, lines));
+  }
+
+  const taskRow = (t, brief) =>
+    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, title: brief ? t.name : null, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
+      t.number && badge(t, 46, 32, 22), el("span", null, el("b", null, t.name), t.number && el("small", null, where(t))));
+
+  const sample = (state) =>
+    el("svg", { class: "sample", viewBox: "0 0 22 16", "aria-hidden": "true" }, box("o " + state, 0, 0, 22, 16, 3),
+      state === "next" && box("i next", 2.4, 2.4, 17.2, 11.2, 1), state === "outside" && box("i outside", 1.2, 1.2, 19.6, 13.6, 2),
+      state === "done" && el("path", { class: "check", d: "M6.5 8.3l3 3 6-6.5" }));
+
+  const keys = (e) => {
+    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"]) {
+      const value = e.getAttribute("data-" + k);
+      if (value) return "button[data-" + k + '="' + value + '"]';
+    }
+    return e.parentNode && e.parentNode.tagName === "DETAILS" ? 'details[data-list="' + e.parentNode.getAttribute("data-list") + '"] > summary' : "";
+  };
+  function focusOn(e) {
+    if (e) e.focus({ preventScroll: true });
+  }
+  function kept(change) {
+    const had = document.activeElement;
+    const key = had && app.contains(had) ? keys(had) : "";
+    const nth = key ? [...app.querySelectorAll(key)].indexOf(had) : 0;
+    change();
+    if (!key || document.activeElement === had) return;
+    const now = app.querySelectorAll(key);
+    const next = now[nth] || now[0];
+    focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
+  }
+
+  function draw() {
+    const narrow = innerWidth < 1366;
+    const tiny = innerWidth < 482;
+    const plain = tasks.length === 0;
+    const having = (status) => tasks.filter((t) => t.status === status);
+    const doing = having("doing");
+    const todo = having("todo");
+    const done = having("done");
+    const open = new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list")));
+    const scrolled = [...app.children].map((e) => e.scrollTop);
+    const down = scrollY;
+    drawn = [innerWidth, innerHeight];
+
+    const goal = sentences(fill(plan.about))[0] || "";
+    const top = el("div", "top", el("h1", null, title), el("p", { class: "goal", title: goal }, goal), tools);
+    const some = Math.min(tasks.length, tiny ? 4 : 8);
+    const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
+    const heads = doing.slice(0, some);
+    const beside = doing.length > 0 && !narrow;
+    const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" },
+      doing.length > 0 && el("div", "heads", doing.length > 1 && el("p", null, el("b", null, doing.length), " doing"), el("div", null, heads.map((t) => taskRow(t, true)))),
+      !beside && top);
+
+    const held = parts.filter((p) => p.state !== "outside").length;
+    const summary = el("div", { class: "summary", "data-role": "summary" }, plain
+      ? [[parts.length, "part"], [zones.length, "zone"], [data.measure.lines, "line"], [data.measure.files, "file"]].map(([n, one]) => el("span", null, counted(n, one)))
+      : [
+        el("span", "tasks", doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task"))),
+        el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
+        el("span", "states", ["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))),
+      ]);
+
+    const away = tasks.filter((t) => t.number && !t.marks.length);
+    const few = away.slice(0, narrow ? 8 : 4);
+    const orphans = data.orphans.length;
+    const counts = [
+      !plain && el("span", null, count(data.measure.lines, "line") + ", " + count(data.measure.files, "file")),
+      orphans > 0 && el("span", null, count(orphans, "orphan file") + ": no part owns " + (orphans === 1 ? "it" : "them")),
+      data.unwatched > 0 && el("span", null, count(data.unwatched, "unwatched file") + ": code outside the watch set"),
+      few.length > 0 && el("span", "away", "Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more"),
+    ].filter((x) => x);
+
+    const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
+    const main = el("main", null, slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, counts));
+    const heading = (text) => el("h3", null, text);
+    const aside = el("aside", null, beside && top, el("div", { class: "pane", "aria-live": "polite" }),
+      !plain && [
+        doing.length > heads.length && [heading(doing.length - heads.length + " more doing"), doing.slice(heads.length).map((t) => taskRow(t))],
+        !doing.length && heading("0 doing"),
+        heading(todo.length + " to do"), todo.map((t) => taskRow(t)),
+        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map((t) => taskRow(t))),
+      ],
+      scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name))]);
+    app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
+    app.replaceChildren(main, aside);
+
+    if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
+    else {
+      const W = main.clientWidth - (narrow ? 32 : 34);
+      const units = parts.reduce((s, p) => s + weightOf(p.lines), 0);
+      const head = headOf({ zones });
+      const free = innerHeight - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
+      const H0 = narrow ? Math.max(innerHeight * 0.7, units * 8200 / W + zones.length * (head + 24)) : Math.max(Math.floor(free), units * 7600 / W);
+      const places = place({ zones: data.zones, parts: parts.map((p) => ({ id: p.id, name: p.name, lines: p.lines, planned: p.planned, tasks: p.tasks.length })), tasks: tasks.length, W, H0: Math.round(H0), wide: !narrow });
+      at = places.parts;
+      for (const p of parts) {
+        const { w, h } = at.get(p.id);
+        p.face = face(p, p.start, w, h, p.open, p.state === "done", narrow ? 18 : 21, p);
+      }
+      const plates = data.zones.map((z, i) => ({ z, r: places.zones[i] })).filter(({ z }) => z.name);
+      map.style.height = places.H + "px";
+      map.append(
+        el("svg", { width: W, height: places.H, "aria-hidden": "true" },
+          plates.map(({ z, r }, i) => box("zone", r.x, r.y, r.w, r.h, 6, { "data-zone": z.name, "data-colour": plain ? (i % 4) + 1 : null })),
+          faces(), el("g", "rings")),
+        ...plates.map(({ z, r }) => zoneName(z, r, head)),
+        ...data.zones.flatMap((z) => z.parts.map((id) => card(part[id]))));
+    }
+    show(open);
+    [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
+    scrollTo(0, down);
+    toStep();
+  }
+
+  function info(open) {
+    const thing = things[chosen.kind][chosen.id];
+    const button = (attrs, text) => el("button", { type: "button", ...attrs }, text);
+    const outside = () => el("small", null, "outside the repository");
+    const link = (id) => (part[id] ? button({ class: "link", "data-go": id }, names[id]) : [names[id] + " ", outside()]);
+    const list = (key, head, items) => {
+      if (!items.length) return null;
+      const lines = el("ul", null, items.map((x) => el("li", null, x)));
+      const top = heading(head, key);
+      return items.length > 6 && key ? el("details", { "data-list": key, open: open && open.has(key) ? "" : null }, el("summary", null, top), lines) : [top, lines];
+    };
+    const heading = (text, key) => el("h4", key && key !== "missing" ? key : null, text);
+    let head = thing.name;
+    let body;
+    if (chosen.kind === "part") {
+      const n = [counted(thing.lines, "line"), ", ", counted(thing.files, "file")];
+      body = [
+        el("p", null, thing.planned ? [el("b", null, "planned"), thing.files ? [", ", n] : " (no files yet)"] : n, thing.state && ", " + (thing.state === "outside" ? "outside the plan" : thing.state)),
+        thing.about && el("p", null, thing.about),
+        list("uses", "Uses " + thing.uses.length, thing.uses.map(link)),
+        list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link)),
+        list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status)])),
+      ];
+    } else if (chosen.kind === "task") {
+      if (thing.number) head = thing.number + ". " + head;
+      body = [
+        el("p", null, (thing.status === "todo" ? "to do" : thing.status) + (thing.makes ? ", " + (thing.makes - thing.missing.length) + " of " + count(thing.makes, "file") : "")),
+        list("missing", count(thing.missing.length, "file") + " not there yet", thing.missing.map((path) => el("span", null, path))),
+        list("", count(thing.marks.length, "part"), thing.marks.map(link)) || el("p", null, "no place on the map"),
+      ];
+    } else {
+      const { steps } = thing;
+      const now = steps[chosen.step - 1];
+      const off = (yes) => (yes ? "" : null);
+      body = !now ? el("p", null, "This scenario has no steps") : [
+        el("div", "walk",
+          button({ "data-role": "prev", title: "Previous step (Left arrow key)", disabled: off(chosen.step === 1) }, "Previous"),
+          button({ "data-role": "next", title: "Next step (Right arrow key). Esc ends the walk-through.", disabled: off(chosen.step === steps.length) }, "Next")),
+        el("p", { class: "step", "data-role": "step" }, el("b", null, chosen.step + "/" + steps.length + " " + names[now.at] + ":"), " " + fill(now.does)),
+        !part[now.at] && el("p", null, outside()),
+        el("ol", null, steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))),
+      ];
+    }
+    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, el("div", "head", el("h2", null, head), button({ "data-role": "close" }, "Close")), body);
+  }
+
+  function show(open) {
+    const { kind, id } = chosen;
+    const thing = kind && things[kind][id];
+    const steps = kind === "scenario" ? thing.steps : [];
+    const now = steps.length ? steps[chosen.step - 1].at : "";
+    const uses = kind === "part" ? thing.uses.filter((x) => part[x]) : [];
+    const lit = new Set(kind === "part" ? [id, ...uses, ...thing.usedBy] : kind === "task" ? thing.marks : steps.map((s) => s.at));
+    const on = (p, t) => !kind || (lit.has(p) && (kind !== "task" || !t || t === id || !thing.number));
+    const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
+    for (const e of app.querySelectorAll("[data-of]")) flag(e, "data-off", !on(e.getAttribute("data-of"), e.getAttribute("data-by")));
+    for (const e of app.querySelectorAll(".card")) {
+      const p = part[e.getAttribute("data-part")];
+      flag(e, "data-active", kind && lit.has(p.id));
+      flag(e, "data-off", !on(p.id, p.open.length === 1 ? p.open[0].id : ""));
+      e.setAttribute("aria-pressed", kind === "part" && id === p.id);
+      for (const n of e.querySelectorAll("[data-by]")) flag(n, "data-off", !on(p.id, n.getAttribute("data-by")));
+      e.querySelector(".steps").replaceChildren(...steps.flatMap((s, i) => (s.at === p.id ? [el("span", { class: "stamp", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, i + 1)] : [])));
+    }
+    const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => {
+      const r = at.get(x);
+      return box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": x });
+    });
+    app.querySelector(".rings").replaceChildren(...ring("uses", uses), ...ring("used-by", kind === "part" ? thing.usedBy.filter((x) => !uses.includes(x)) : []),
+      ...ring("chosen", kind === "part" ? [id] : []), ...ring("task", kind === "task" ? thing.marks : []), ...ring("step", now ? [now] : []));
+    for (const e of app.querySelectorAll("[data-task]")) {
+      const t = e.getAttribute("data-task");
+      flag(e, "data-off", kind === "part" ? !thing.tasks.some((x) => x.id === t) : kind === "task" && t !== id);
+      e.setAttribute("aria-pressed", kind === "task" && t === id);
+    }
+    for (const e of app.querySelectorAll("[data-scenario]")) e.setAttribute("aria-pressed", kind === "scenario" && e.getAttribute("data-scenario") === id);
+    if (kind === "task" && thing.status === "done") app.querySelector('[data-list="done"]').setAttribute("open", "");
+    const pane = app.querySelector(".pane");
+    pane.replaceChildren(...(kind ? [info(open)] : []));
+    const low = innerWidth < 1366 && kind ? pane.firstChild.offsetHeight + "px" : "";
+    app.style.paddingBottom = low;
+    page.style.scrollPaddingBottom = low;
+  }
+  function toStep() {
+    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
+    const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
+    if (now) now.scrollIntoView({ block: "nearest" });
+  }
+  function choose(kind, id, step = 1) {
+    const other = chosen.kind !== kind || chosen.id !== id;
+    chosen = kind ? { kind, id, step } : NOTHING;
+    writeFragment();
+    kept(show);
+    if (other && kind && innerWidth >= 1366) app.lastChild.scrollTop = 0;
+    toStep();
+  }
+  function end() {
+    const { kind, id } = chosen;
+    if (!kind) return;
+    choose("");
+    focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+  }
+  function step(by) {
+    const to = chosen.step + by;
+    if (chosen.kind === "scenario" && to >= 1 && to <= things.scenario[chosen.id].steps.length) choose("scenario", chosen.id, to);
+  }
+
+  app.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const said = (k) => button.getAttribute("data-" + k);
+    for (const kind of ["part", "task", "scenario"]) {
+      const id = said(kind);
+      if (id) return chosen.kind === kind && chosen.id === id ? choose("") : choose(kind, id);
+    }
+    for (const [k, kind] of [["go", "part"], ["go-task", "task"]]) {
+      const id = said(k);
+      if (id) {
+        choose(kind, id);
+        return focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+      }
+    }
+    if (said("at")) step(said("at") - chosen.step);
+    if (said("role") === "prev") step(-1);
+    if (said("role") === "next") step(1);
+    if (said("role") === "close") end();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape") end();
+    else if (chosen.kind === "scenario" && /^Arrow(Left|Right)$/.test(event.key)) {
+      event.preventDefault();
+      step(event.key === "ArrowLeft" ? -1 : 1);
+    }
+  });
+  let timer;
+  window.addEventListener("resize", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) kept(draw);
+    }, 150);
+  });
+  window.addEventListener("hashchange", () => {
+    readFragment();
+    kept(show);
+    toStep();
+  });
+  readFragment();
+  draw();
+})();
+`;
+
 // src/page.ts
 var PAGE_MARK = "<!doctype html><!-- codeplan page -->";
 var BLOCK_OPEN = '<script type="application/json" id="codeplan-data">';
@@ -1730,57 +2205,183 @@ var THEME_STYLE = `:root { color-scheme: light dark; ${tokens(THEMES.light)} }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${tokens(THEMES.dark)} } }
 :root[data-theme="light"] { color-scheme: light; ${tokens(THEMES.light)} }
 :root[data-theme="dark"] { color-scheme: dark; ${tokens(THEMES.dark)} }`;
-var ZONES = {
-  light: { "--cp-zone-1": "#d9eaf2", "--cp-zone-2": "#e1d9f2", "--cp-zone-3": "#f2d9ea", "--cp-zone-4": "#f2e1d9", "--cp-zone-5": "#eaf2d9", "--cp-zone-6": "#d9f2e1" },
-  dark: { "--cp-zone-1": "#20323c", "--cp-zone-2": "#29203c", "--cp-zone-3": "#3c2032", "--cp-zone-4": "#3c2920", "--cp-zone-5": "#323c20", "--cp-zone-6": "#203c29" }
+var PAGE_KEYS = "page panel ink dim line done on-task task-1 task-2 task-3 task-4 pale-1 pale-2 pale-3 pale-4 task-none pale-none".split(" ");
+var pageColours = (values) => Object.fromEntries(values.split(" ").map((v, i) => [`--cp-${PAGE_KEYS[i]}`, `#${v}`]));
+var PAGE_COLOURS = {
+  light: pageColours("d9e2de f8faf9 12201c 4e5d58 72807b dfe7e4 ffffff b5350f 1d4f9e 176548 83296e fbe6df e3ebf8 ddf0e6 f5e3f0 4d5a56 e8edeb"),
+  dark: pageColours("0b1211 18221f e9f1ee a5b3ae 6c7b76 26332f 0b1211 ff9d75 82b7ff 66d3a0 f0a0dc 3b2821 1d2b40 1a3429 38253a a5b3ae 27332f")
 };
+var taskRules = (colour, key) => `
+.now${colour} { fill: var(--cp-task-${key}); }
+.o.next${colour} { fill: var(--cp-task-${key}); }
+.i.next${colour}, .o.next.planned${colour} { fill: var(--cp-pale-${key}); }
+.dash.next${colour}, .num.next${colour} .a { stroke: var(--cp-task-${key}); }
+.num.next${colour} .b { stroke: var(--cp-pale-${key}); }
+.badge.now${colour} { background: var(--cp-task-${key}); }
+.badge.next${colour} { background: var(--cp-pale-${key}); box-shadow: inset 0 0 0 2px var(--cp-task-${key}); }`;
 var STYLE = `
 ${THEME_STYLE}
-:root { ${tokens(ZONES.light)} }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${tokens(ZONES.dark)} } }
-:root[data-theme="light"] { ${tokens(ZONES.light)} }
-:root[data-theme="dark"] { ${tokens(ZONES.dark)} }
-html, body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font: 13px/1.4 system-ui, sans-serif; }
-main { padding: 16px; }
-#tools { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 8px; }
-#view { display: grid; max-height: 80vh; overflow: auto; scrollbar-gutter: stable; user-select: none; -webkit-user-select: none; cursor: grab; }
-#plane { display: block; margin: auto; background: transparent; }
-.zone { stroke: var(--cp-zone-line); stroke-width: 1; }
-.zone[data-colour="1"], #zones [data-colour="1"]::before { fill: var(--cp-zone-1); background: var(--cp-zone-1); }
-.zone[data-colour="2"], #zones [data-colour="2"]::before { fill: var(--cp-zone-2); background: var(--cp-zone-2); }
-.zone[data-colour="3"], #zones [data-colour="3"]::before { fill: var(--cp-zone-3); background: var(--cp-zone-3); }
-.zone[data-colour="4"], #zones [data-colour="4"]::before { fill: var(--cp-zone-4); background: var(--cp-zone-4); }
-.zone[data-colour="5"], #zones [data-colour="5"]::before { fill: var(--cp-zone-5); background: var(--cp-zone-5); }
-.zone[data-colour="6"], #zones [data-colour="6"]::before { fill: var(--cp-zone-6); background: var(--cp-zone-6); }
-#zones { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--cp-zone-title); }
-#zones:empty, #zones[hidden] { display: none; }
-#zones span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 0; border: 1px solid var(--cp-zone-line); vertical-align: -1px; }
-.zone-title { fill: var(--cp-zone-title); font-size: 12px; font-weight: 600; }
-.part { fill: var(--cp-part-fill); stroke: var(--cp-part-line); stroke-width: 1; }
-.part[data-planned] { stroke-dasharray: 6 3; }
-.external { fill: var(--cp-ext-fill); stroke: var(--cp-ext-line); stroke-width: 1; stroke-dasharray: 4 2; }
-.label { fill: var(--cp-text-dim); font-size: 12px; }
-.label.name { fill: var(--cp-text); }
-.name { font-weight: 600; }
-.edge { fill: none; stroke: var(--cp-edge); stroke-width: 1.25; }
-.connector { fill: none; stroke: var(--cp-connector); stroke-width: 1.25; stroke-dasharray: 5 4; }
-.arrow { fill: var(--cp-edge); stroke: none; }
-rect[data-active] { stroke: var(--cp-active); stroke-width: 3; }
-polyline[data-active] { stroke: var(--cp-active); stroke-width: 3; }
-button, select { background: var(--cp-control-fill); color: var(--cp-control-text); border: 1px solid var(--cp-control-line); border-radius: 4px; font: inherit; padding: 2px 8px; }
-button:disabled { opacity: 0.5; }
-#tasks { margin: 8px 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-#tasks:empty { display: none; }
-#tasks button { display: flex; align-items: center; gap: 8px; text-align: left; }
-#tasks details button { margin: 4px 0 0; }
-#tasks button[aria-pressed="true"] { border-color: var(--cp-active); box-shadow: inset 0 0 0 1px var(--cp-active); }
-#tasks p { margin: 0; color: var(--cp-text-dim); }
-.bar-line { fill: none; stroke: var(--cp-control-line); stroke-width: 1; }
-.bar-fill { fill: var(--cp-text-dim); stroke: none; }
-#walk { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--cp-text); }
-#walk:empty { display: none; }
-#legend { margin: 8px 0 0; color: var(--cp-text-dim); }
-#legend p { margin: 0; }
+:root { ${tokens(PAGE_COLOURS.light)} }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { ${tokens(PAGE_COLOURS.dark)} } }
+:root[data-theme="light"] { ${tokens(PAGE_COLOURS.light)} }
+:root[data-theme="dark"] { ${tokens(PAGE_COLOURS.dark)} }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cp-page); color: var(--cp-ink); font: 14px/1.35 ${FONT}; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; list-style: none; }
+i { font-style: normal; }
+:focus-visible { outline: 3px solid var(--cp-ink); outline-offset: 2px; z-index: 2; }
+
+.wide { display: grid; grid-template-columns: minmax(0, 1fr) 368px; height: 100vh; }
+@media (max-width: 1439px) { .wide { grid-template-columns: minmax(0, 1fr) 294px; } }
+.wide main, .wide aside { overflow: auto; }
+main { padding: 14px 16px; }
+.wide main { padding: 14px 16px 12px 18px; }
+.tasked main { padding-top: 7px; padding-bottom: 0; }
+aside { padding: 14px 16px 16px; background: var(--cp-panel); }
+
+.top { display: flex; align-items: baseline; gap: 16px; }
+.narrow .top, aside .top { flex-wrap: wrap; row-gap: 4px; }
+h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.narrow h1, aside h1 { flex: 1; }
+.goal { flex: 1; min-width: 0; font-size: 15px; }
+.narrow .goal, aside .goal { order: 3; flex-basis: 100%; }
+.plain .goal { font-size: 18px; font-weight: 600; }
+.busy h1 { font-size: 16px; }
+.busy .goal { font-size: 14px; color: var(--cp-dim); }
+aside .top { margin-bottom: 16px; }
+#tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
+.slot { overflow: hidden; }
+.wide .slot { display: flex; align-items: center; }
+.slot .top { flex: 1; }
+.slot .goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.narrow .slot .top { height: 100%; align-content: center; }
+.narrow .slot h1 { font-size: 30px; }
+.narrow .slot .goal { font-size: 19px; }
+.narrow.busy .slot .top { height: 72px; align-content: start; }
+.narrow.busy .slot h1 { font-size: 16px; }
+.narrow.busy .slot .goal { font-size: 14px; -webkit-line-clamp: 2; }
+.heads { flex: 1; display: flex; gap: 14px; align-items: center; min-width: 0; }
+.narrow .heads { height: calc(100% - 72px); align-items: start; }
+.heads > div { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px 14px; }
+.narrow .heads > div { grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+.heads .row { min-height: 0; margin: 0; padding: 0; }
+.heads :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heads p b { font-size: 19px; }
+
+.summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 7px 0 9px; white-space: nowrap; }
+.summary b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.tasked .summary { flex-wrap: nowrap; height: 24px; margin: 3px 0 4px; line-height: 24px; }
+.tasks { font-size: 16px; margin-right: 18px; }
+.tasks b { font-size: 22px; }
+.tasks > * { margin-right: 9px; }
+.tasks i { font-size: 14px; color: var(--cp-dim); }
+.states { display: flex; gap: 16px; }
+.sample { width: 22px; height: 16px; margin-right: 7px; vertical-align: -2px; }
+.narrow.tasked .summary { display: grid; height: 54px; grid-template: 28px 26px / auto 1fr; gap: 0 16px; }
+.narrow .tasks { grid-column: 1 / -1; }
+@media (max-width: 481px) {
+  .heads { display: block; }
+  .heads p { height: 28px; }
+  .narrow .heads > div { grid-template-columns: 1fr; }
+  .narrow.tasked .summary { height: 102px; grid-template: 28px 24px 50px / 1fr; }
+  .states { flex-wrap: wrap; gap: 0 14px; }
+}
+
+.map { position: relative; }
+.map > svg { position: absolute; left: 0; top: 0; }
+.zone, .i.outside, .gap { fill: var(--cp-panel); }
+${[1, 2, 3, 4].map((c) => `.zone[data-colour="${c}"] { fill: var(--cp-pale-${c}); }`).join("\n")}
+.zone-name { position: absolute; display: flex; align-items: baseline; white-space: nowrap; font-weight: 600; letter-spacing: .13em; line-height: 1; }
+.zone-name span { overflow: hidden; text-overflow: ellipsis; padding: 3px 0; margin: -3px 0; }
+.zone-name small { flex: none; margin-left: .7em; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--cp-dim); }
+.plain .zone-name small { color: var(--cp-ink); }
+
+.o.outside { fill: var(--cp-line); }
+.plain .o.outside { fill: var(--cp-dim); }
+.o.done, .i.done { fill: var(--cp-done); }
+.o.planned:is(.outside, .done) { fill: var(--cp-panel); }
+${taskRules("", "none")}
+${[1, 2, 3, 4].map((c) => taskRules(`[data-colour="${c}"]`, String(c))).join("")}
+.num path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.num.now path { stroke: var(--cp-on-task); }
+.o.band.now, .i.band.now, .sample .now, .sample .o.next { fill: var(--cp-ink); }
+.o.band.next { fill: var(--cp-dim); }
+.i.band.next, .o.band.next.planned, .sample .i.next { fill: var(--cp-panel); }
+.dash { fill: none; stroke: var(--cp-dim); stroke-width: 2; stroke-dasharray: 6 4; }
+.dash.now { fill: none; stroke: var(--cp-on-task); }
+.dash.band.next { stroke: var(--cp-dim); }
+.dash.band.now { stroke: var(--cp-panel); }
+.ring { fill: none; stroke: var(--cp-ink); stroke-width: 2.5; }
+.ring[data-ring="used-by"] { stroke-dasharray: 7 5; }
+.ring:is([data-ring="chosen"], [data-ring="step"]) { stroke-width: 5; }
+
+.card { position: absolute; border-radius: 4px; }
+.card > * { position: absolute; white-space: nowrap; }
+.card .name { font-weight: 700; }
+.card .name i { display: block; font-weight: 500; }
+.card :is(.name, .about, .title) > span, .title small { display: block; }
+.card:is([data-state="outside"], [data-state="done"]) { color: var(--cp-dim); }
+.card:is([data-state="outside"], [data-state="done"]) .name { font-weight: 600; }
+.card[data-state="now"], .word.now, .title.now { color: var(--cp-on-task); }
+.card[data-state="now"].several { color: var(--cp-panel); }
+.word.next, .title.next { color: var(--cp-ink); }
+.word, .title small { font-size: 11px; line-height: 14px; font-weight: 600; }
+.title { font-weight: 700; }
+.check { fill: none; stroke: var(--cp-dim); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.sample .check { stroke-width: 2.2; }
+.steps { display: flex; gap: 3px; align-items: center; right: 6px; top: calc(100% - 7px); }
+.stamp { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--cp-panel); color: var(--cp-ink); box-shadow: inset 0 0 0 1.5px var(--cp-ink); font-size: 13px; font-weight: 700; }
+[aria-current] .stamp, .stamp[aria-current] { background: var(--cp-ink); color: var(--cp-panel); }
+.card .stamp[aria-current] { min-width: 26px; height: 24px; border-radius: 12px; font-size: 15px; }
+
+.map .o[data-off] { fill: var(--cp-line) !important; }
+.map .i[data-off] { fill: var(--cp-panel) !important; }
+.map .dash[data-off], .map .num[data-off] path { stroke: var(--cp-line) !important; }
+.map .num.next[data-off] .b { stroke: var(--cp-panel) !important; }
+.map .card[data-off], .map [data-by][data-off] { color: var(--cp-dim) !important; }
+.map .card[data-active]:not([data-state="now"]) { color: var(--cp-ink); }
+
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 3px; font-size: 13px; line-height: 20px; }
+.wide .under { flex-wrap: nowrap; height: 20px; white-space: nowrap; }
+.away { display: flex; align-items: center; gap: 7px; }
+.narrow .away { flex-wrap: wrap; }
+.badge { flex: none; display: grid; place-items: center; border-radius: 4px; }
+.under .badge { border-radius: 3px; }
+
+h3, summary { font-size: 17px; font-weight: 700; margin: 14px 0 5px; }
+summary { cursor: pointer; }
+.row { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 36px; padding: 2px 6px 2px 0; border-radius: 4px; line-height: 1.2; overflow-wrap: anywhere; }
+.row + .row { margin-top: 1px; }
+.row :is(b, small) { display: block; }
+.row small { font-size: 12px; line-height: 1.25; color: var(--cp-dim); }
+.row.done { grid-template-columns: 1fr; min-height: 0; padding: 3px 6px; }
+.row.done b { font-weight: 500; }
+.row[aria-pressed="true"], .scenario[aria-pressed="true"] { background: var(--cp-done); }
+.row[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cp-ink); }
+.row[data-off] b { font-weight: 500; color: var(--cp-dim); }
+.scenario { display: block; width: 100%; padding: 4px 6px; border-radius: 4px; }
+.scenario[aria-pressed="true"] { font-weight: 700; }
+.scenario, .link { text-decoration: underline; text-decoration-color: var(--cp-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+.info { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--cp-ink); overflow-wrap: anywhere; }
+.info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+.info h2 { font-size: 20px; line-height: 1.2; }
+.info p { margin-top: 6px; }
+.info h4, .info summary { font-size: 13px; margin: 10px 0 0; }
+.info summary h4 { display: inline; }
+.info li { margin-top: 3px; }
+.info small { color: var(--cp-dim); }
+.uses::before, .used-by::before { content: ""; display: inline-block; width: 22px; margin-right: 7px; border-top: 3px solid var(--cp-ink); vertical-align: 4px; }
+.used-by::before { border-top-style: dashed; }
+.walk { display: flex; gap: 8px; margin-top: 8px; }
+.walk button { padding: 4px 14px; font-size: 14px; }
+.walk button:disabled { color: var(--cp-dim); border-style: dotted; cursor: default; }
+.step { font-size: 16px; }
+.info ol { margin-top: 10px; }
+.info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
+.info [aria-current] { background: var(--cp-done); font-weight: 700; }
+.narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; margin: 0; padding: 14px 16px; background: var(--cp-panel); border: 0; border-top: 3px solid var(--cp-ink); }
 `;
 var EARLY = `try { var t = localStorage.getItem("codeplan-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}`;
 var THEME_BUTTON = `  var root = document.documentElement;
@@ -1803,483 +2404,6 @@ var THEME_BUTTON = `  var root = document.documentElement;
       else localStorage.setItem("codeplan-theme", next);
     } catch (e) {}
   });`;
-var VIEWER = `
-(function () {
-  var NS = "http://www.w3.org/2000/svg";
-  var data = JSON.parse(document.getElementById("codeplan-data").textContent);
-  var plan = data.plan;
-  var layout = data.layout;
-  var plane = document.getElementById("plane");
-  plane.setAttribute("viewBox", "0 0 " + layout.width + " " + layout.height);
-  function make(name, attrs, parent) {
-    var el = document.createElementNS(NS, name);
-    for (var k in attrs) el.setAttribute(k, String(attrs[k]));
-    parent.appendChild(el);
-    return el;
-  }
-  function html(name, parent) {
-    var el = document.createElement(name);
-    parent.appendChild(el);
-    return el;
-  }
-  // The first n lines (one when n is not given) are name lines.
-  function textBox(box, lines, cls, parent, n) {
-    var clip = make("svg", { x: box.x, y: box.y, width: box.w, height: box.h, overflow: "hidden" }, parent);
-    for (var i = 0; i < lines.length; i++) {
-      var t = make("text", { x: 6, y: 16 * (i + 1), "class": i < (n || 1) ? cls + " name" : cls }, clip);
-      t.textContent = lines[i];
-    }
-  }
-  function str(v) { return typeof v === "string" ? v : ""; }
-  function points(list) {
-    var out = [];
-    for (var i = 0; i < list.length; i++) out.push(list[i][0] + "," + list[i][1]);
-    return out.join(" ");
-  }
-
-  var names = Object.create(null);
-  var planParts = plan.parts || [];
-  var planExternals = plan.externals || [];
-  var planned = Object.create(null);
-  for (var i = 0; i < planParts.length; i++) {
-    names[planParts[i].id] = str(planParts[i].name) || planParts[i].id;
-    if (planParts[i].planned === true) planned[planParts[i].id] = true;
-  }
-  // The zones in the order they first come in the plan's parts; the i-th
-  // takes colour (i mod 6) + 1.
-  var zoneColour = Object.create(null);
-  var zoneOrder = [];
-  for (var y = 0; y < planParts.length; y++) {
-    var zn = str(planParts[y].zone);
-    if (zn && !(zn in zoneColour)) zoneColour[zn] = zoneOrder.push(zn) % 6 || 6;
-  }
-  var zoneList = document.getElementById("zones");
-  for (var yo = 0; yo < zoneOrder.length; yo++) {
-    var item = html("span", zoneList);
-    item.setAttribute("data-zone", zoneOrder[yo]);
-    item.setAttribute("data-colour", zoneColour[zoneOrder[yo]]);
-    item.textContent = zoneOrder[yo];
-  }
-  for (var e = 0; e < planExternals.length; e++) names[planExternals[e].id] = str(planExternals[e].name) || planExternals[e].id;
-  var measured = Object.create(null);
-  for (var j = 0; j < data.measure.parts.length; j++) measured[data.measure.parts[j].id] = data.measure.parts[j];
-
-  // A part's label: its name on one line, or the two lines of wrap, then
-  // the line count and the file count.
-  function partText(part, m, parent) {
-    var name = part.label.wrap || [names[part.id] || part.id];
-    textBox(part.label, name.concat([m.lines + " lines", planned[part.id] ? "planned" : m.files + " files"]), "label", parent, name.length);
-  }
-
-  var defs = make("defs", {}, plane);
-  // The arrowhead is 6 drawing units whatever the line width or highlight,
-  // so it stays in the gap of 8 before the rectangle and inside the canvas.
-  var marker = make("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 6, markerHeight: 6, markerUnits: "userSpaceOnUse", orient: "auto" }, defs);
-  make("path", { d: "M0,0 L10,5 L0,10 z", "class": "arrow" }, marker);
-
-  for (var z = 0; z < layout.zones.length; z++) {
-    var zone = layout.zones[z];
-    make("rect", { x: zone.x, y: zone.y, width: zone.w, height: zone.h, "class": "zone", "data-zone": zone.name, "data-colour": zoneColour[zone.name] }, plane);
-    textBox(zone.title, [zone.name], "zone-title", plane);
-  }
-  var rects = Object.create(null);
-  for (var p = 0; p < layout.parts.length; p++) {
-    var part = layout.parts[p];
-    var m = measured[part.id] || { lines: 0, files: 0 };
-    rects[part.id] = make("rect", { x: part.x, y: part.y, width: part.w, height: part.h, "class": "part", "data-id": part.id }, plane);
-    if (planned[part.id]) rects[part.id].setAttribute("data-planned", "true");
-    partText(part, m, plane);
-  }
-  for (var x = 0; x < layout.externals.length; x++) {
-    var ext = layout.externals[x];
-    rects[ext.id] = make("rect", { x: ext.x, y: ext.y, width: ext.w, height: ext.h, "class": "external", "data-id": ext.id }, plane);
-    textBox(ext.label, [names[ext.id] || ext.id, "external"], "label", plane);
-  }
-  var edges = [];
-  for (var d = 0; d < layout.edges.length; d++) {
-    var edge = layout.edges[d];
-    edges.push({ from: edge.from, to: edge.to, el: make("polyline", { points: points(edge.points), "class": "edge", "marker-end": "url(#arrow)", "data-from": edge.from, "data-to": edge.to }, plane) });
-  }
-  var connectors = [];
-  for (var c = 0; c < layout.connectors.length; c++) {
-    var con = layout.connectors[c];
-    connectors.push({ scenario: con.scenario, step: con.step, el: make("polyline", { points: points(con.points), "class": "connector", "data-scenario": con.scenario, "data-step": con.step }, plane) });
-  }
-
-  var legend = document.getElementById("legend");
-  function line(text) { html("p", legend).textContent = text; }
-  var title = str(plan.name);
-  line(data.measure.files + " files, " + data.measure.lines + " lines" + (title ? " \\u00b7 " + title : ""));
-  if (data.orphans.length > 0) line(data.orphans.length + " orphan files: no part owns them");
-  if (data.unwatched > 0) line(data.unwatched + " unwatched files: code outside the watch set");
-  if (title) document.title = title;
-
-  // The view: the picture at scale s in the scroll frame. Its width and
-  // height attributes are the size times s; the frame scrolls the rest.
-  var view = document.getElementById("view");
-  var S_MAX = 4;
-  var R = 1.25;
-  var scale = 1;
-  var frameWidth = -1;
-  function setScale(s) {
-    scale = s;
-    plane.setAttribute("width", layout.width * s);
-    plane.setAttribute("height", layout.height * s);
-  }
-  function smallest() { return Math.min(view.clientWidth / layout.width, view.clientHeight / layout.height, S_MAX); }
-  // The first state: as wide as the frame, at most 2, top left.
-  function start() {
-    frameWidth = view.clientWidth;
-    var s = Math.min(frameWidth / layout.width, 2);
-    view.style.height = layout.height * s + "px";
-    setScale(s);
-    view.scrollLeft = 0;
-    view.scrollTop = 0;
-  }
-  function fit() {
-    setScale(smallest());
-    view.scrollLeft = 0;
-    view.scrollTop = 0;
-  }
-  // The gap before a picture smaller than the frame on one axis.
-  function gap(f, l, s) { return Math.max(0, (f - l * s) / 2); }
-  // The drawing point at (x, y) in the frame stays there.
-  function zoomTo(s, x, y) {
-    s = Math.min(Math.max(s, smallest()), S_MAX);
-    if (s === scale) return;
-    var fw = view.clientWidth;
-    var fh = view.clientHeight;
-    var w = layout.width;
-    var h = layout.height;
-    var drawX = (view.scrollLeft + x - gap(fw, w, scale)) / scale;
-    var drawY = (view.scrollTop + y - gap(fh, h, scale)) / scale;
-    setScale(s);
-    view.scrollLeft = drawX * s + gap(fw, w, s) - x;
-    view.scrollTop = drawY * s + gap(fh, h, s) - y;
-  }
-  function stepScale(f) { zoomTo(scale * f, view.clientWidth / 2, view.clientHeight / 2); }
-  function tool(role, text, title, act) {
-    var button = html("button", document.getElementById("tools"));
-    button.type = "button";
-    button.setAttribute("data-role", role);
-    button.textContent = text;
-    button.title = title;
-    button.addEventListener("click", act);
-  }
-  tool("zoom-in", "+", "Zoom in (+ key)", function () { stepScale(R); });
-  tool("zoom-out", "\u2212", "Zoom out (- key)", function () { stepScale(1 / R); });
-  tool("fit", "fit", "Show the whole picture (0 key)", fit);
-  tool("fit-width", "width", "Fit the picture to the width of the page", start);
-  // Ctrl or Cmd with the wheel, and a pinch on a trackpad, zoom at the
-  // pointer; the page itself never zooms from it.
-  view.addEventListener("wheel", function (event) {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    var d = event.deltaY;
-    if (d === 0) return;
-    var f = event.deltaMode === 0 ? Math.min(Math.max(Math.pow(R, -d / 100), 1 / R), R) : d < 0 ? R : 1 / R;
-    var box = view.getBoundingClientRect();
-    zoomTo(scale * f, event.clientX - box.left, event.clientY - box.top);
-  }, { passive: false });
-  // A drag with the mouse or a pen moves the picture after 4px.
-  var drag = null;
-  view.addEventListener("pointerdown", function (event) {
-    var box = view.getBoundingClientRect();
-    if (event.button !== 0 || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
-    if (event.clientX - box.left >= view.clientWidth || event.clientY - box.top >= view.clientHeight) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop, on: false };
-  });
-  view.addEventListener("pointermove", function (event) {
-    if (drag === null || event.pointerId !== drag.id) return;
-    if (!(event.buttons & 1)) return stopDrag();
-    var dx = event.clientX - drag.x;
-    var dy = event.clientY - drag.y;
-    if (!drag.on) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
-      drag.on = true;
-      view.setPointerCapture(drag.id);
-    }
-    view.scrollLeft = drag.left - dx;
-    view.scrollTop = drag.top - dy;
-  });
-  function stopDrag() { drag = null; }
-  view.addEventListener("pointerup", stopDrag);
-  view.addEventListener("pointercancel", stopDrag);
-  window.addEventListener("resize", function () {
-    if (view.clientWidth === frameWidth) return;
-    start();
-    if (current !== null) reach();
-  });
-
-  start();
-
-  // The theme button: auto, then light, then dark, then auto again.
-${THEME_BUTTON}
-
-  var scenarios = plan.scenarios || [];
-  var tasks = data.tasks || [];
-  function setHash(text) {
-    history.replaceState(null, "", text ? "#" + text : location.pathname + location.search);
-  }
-  function clearActive() {
-    for (var id in rects) rects[id].removeAttribute("data-active");
-    for (var i = 0; i < edges.length; i++) edges[i].el.removeAttribute("data-active");
-    for (var k = 0; k < connectors.length; k++) connectors[k].el.removeAttribute("data-active");
-  }
-
-  // The task pane: one button for each task, the done tasks in a closed
-  // details element after the others. Choosing a task marks its parts; a scenario
-  // walk-through and a chosen task end each other.
-  var pane = document.getElementById("tasks");
-  var written = Object.create(null);
-  var planTasks = plan.tasks || [];
-  for (var w = 0; w < planTasks.length; w++) written[planTasks[w].id] = planTasks[w];
-  var taskRows = Object.create(null);
-  var chosen = null;
-  var current = null;
-  function addTask(task, parent, fold) {
-    var from = written[task.id];
-    var button = html("button", parent);
-    button.type = "button";
-    button.setAttribute("data-task", task.id);
-    html("span", button).textContent = str(from.name) || task.id;
-    html("span", button).textContent = from.status;
-    var makes = from.makes || [];
-    var counted = Object.create(null);
-    var m = 0;
-    for (var i = 0; i < makes.length; i++) {
-      if (!counted[makes[i]]) m++;
-      counted[makes[i]] = true;
-    }
-    if (m > 0) {
-      var n = m - task.missing.length;
-      html("span", button).textContent = n + " of " + m + " files";
-      var bar = make("svg", { width: 66, height: 10, viewBox: "0 0 66 10", "class": "bar", "aria-hidden": "true" }, button);
-      make("rect", { x: 0.5, y: 0.5, width: 65, height: 9, "class": "bar-line" }, bar);
-      make("rect", { x: 1, y: 1, width: Math.round(64 * n / m), height: 8, "class": "bar-fill" }, bar);
-    }
-    taskRows[task.id] = { button: button, fold: fold, marks: task.marks, missing: null };
-    button.addEventListener("click", function () {
-      if (chosen === task.id) endTask();
-      else chooseTask(task.id);
-    });
-  }
-  if (tasks.length > 0) {
-    var doneCount = 0;
-    for (var a = 0; a < tasks.length; a++) {
-      if (written[tasks[a].id].status === "done") doneCount++;
-      else addTask(tasks[a], pane, null);
-    }
-    if (doneCount > 0) {
-      var doneFold = html("details", pane);
-      html("summary", doneFold).textContent = "Done (" + doneCount + ")";
-      for (var b = 0; b < tasks.length; b++) {
-        if (written[tasks[b].id].status === "done") addTask(tasks[b], doneFold, doneFold);
-      }
-    }
-    for (var g = 0; g < tasks.length; g++) {
-      if (tasks[g].missing.length === 0) continue;
-      var box = html("div", pane);
-      box.setAttribute("hidden", "");
-      html("p", box).textContent = "Files this task makes that are not in the repository:";
-      for (var h = 0; h < tasks[g].missing.length; h++) html("p", box).textContent = tasks[g].missing[h];
-      taskRows[tasks[g].id].missing = box;
-    }
-  }
-  // keep: the fragment is left as it is.
-  function endTask(keep) {
-    if (chosen === null) return;
-    var row = taskRows[chosen];
-    row.button.removeAttribute("aria-pressed");
-    if (row.missing) row.missing.setAttribute("hidden", "");
-    chosen = null;
-    clearActive();
-    if (!keep) setHash("");
-  }
-  function chooseTask(id, keep) {
-    if (current !== null) close(true);
-    endTask(true);
-    var row = taskRows[id];
-    chosen = id;
-    row.button.setAttribute("aria-pressed", "true");
-    if (row.fold) row.fold.setAttribute("open", "");
-    for (var i = 0; i < row.marks.length; i++) {
-      if (rects[row.marks[i]]) rects[row.marks[i]].setAttribute("data-active", "");
-    }
-    if (row.missing) row.missing.removeAttribute("hidden");
-    if (!keep) setHash("task=" + id);
-  }
-
-  var select, prev, next, stepText;
-  if (scenarios.length > 0) {
-    var walk = document.getElementById("walk");
-    select = html("select", walk);
-    select.setAttribute("aria-label", "Scenario");
-    var none = html("option", select);
-    none.value = "";
-    none.textContent = "(none)";
-    for (var s = 0; s < scenarios.length; s++) {
-      var option = html("option", select);
-      option.value = String(s);
-      option.textContent = str(scenarios[s].name) || scenarios[s].id;
-    }
-    prev = html("button", walk);
-    prev.type = "button";
-    prev.textContent = "Previous";
-    prev.title = "Previous step (Left arrow key)";
-    next = html("button", walk);
-    next.type = "button";
-    next.textContent = "Next";
-    next.title = "Next step (Right arrow key). Esc ends the walk-through.";
-    stepText = html("span", walk);
-    stepText.setAttribute("data-role", "step");
-    prev.disabled = true;
-    next.disabled = true;
-    select.addEventListener("change", function () {
-      if (select.value === "") {
-        if (current !== null) close();
-      } else open(Number(select.value), 0);
-    });
-    prev.addEventListener("click", function () { move(-1); });
-    next.addEventListener("click", function () { move(1); });
-  }
-
-  var REF = /\\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\\}/g;
-  function fill(text) {
-    return str(text).replace(REF, function (whole, id) { return id in names ? names[id] : whole; });
-  }
-  // keep: opened from the fragment, which is then left as it is.
-  function show(keep) {
-    clearActive();
-    var scenario = scenarios[current.index];
-    var steps = scenario.steps || [];
-    if (steps.length === 0) {
-      stepText.textContent = "This scenario has no steps";
-      prev.disabled = true;
-      next.disabled = true;
-      if (!keep) setHash("scenario=" + scenario.id);
-      return;
-    }
-    var k = current.step;
-    var at = steps[k].at;
-    if (rects[at]) rects[at].setAttribute("data-active", "");
-    if (k > 0 && steps[k - 1].at !== at) {
-      var before = steps[k - 1].at;
-      var lit = false;
-      for (var i = 0; i < edges.length; i++) {
-        if ((edges[i].from === before && edges[i].to === at) || (edges[i].from === at && edges[i].to === before)) {
-          edges[i].el.setAttribute("data-active", "");
-          lit = true;
-        }
-      }
-      if (!lit) {
-        for (var c = 0; c < connectors.length; c++) {
-          if (connectors[c].scenario === scenario.id && connectors[c].step === k) connectors[c].el.setAttribute("data-active", "");
-        }
-      }
-    }
-    reach();
-    stepText.textContent = (k + 1) + "/" + steps.length + " " + (names[at] || at) + ": " + fill(steps[k].does);
-    prev.disabled = k === 0;
-    next.disabled = k === steps.length - 1;
-    if (!keep) setHash("scenario=" + scenario.id + "&step=" + (k + 1));
-  }
-  // When the rectangle of the step is not all in the frame, the frame
-  // scrolls on each axis where it is not: by the least, 16px in, or to
-  // the middle or the start when it does not fit.
-  function axis(key, f, l, at, len) {
-    var a = at * scale + gap(f, l, scale) - view[key];
-    var b = a + len * scale;
-    if (a >= 0 && b <= f) return;
-    var to = b - a <= f - 32 ? (a < 0 ? 16 : f - 16 - (b - a)) : Math.max(0, (f - (b - a)) / 2);
-    view[key] += a - to;
-  }
-  function reach() {
-    var steps = scenarios[current.index].steps || [];
-    var el = steps.length > 0 ? rects[steps[current.step].at] : null;
-    if (!el) return;
-    axis("scrollLeft", view.clientWidth, layout.width, Number(el.getAttribute("x")), Number(el.getAttribute("width")));
-    axis("scrollTop", view.clientHeight, layout.height, Number(el.getAttribute("y")), Number(el.getAttribute("height")));
-  }
-  function open(index, step, fromHash) {
-    endTask(true);
-    current = { index: index, step: step };
-    select.value = String(index);
-    show(fromHash);
-    if (!next.disabled) next.focus();
-  }
-  // keep: the fragment is left as it is.
-  function close(keep) {
-    current = null;
-    clearActive();
-    select.value = "";
-    stepText.textContent = "";
-    prev.disabled = true;
-    next.disabled = true;
-    if (!keep) setHash("");
-  }
-  function move(by) {
-    if (current === null) return;
-    var steps = scenarios[current.index].steps || [];
-    var k = current.step + by;
-    if (k < 0 || k >= steps.length) return;
-    current.step = k;
-    show();
-  }
-  document.addEventListener("keydown", function (event) {
-    if (!event.altKey && !event.ctrlKey && !event.metaKey && document.activeElement !== select) {
-      if (event.key === "+" || event.key === "=") stepScale(R);
-      else if (event.key === "-") stepScale(1 / R);
-      else if (event.key === "0") fit();
-    }
-    if (current === null) {
-      if (chosen !== null && event.key === "Escape" && !event.altKey && !event.ctrlKey && !event.metaKey) endTask();
-      return;
-    }
-    if (document.activeElement === select) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
-    else if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
-    else if (event.key === "Escape") close();
-  });
-
-  // Opens what the fragment names: on load, and when the fragment changes
-  // later (replaceState above does not fire hashchange). A scenario key is
-  // read first and the task key is then not looked at. An unknown id is
-  // ignored; no fragment at all ends the walk-through and the chosen task.
-  function fromHash(onLoad) {
-    var text = location.hash.replace(/^#/, "");
-    if (text === "") {
-      if (!onLoad) {
-        if (current !== null) close();
-        endTask();
-      }
-      return;
-    }
-    var wanted = Object.create(null);
-    var pieces = text.split("&");
-    for (var q = 0; q < pieces.length; q++) {
-      var eq = pieces[q].indexOf("=");
-      if (eq > 0) {
-        try { wanted[decodeURIComponent(pieces[q].slice(0, eq))] = decodeURIComponent(pieces[q].slice(eq + 1)); } catch (err) {}
-      }
-    }
-    if ("scenario" in wanted) {
-      for (var w = 0; w < scenarios.length; w++) {
-        if (scenarios[w].id !== wanted.scenario) continue;
-        var n = (scenarios[w].steps || []).length;
-        var k = /^[0-9]+$/.test(wanted.step || "") ? parseInt(wanted.step, 10) : 0;
-        open(w, k >= 1 && k <= n ? k - 1 : 0, true);
-        return;
-      }
-      return;
-    }
-    if ("task" in wanted && taskRows[wanted.task]) chooseTask(wanted.task, true);
-  }
-  window.addEventListener("hashchange", function () { fromHash(false); });
-  fromHash(true);
-})();
-`;
 var FRAME = {
   head: `${PAGE_MARK}
 <html lang="en">
@@ -2291,19 +2415,11 @@ var FRAME = {
 <script>${EARLY}</script>
 </head>
 <body>
-<main>
 <div id="tools"></div>
-<div id="view">
-<svg id="plane" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="parts of the repository"></svg>
-</div>
-<div id="zones"></div>
-<div id="tasks"></div>
-<div id="walk"></div>
-<div id="legend"></div>
-</main>
+<div id="app"></div>
 `,
   tail: `
-<script>${VIEWER}</script>
+<script>${viewer(THEME_BUTTON)}</script>
 </body>
 </html>
 `
@@ -3705,326 +3821,62 @@ function readPlanFile(repo, home) {
   }
 }
 
-// src/layout.ts
-var GAP = 8;
-var LABEL_HEIGHT = 3 * 16 + 8;
-var TITLE_HEIGHT = 20;
-var LABEL_CAP = 240;
-var RATIO = 3;
-function textWidth(text) {
-  let width = 0;
-  for (const ch of text) width += ch.codePointAt(0) < 4352 ? 7 : 13;
-  return width;
-}
-function labelLines(p2) {
-  return [p2.name === "" ? p2.id : p2.name, `${p2.lines} lines`, p2.planned ? "planned" : `${p2.files} files`];
-}
-function labelWidth(p2) {
-  return Math.min(LABEL_CAP, Math.max(...labelLines(p2).map(textWidth)) + 12);
-}
-function nameLines(name) {
-  const fit = LABEL_CAP - 12;
-  if (textWidth(name) <= fit) return [name];
-  const chars = [...name];
-  let n = 0;
-  for (let w = textWidth(chars[0]); w <= fit; w += textWidth(chars[n])) n++;
-  let cut = n;
-  for (let i = n - 1; i >= 0; i--) {
-    if (" -_/.".includes(chars[i]) && chars.slice(0, i + 1).join("").trimEnd() !== "") {
-      cut = i + 1;
-      break;
+// src/mapdata.ts
+function mapData(parts, m, tasks, ownersIfMade2) {
+  const lines = new Map(m.parts.map((p2) => [p2.id, p2.lines]));
+  const marks = tasks.map((task) => {
+    const marked = new Set(task.parts);
+    for (const path of task.makes) {
+      if (!task.missing.includes(path)) marked.add(m.owners.get(path));
+      else {
+        const owners = ownersIfMade2(path) ?? [];
+        if (owners.length === 1) marked.add(owners[0]);
+      }
     }
-  }
-  return [chars.slice(0, cut).join("").replace(/ +$/, ""), chars.slice(cut).join("")];
-}
-function partLabel(p2) {
-  const name = nameLines(labelLines(p2)[0]);
-  return name.length === 2 ? { a: labelWidth(p2), b: LABEL_HEIGHT + 16, wrap: name } : { a: labelWidth(p2), b: LABEL_HEIGHT };
-}
-function titleWidth(zone) {
-  return Math.min(LABEL_CAP, textWidth(zone) + 12);
-}
-function partSize(a, lines, b = LABEL_HEIGHT) {
-  const t2 = 16e4 * lines;
-  if ((a * b) ** 2 >= t2) return { w: a, h: b };
-  const w = Math.max(a, Math.ceil(Math.sqrt(Math.sqrt(t2))));
-  let h = Math.max(b, Math.floor(Math.sqrt(t2) / w));
-  while ((w * h) ** 2 < t2) h++;
-  if ((w * h) ** 2 > 25e4 * lines) throw new Error(`no part size for ${a} and ${lines} lines`);
-  return { w, h };
-}
-function packRows(blocks, width, setLevel) {
-  const rows = [];
-  for (const block of blocks) {
-    const row = rows.at(-1);
-    if (row && row.w + GAP + block.w <= width) {
-      row.blocks.push(block);
-      row.w += GAP + block.w;
-      row.h = Math.max(row.h, block.h);
-      row.ends += block.ends.length;
-    } else {
-      rows.push({ blocks: [block], w: block.w, h: block.h, ends: block.ends.length });
-    }
-  }
-  const w = Math.max(0, ...rows.map((r) => r.w));
-  const h = rows.reduce((sum, r, i) => sum + r.h + GAP * r.ends + (i > 0 ? GAP : 0), 0);
+    return parts.map((p2) => p2.id).filter((id) => marked.has(id));
+  });
+  const open = ["doing", "todo"].flatMap((status) => tasks.filter((t) => t.status === status));
+  const colours = coloursOf(marks);
+  const has = (id, status) => tasks.some((t, i) => t.status === status && marks[i].includes(id));
+  const zones = /* @__PURE__ */ new Map();
+  for (const p2 of parts) zones.set(p2.zone ?? "", [...zones.get(p2.zone ?? "") ?? [], p2.id]);
   return {
-    w,
-    h,
-    last: rows.at(-1) ?? null,
-    place(x, y, above) {
-      let top = y;
-      for (const [i, row] of rows.entries()) {
-        let left = x;
-        const down = [];
-        for (const block of row.blocks) {
-          block.place(left, top, i === 0 ? above : rows[i - 1]);
-          for (const end of block.ends) down.push({ end, x: block.downAt(end) });
-          left += block.w + GAP;
-        }
-        down.sort((a, b) => b.x - a.x);
-        down.forEach((d, k) => setLevel(d.end, top + row.h + GAP * (k + 1), row));
-        top += row.h + GAP * (row.ends + 1);
-      }
-    }
-  };
-}
-function rowWidth(blocks) {
-  const area = blocks.reduce((sum, b) => sum + (b.w + GAP) * (b.h + GAP), 0);
-  return Math.max(Math.ceil(Math.sqrt(area)), ...blocks.map((b) => b.w));
-}
-var EXTERNAL_HEIGHT = 2 * 16 + 8;
-var MARGIN = 8;
-function externalWidth(e) {
-  return Math.min(LABEL_CAP, Math.max(textWidth(e.name === "" ? e.id : e.name), textWidth("external")) + 12);
-}
-function layOut(inputs, externalInputs = [], relations = { edges: [], connectors: [] }) {
-  if (inputs.length === 0 && externalInputs.length === 0) {
-    return { width: 1, height: 1, zones: [], parts: [], externals: [], edges: [], connectors: [] };
-  }
-  const lines = [
-    ...relations.edges.map((e) => ({ from: e.from, to: e.to, kind: 0 })),
-    ...relations.connectors.map((c) => ({ from: c.from, to: c.to, kind: 1 }))
-  ];
-  const ends = [];
-  const endsOf = /* @__PURE__ */ new Map();
-  const endOf = (id, kind, out) => {
-    const order = 2 * kind + (out ? 0 : 1);
-    const list2 = endsOf.get(id) ?? [];
-    endsOf.set(id, list2);
-    let end = list2.find((e) => e.order === order);
-    if (!end) {
-      end = {
-        order,
-        x: 0,
-        bottom: 0,
-        innerLevel: null,
-        column: null,
-        level: 0,
-        zone: null,
-        innerRow: null,
-        row: null,
-        marginColumn: null
-      };
-      list2.push(end);
-      list2.sort((a, b) => a.order - b.order);
-      ends.push(end);
-    }
-    return end;
-  };
-  const drawn = lines.map((l) => ({ out: endOf(l.from, l.kind, true), in: endOf(l.to, l.kind, false) }));
-  const parts = inputs.map((p2) => {
-    const { a, b, wrap } = partLabel(p2);
-    const { w, h } = partSize(a, p2.lines, b);
-    return { id: p2.id, x: 0, y: 0, w, h, label: { x: 0, y: 0, w: a, h: b, ...wrap ? { wrap } : {} } };
-  });
-  const gapAbove = /* @__PURE__ */ new Map();
-  const rectBlock = (rect) => {
-    const own = endsOf.get(rect.id) ?? [];
-    return {
-      w: rect.w,
-      h: rect.h,
-      ends: own,
-      place(x, y, above) {
-        gapAbove.set(rect.id, above);
-        rect.x = x;
-        rect.y = y;
-        rect.label.x = x;
-        rect.label.y = y;
-        own.forEach((end, i) => {
-          end.x = x + Math.floor((i + 1) * rect.w / (own.length + 1));
-          end.bottom = y + rect.h;
-        });
-      },
-      downAt: (end) => end.x
-    };
-  };
-  const setLevel = (end, y, row) => {
-    end.level = y;
-    end.row = row;
-  };
-  const zoneNames = [...new Set(inputs.map((p2) => p2.zone ?? "").filter((z) => z !== ""))].sort(byCodeUnit2);
-  const zones = [];
-  const blocks = [];
-  for (const name of zoneNames) {
-    const members = parts.filter((_, i) => inputs[i].zone === name).map(rectBlock);
-    const own = members.flatMap((m) => m.ends);
-    const inner = packRows(members, rowWidth(members), (end, y, row) => {
-      end.innerLevel = y;
-      end.innerRow = row;
-    });
-    const tw = titleWidth(name);
-    const zone = {
+    tasks: tasks.map((task, i) => ({
+      id: task.id,
+      number: open.includes(task) ? open.indexOf(task) + 1 : null,
+      colour: colours[i],
+      marks: marks[i],
+      missing: task.missing
+    })),
+    parts: parts.map(({ id }) => ({
+      id,
+      state: has(id, "doing") ? "now" : has(id, "todo") ? "next" : has(id, "done") ? "done" : "outside"
+    })),
+    // The sort is stable: equal zones stay in the order they first come.
+    zones: [...zones].map(([name, ids]) => ({
       name,
-      x: 0,
-      y: 0,
-      // Side margins GAP, and on the right a column for each end; parts
-      // start below the title box and a GAP.
-      w: Math.max(inner.w + GAP * own.length, tw) + 2 * GAP,
-      h: TITLE_HEIGHT + GAP + inner.h + GAP,
-      title: { x: 0, y: 0, w: tw, h: TITLE_HEIGHT }
-    };
-    zones.push(zone);
-    for (const end of own) end.zone = zone;
-    blocks.push({
-      w: zone.w,
-      h: zone.h,
-      ends: own,
-      place(x, y, above) {
-        zone.x = x;
-        zone.y = y;
-        zone.title.x = x + GAP;
-        zone.title.y = y;
-        inner.place(x + GAP, y + TITLE_HEIGHT + GAP, above);
-        [...own].sort((a, b) => a.innerLevel - b.innerLevel).forEach((end, k) => {
-          end.column = x + GAP + inner.w + GAP * (own.length - k);
-        });
-      },
-      downAt: (end) => end.column
-    });
-  }
-  parts.forEach((part, i) => {
-    const zone = inputs[i].zone ?? "";
-    if (zone === "") blocks.push(rectBlock(part));
-  });
-  const all = packRows(blocks, blocks.length > 0 ? rowWidth(blocks) : 0, setLevel);
-  all.place(MARGIN, MARGIN, null);
-  const externals = externalInputs.map((e) => {
-    const w = externalWidth(e);
-    return { id: e.id, x: 0, y: 0, w, h: EXTERNAL_HEIGHT, label: { x: 0, y: 0, w, h: EXTERNAL_HEIGHT } };
-  });
-  let contentW = all.w;
-  let contentH = all.h;
-  if (externals.length > 0) {
-    const extBlocks = externals.map(rectBlock);
-    const rows = packRows(extBlocks, Math.max(all.w, rowWidth(extBlocks)), setLevel);
-    const top = blocks.length > 0 ? all.h + GAP : 0;
-    rows.place(MARGIN, MARGIN + top, all.last);
-    contentW = Math.max(all.w, rows.w);
-    contentH = top + rows.h;
-  }
-  const downTo = (end) => end.column === null ? [[end.x, end.bottom]] : [[end.x, end.bottom], [end.x, end.innerLevel], [end.column, end.innerLevel]];
-  const near = (a, b) => {
-    if (a.zone !== null && a.zone === b.zone) {
-      if (a.innerRow === b.innerRow) {
-        const [left2, right2] = a.x < b.x ? [a, b] : [b, a];
-        const way3 = [[left2.x, left2.bottom], [left2.x, left2.innerLevel], [right2.x, left2.innerLevel], [right2.x, right2.bottom]];
-        return left2 === a ? way3 : way3.reverse();
-      }
-      const [upper, lower] = a.innerLevel < b.innerLevel ? [a, b] : [b, a];
-      const way2 = [
-        [lower.x, lower.bottom],
-        [lower.x, lower.innerLevel],
-        [upper.column, lower.innerLevel],
-        [upper.column, upper.innerLevel],
-        [upper.x, upper.innerLevel],
-        [upper.x, upper.bottom]
-      ];
-      return lower === a ? way2 : way2.reverse();
-    }
-    if (a.row !== b.row) return null;
-    const [left, right] = at(a) < at(b) ? [a, b] : [b, a];
-    const way = [...downTo(left), [at(left), left.level], [at(right), left.level], ...downTo(right).reverse()];
-    return left === a ? way : way.reverse();
+      lines: ids.reduce((s, id) => s + lines.get(id), 0),
+      parts: ids.sort((a, b) => lines.get(b) - lines.get(a) || byCodeUnit2(a, b))
+    })).sort((a, b) => b.lines - a.lines)
   };
-  const at = (end) => end.column ?? end.x;
-  const placeOf = new Map([...parts, ...externals].map((r) => [r.id, r]));
-  const topEnds = /* @__PURE__ */ new Map();
-  const takenIn = /* @__PURE__ */ new Map();
-  const topEnd = (upper, id, order) => {
-    const gap = gapAbove.get(id) ?? null;
-    if (gap === null || upper.row !== gap) return null;
-    const key = JSON.stringify([id, order]);
-    if (!topEnds.has(key)) {
-      const rect = placeOf.get(id);
-      const taken = takenIn.get(gap) ?? [...ends.filter((e) => e.row === gap).map(at)];
-      takenIn.set(gap, taken);
-      let found = null;
-      for (let x = rect.x + 1; x < rect.x + rect.w; x++) {
-        if (taken.some((t) => Math.abs(t - x) < GAP)) continue;
-        if (found === null || Math.abs(x - at(upper)) < Math.abs(found - at(upper))) found = x;
-      }
-      if (found !== null) taken.push(found);
-      topEnds.set(key, found);
-    }
-    return topEnds.get(key);
-  };
-  const below = (line, out, into) => {
-    for (const [upper, id, order, forward] of [[out, line.to, into.order, true], [into, line.from, out.order, false]]) {
-      const x = topEnd(upper, id, order);
-      if (x === null) continue;
-      const way = [...downTo(upper), [at(upper), upper.level], [x, upper.level], [x, placeOf.get(id).y]];
-      return forward ? way : way.reverse();
-    }
-    return null;
-  };
-  const nearWay = new Map(drawn.map((line, i) => [line, near(line.out, line.in) ?? below(lines[i], line.out, line.in)]));
-  const columnOf = /* @__PURE__ */ new Map();
-  for (; ; ) {
-    const count2 = /* @__PURE__ */ new Map();
-    for (const line of drawn) {
-      if (columnOf.has(line) || nearWay.get(line) !== null) continue;
-      count2.set(line.out, (count2.get(line.out) ?? 0) + 1);
-      count2.set(line.in, (count2.get(line.in) ?? 0) + 1);
-    }
-    let pick = null;
-    for (const end of ends) {
-      if ((count2.get(end) ?? 0) > (pick === null ? 0 : count2.get(pick))) pick = end;
-    }
-    if (pick === null) break;
-    for (const line of drawn) {
-      if (!columnOf.has(line) && nearWay.get(line) === null && (line.out === pick || line.in === pick)) columnOf.set(line, pick);
-    }
-  }
-  const withColumn = ends.filter((end) => [...columnOf.values()].includes(end));
-  withColumn.forEach((end, k) => {
-    end.marginColumn = MARGIN + contentW + GAP * (k + 1);
-  });
-  let width = contentW + GAP * withColumn.length + 2 * MARGIN;
-  let height = contentH + 2 * MARGIN;
-  if (width > RATIO * height) height = Math.ceil(width / RATIO);
-  if (height > RATIO * width) width = Math.ceil(height / RATIO);
-  const wayOf = (end) => [...downTo(end), [end.column ?? end.x, end.level]];
-  const points = drawn.map((line) => {
-    const joined = nearWay.get(line);
-    if (joined) return straightened(joined);
-    const x = columnOf.get(line).marginColumn;
-    return [...wayOf(line.out), [x, line.out.level], [x, line.in.level], ...wayOf(line.in).reverse()];
-  });
-  const edges = relations.edges.map((e, i) => ({ from: e.from, to: e.to, points: points[i] }));
-  const connectors = relations.connectors.map((c, i) => ({
-    scenario: c.scenario,
-    step: c.step,
-    points: points[relations.edges.length + i]
-  }));
-  return { width, height, zones, parts, externals, edges, connectors };
 }
-function straightened(points) {
-  return points.filter((p2, i) => {
-    const [before, after] = [points[i - 1], points[i + 1]];
-    if (!before || !after) return true;
-    return !(before[0] === p2[0] && p2[0] === after[0] || before[1] === p2[1] && p2[1] === after[1]);
-  }).map((p2) => [p2[0], p2[1]]);
+function coloursOf(marks) {
+  const used = [0, 0, 0, 0];
+  const colours = [];
+  for (const ids of marks) {
+    if (ids.length === 0) {
+      colours.push(null);
+      continue;
+    }
+    const last = [-1, -1, -1, -1];
+    colours.forEach((c2, i) => {
+      if (c2 !== null && marks[i].some((id) => ids.includes(id))) last[c2 - 1] = i;
+    });
+    const c = [0, 1, 2, 3].sort((a, b) => last[a] - last[b] || used[a] - used[b] || a - b)[0];
+    used[c]++;
+    colours.push(c + 1);
+  }
+  return colours;
 }
 
 // src/cli.ts
@@ -4195,7 +4047,7 @@ function check(repo, page = "compare") {
   if (page === "skip" || place.kind === "other" || diagnostics.some((d) => d.severity === "error") || measurement.contested.length > 0) {
     return { ...result2, page: notCompared };
   }
-  const bytes = Buffer.from(pageFor(file.value, measurement, tasks), "utf8");
+  const bytes = Buffer.from(pageFor(config, file.value, measurement, tasks), "utf8");
   const current = place.kind === "page" && place.bytes.equals(bytes);
   const state = place.kind === "absent" ? "missing" : current ? "ok" : "outdated";
   return { ...result2, page: { path: config.page, bytes, current, state } };
@@ -4229,42 +4081,11 @@ function readInputs(repo) {
   const file = readPlanFile(repo, config.home);
   return file.kind === "not-json" ? file.message : { config, file };
 }
-function pageFor(plan, m, tasks) {
-  const raw = plan;
+function pageFor(config, plan, m, tasks) {
+  const { parts: planParts } = plan;
   const parts = m.parts.map((p2) => ({ id: p2.id, files: p2.files, lines: p2.lines }));
-  const externals = raw.externals ?? [];
-  const edges = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const part of raw.parts) {
-    for (const use of part.uses ?? []) {
-      const key = JSON.stringify([part.id, use.to]);
-      if (use.to === part.id || seen.has(key)) continue;
-      seen.add(key);
-      edges.push({ from: part.id, to: use.to });
-    }
-  }
-  const connectors = [];
-  for (const scenario of raw.scenarios ?? []) {
-    scenario.steps.forEach((step, k) => {
-      if (k === 0) return;
-      const a = scenario.steps[k - 1].at;
-      const b = step.at;
-      if (a === b || seen.has(JSON.stringify([a, b])) || seen.has(JSON.stringify([b, a]))) return;
-      connectors.push({ scenario: scenario.id, step: k, from: a, to: b });
-    });
-  }
-  const partInputs = raw.parts.map((part, i) => ({
-    id: part.id,
-    name: part.name,
-    zone: part.zone,
-    lines: parts[i].lines,
-    files: parts[i].files,
-    planned: part.planned === true
-  }));
-  const externalInputs = externals.map((e) => ({ id: e.id, name: e.name }));
-  const layout = layOut(partInputs, externalInputs, { edges, connectors });
   return pageHtml({
-    format: 2,
+    format: 3,
     plan,
     measure: {
       parts,
@@ -4273,13 +4094,7 @@ function pageFor(plan, m, tasks) {
     },
     orphans: m.orphans,
     unwatched: m.unwatched.length,
-    // marks: the parts the task names and the parts that hold its files, in
-    // plan order.
-    tasks: tasks.map((task) => {
-      const marked = /* @__PURE__ */ new Set([...task.parts, ...task.makes.map((path) => m.owners.get(path))]);
-      return { id: task.id, marks: parts.map((p2) => p2.id).filter((id) => marked.has(id)), missing: task.missing };
-    }),
-    layout
+    ...mapData(planParts, m, tasks, ownersIfMade(config, planParts))
   });
 }
 function update(repo) {

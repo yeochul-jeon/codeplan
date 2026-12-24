@@ -11,161 +11,100 @@ and `check` refuse to touch it.
 
 ## What it draws
 
-- One rectangle for each part, sized by its line count, with a label of
-  three lines: the name (or the id when the name is empty), the line count
-  and the file count. A planned part has a dashed border, and its third
-  line is the word `planned`. The name is in bold. The line count, the
-  file count and `planned` are in the dim text colour, and so is the second
-  line of an external's label. A name too wide for the
-  label takes two lines, split after a space, `-`, `_`, `/` or `.` where
-  one fits; that part's label has four lines and its rectangle is one line
-  higher. A name wider than two lines is cut at the end of the second.
-- A frame for each `zone`, with its name, around the zone's parts. Each
-  frame has a pale colour of its own: the zones take six colours in the
-  order they first come in the plan's parts, and the seventh zone takes the
-  first colour again. A list under the picture shows each zone's colour and
-  name. The colours tell zones apart and nothing else; a highlight is a
-  border.
-- One rectangle for each external, below the parts, labelled with its name
-  and the word `external`.
-- A line for each use, with an arrow at the part or external that is used.
-  A part's repeated use of one target is one line; a use of itself is not
-  drawn. When two parts use each other, there are two lines.
-- A dashed connector between two steps in a row of a scenario that are at
-  different places with no use between them.
-- Below the picture: the total file and line counts and the plan's name,
-  then a line with the number of orphans and a line with the number of
-  unwatched files when there are any.
+The page is a map with a list beside it; in a window narrower than 1366
+pixels the list is under the map.
 
-The size of a part's rectangle comes from the part's id, name, zone and
-counts alone. Where the rectangles are also comes from the order of the
-parts and, when the plan draws lines, from its `uses`, externals and
-scenarios: the gaps between the rectangles open to make room for the lines,
-and the zone frames grow with them. So changing `uses`, externals or
-scenarios can move a part but does not change its size; changing tasks
-moves nothing. Text from the plan file is always shown as text, never as
-HTML.
+- One box for each part, on the map. It has the name (or the id when the
+  name is empty), the line count and the file count, and, where there is
+  room, sentences from `about` and the names of the parts that use it and
+  that it uses. A planned part has a dashed border and the word `planned`
+  in place of the counts. A name with no place to break that does not fit
+  ends in `…`; the pane described below shows it in full.
+- An area for each `zone`, with its name and line count, around the boxes
+  of the zone's parts. The zones with the most lines come first.
+- Over the map: the tasks that are `doing`, or the plan's name when there
+  are none, and a line with the number of tasks and of parts in each state.
+- Under the map: the total line and file counts, the number of orphans and
+  of unwatched files when there are any, and the open tasks that no part
+  has a place for.
 
-## Lines
-
-The lines keep these rules, so that each one can be followed from its start
-to its finish:
-
-- Every line starts and finishes on the bottom side of a rectangle. The
-  one exception: when the rectangle at one end of a line is in the row right
-  below the rectangle at its other end, that end can be on the top side of
-  the lower rectangle. A line does not go through a rectangle or along a
-  side of one. It may cross a zone frame.
-- Two lines run together only when both are use lines or both are
-  connectors, and they start at the same rectangle or finish at the same
-  rectangle. Lines that start at one rectangle run together from their
-  first point until they separate. Lines that finish at one rectangle run
-  together from the point where they meet to their last point. One line can
-  run together with a line at its start and with another line at its
-  finish.
-- After two lines separate they do not run together again.
-- A use line and a connector never run together. The two lines of parts
-  that use each other never run together. Two connectors between the same
-  two places, in the same direction, have the same points.
-- Where two lines that do not run together go the same way, they are 8 or
-  more apart. They may cross or touch at one point.
-- On a rectangle, the ends of lines are 8 or more apart, except the ends of
-  lines that run together there.
+The page places the boxes when it opens, to fit the window. A part with
+more lines has a larger box, but the size follows the lines only roughly:
+the count says how many there are. Where the boxes are comes from the
+parts, their zones, names and counts, the number of tasks on each part, and
+the window. The status and the name of a task move nothing, and neither do
+`uses`, externals and scenarios. Another font can move the boxes a little,
+so two computers may show the map a little differently. Text from the plan
+file is always shown as text, never as HTML.
 
 ## Tasks
 
-When the plan has tasks, the page lists them under the picture, above the
-scenario controls. Tasks that are `todo` or `doing` come first, in plan file
-order. The `done` tasks follow in one list that starts closed, titled
-`Done (<k>)` with their number.
+A box shows what the tasks on its part are doing. The tasks on a part are
+those that name it in `parts` and those with a file in `makes` that the
+part owns, or would own when the file is made.
 
-A task is one row, read from the left: its name (or the id when the name is
-empty), its status as written (`todo`, `doing` or `done`), and, when the
-task has paths in `makes`, `<n> of <m> files` with a bar. The bar is filled
-in proportion to n out of m: the share of the task's files that are in the
-repository. A status has no colour of its own; the word says it.
+| State | The box |
+|---|---|
+| `now`: a task on it is `doing` | filled with the colour of the task |
+| `next`: none is `doing`, one is `todo` | a pale colour with a thick border |
+| `done`: all are `done` | grey, with a check mark |
+| `outside`: no task is on it | a thin border |
 
-A row is a button. Choosing it highlights the task's parts: the parts named
-in its `parts`, and the parts that own a file of its `makes`. Other parts
-stay as they are, and no line or external is highlighted. The files of `makes`
-that are not in the repository are listed under the rows. When the task is
-in the `done` list, that list opens. Choosing the same row again, or Esc,
-ends it.
+Each task that is not done has a number: the `doing` tasks first, then the
+`todo` tasks, in plan file order. The number changes when another task
+starts or ends, so use the name of a task when you write or talk about it.
+The colour of a task comes from its place in the plan file and from its
+parts, not from its status. There are four colours, so two tasks can have
+the same one; the number tells them apart. A part with two or more open
+tasks has a cell for each of them. In a plan without tasks the boxes have no
+state, and the areas of the zones have the four colours instead.
 
-A chosen task and a scenario walk-through end each other: choosing a task
-sets the select box back to `(none)`, and choosing a scenario ends the task.
+The list has the `todo` tasks and then the `done` tasks, in a list that
+starts closed.
 
-The address carries the task: `#task=<id>`. When the fragment has a
-`scenario` key, the scenario opens and `task` is not read. An unknown task
-id is ignored.
+## Choosing
+
+A click on a box, a task or a scenario chooses it. A pane shows more about
+it, and the boxes that it has nothing to do with lose their colour. A click
+on the same thing again, Esc or `Close` ends the choice. One thing is
+chosen at a time.
+
+- A part: its counts, `about`, the parts and externals it uses, the parts
+  that use it, and its tasks. On the map, what it uses has a solid ring and
+  what uses it a dashed one. A use of itself is left out, and a repeated use
+  is shown once.
+- A task: its status, `<n> of <m> files` for the paths in `makes`, the
+  files that are not there yet, and its parts.
+- A scenario: see below.
 
 ## Walking through a scenario
 
-When the plan has scenarios, the page has a select box and two buttons
-under the picture. The first item of the select box, `(none)`, means no
-scenario is open. Choosing a scenario opens its first step:
+Choosing a scenario opens its first step. The boxes of all its steps keep
+their colour and have the numbers of the steps, and the box of the present
+step has a ring. The pane has the text of the step, `<k>/<n> <place name>:
+<does>`, where each `{id}` in `does` is replaced by that part's or
+external's name, and a list of the steps that you can click. An external
+has no box; the pane says that it is outside the repository.
 
-- the place of the step (a part or external) is highlighted;
-- the line from the previous step is highlighted: the use between the two
-  places (both, when they use each other), or the connector when there is
-  no use;
-- the text of the step reads `<k>/<n> <place name>: <does>`, where each
-  `{id}` in `does` is replaced by that part's or external's name.
+`Previous` and `Next` move to the step before and after; they cannot be
+used at the first and last step. The Left and Right arrow keys do the same.
+Keys pressed with Alt, Ctrl or Meta are left to the browser. A scenario with
+no steps opens with a line saying so. Nothing moves on its own; when the box
+of a step is not all in view, the page scrolls to it at once.
 
-The buttons move to the previous and next step; they cannot be used at the
-first and last step. The Left and Right arrow keys do the same, and Esc
-closes the walk-through, wherever the focus is except on the select box.
-Keys pressed with Alt, Ctrl or Meta are left to the browser. Choosing
-`(none)` again also closes it. A scenario with no steps opens with a line
-saying so. Nothing moves on its own; a highlight is a colour and a thicker
-line. When the rectangle of the step is outside the frame of the picture,
-the frame scrolls to it at once (see [Zooming and moving](#zooming-and-moving)).
+## The address
 
-The address carries the place: `#scenario=<id>&step=<k>` (k starts at 1)
-opens that step, and changing it later opens the new place. A `step` that
-is missing or not a whole number from 1 to the number of steps opens step
-1. An unknown scenario id is ignored. Choosing in the select box or moving
-replaces the address fragment without adding to the browser history; Esc
-removes it.
-
-## Zooming and moving
-
-The picture sits in a frame as wide as the page. It opens as wide as the
-frame, at most twice its drawn size, with its top left corner in view. The
-frame is as high as the picture, at most 80% of the window; the rest of a
-tall picture is below and comes into view by scrolling the frame.
-
-Four buttons above the picture change what the frame shows:
-
-- `+` and `−` zoom in and out by 1.25 around the middle of the frame, from
-  the size that shows the whole picture up to four times the drawn size;
-- `fit` shows the whole picture;
-- `width` goes back to the size the page opened with.
-
-The keys `+` (or `=`), `-` and `0` do what `+`, `−` and `fit` do, wherever
-the focus is except on the scenario select box. With Alt, Ctrl or Meta they
-are left to the browser, so Ctrl and `+` still zoom the whole page.
-
-Ctrl or Cmd with the mouse wheel zooms around the pointer, and so does a
-pinch on a trackpad; the page itself does not zoom then. Safari may not
-pass a pinch to the page this way; there a pinch zooms the whole page.
-
-The wheel alone and a swipe on a trackpad scroll the frame; when the frame
-cannot go further that way, the page scrolls. A drag with the mouse moves
-the picture once the pointer has moved 4 pixels. Text in the picture cannot
-be selected.
-
-A change of the window width opens the picture as it opened at first; a
-change of the window height alone does not. When a step of a walk-through
-is outside the frame, the frame scrolls once: by the least that brings the
-step's rectangle 16 pixels inside, or, when the rectangle is too large for
-that, to put it in the middle, or its left and top sides at the left and
-top of the frame. The view is not kept: the address, the browser history
-and the page file do not change, and the page opens afresh each time.
+The address carries what is chosen: `#scenario=<id>&step=<k>` (k starts at
+1), `#task=<id>` or `#part=<id>`. Changing it later chooses anew. The page
+reads the first of the keys `scenario`, `task` and `part` that is there and
+no other. An unknown id or key is ignored. A `step` that is missing or not
+a whole number from 1 to the number of steps opens step 1. Choosing
+replaces the address fragment without adding to the browser history, and
+ending the choice removes it.
 
 ## Themes
 
-A theme button above the picture switches between `auto`, `light` and
+A theme button beside the plan's name switches between `auto`, `light` and
 `dark`. `auto` follows the system setting. The choice is kept in the
 browser's local storage under `codeplan-theme`, so it is per browser, not
 in the page file. If the storage cannot be used, the page opens in `auto`
@@ -175,33 +114,50 @@ Every colour on the page is one of these tokens:
 
 | Token | Used for |
 |---|---|
-| `--cp-bg` | page and picture background |
-| `--cp-text` | the names in labels and the step text |
-| `--cp-text-dim` | the lines of counts in labels, the word `external` in labels, the lines below the picture, the filled length of a task's bar, the list of a task's files that are not there |
-| `--cp-part-fill` | part rectangles |
-| `--cp-part-line` | part rectangle borders |
-| `--cp-ext-fill` | external rectangles |
-| `--cp-ext-line` | external rectangle borders |
-| `--cp-zone-fill` | nothing on the page; it is still defined |
-| `--cp-zone-line` | zone frame borders |
-| `--cp-zone-title` | zone names |
-| `--cp-part-side` | nothing on the page; it is still defined |
-| `--cp-edge` | lines for uses and their arrows |
-| `--cp-connector` | connectors |
-| `--cp-active` | highlighted borders and lines, the border of a chosen task |
-| `--cp-control-fill` | buttons and the select box |
-| `--cp-control-line` | their borders, the box of a task's bar |
-| `--cp-control-text` | their text |
-| `--cp-zone-1` | zone frames and their marks in the list of zones, first colour |
-| `--cp-zone-2` | second zone colour |
-| `--cp-zone-3` | third zone colour |
-| `--cp-zone-4` | fourth zone colour |
-| `--cp-zone-5` | fifth zone colour |
-| `--cp-zone-6` | sixth zone colour |
+| `--cp-page` | page background |
+| `--cp-panel` | zone areas, the list, the pane, boxes of parts outside the plan |
+| `--cp-ink` | text, rings, the focus, the name of a part with several tasks one of which is `doing` |
+| `--cp-dim` | dim text, check marks, the dashed border of planned parts |
+| `--cp-line` | borders of boxes outside the plan and of buttons, boxes without their colour |
+| `--cp-done` | boxes of done parts, chosen rows |
+| `--cp-on-task` | text and numbers on the colour of a task |
+| `--cp-task-1` | first task colour |
+| `--cp-task-2` | second task colour |
+| `--cp-task-3` | third task colour |
+| `--cp-task-4` | fourth task colour |
+| `--cp-pale-1` | first colour of `next` boxes, and of zones in a plan without tasks |
+| `--cp-pale-2` | second pale colour |
+| `--cp-pale-3` | third pale colour |
+| `--cp-pale-4` | fourth pale colour |
+| `--cp-task-none` | numbers of tasks with no place on the map |
+| `--cp-pale-none` | their background |
+
+These are defined too, for the file that `history` writes, and the page
+does not use them:
+
+| Token | Used for |
+|---|---|
+| `--cp-bg` | the history file |
+| `--cp-text` | the history file |
+| `--cp-text-dim` | the history file |
+| `--cp-part-fill` | the history file |
+| `--cp-part-line` | the history file |
+| `--cp-ext-fill` | the history file |
+| `--cp-ext-line` | the history file |
+| `--cp-zone-fill` | the history file |
+| `--cp-zone-line` | the history file |
+| `--cp-zone-title` | the history file |
+| `--cp-part-side` | the history file |
+| `--cp-edge` | the history file |
+| `--cp-connector` | the history file |
+| `--cp-active` | the history file |
+| `--cp-control-fill` | the history file |
+| `--cp-control-line` | the history file |
+| `--cp-control-text` | the history file |
 
 In both themes, text has a contrast of at least 4.5:1 with its background
-and lines at least 3:1, also on each zone colour. The zone colours are at
-least 40 degrees apart in hue.
+and lines at least 3:1. A state is never told by colour alone: the fill, the
+border, the check mark and the number say it too.
 
 ## When the page is out of date
 

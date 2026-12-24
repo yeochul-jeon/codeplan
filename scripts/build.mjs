@@ -9,6 +9,7 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { forEsbuild } from "./map-text.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const committed = join(root, "skill/codeplan/codeplan.mjs");
@@ -23,6 +24,7 @@ const result = await build({
   platform: "node",
   format: "esm",
   target: "node22",
+  plugins: [forEsbuild],
   logLevel: "warning",
   write: false,
 });

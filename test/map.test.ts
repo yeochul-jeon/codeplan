@@ -8,6 +8,8 @@ import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 import { build } from "esbuild";
 import { describe, expect, test } from "vitest";
+import TEXT from "../src/map.js?text";
+import { forEsbuild } from "../scripts/map-text.mjs";
 import { mapTools, type MapInput, type MapPart, type MapPlaces, type Rect } from "../src/map.js";
 import { tempDir } from "./helpers.js";
 
@@ -252,27 +254,40 @@ describe("the time a layout takes", () => {
   });
 });
 
-// The page gets the function as text, taken from the bundle, where names may
-// differ from the source. It must run where only the language is there.
-test("the bundled function's text gives the same places on its own", async () => {
-  const file = join(tempDir(), "bundled.mjs");
-  await build({
-    stdin: {
-      contents: 'export { mapTools } from "./src/map.ts"; export { run } from "./src/cli.ts";',
-      resolveDir: join(import.meta.dirname, ".."),
-      loader: "ts",
-    },
-    outfile: file, bundle: true, platform: "node", format: "esm", target: "node22", logLevel: "warning",
-  });
-  const bundled = (await import(/* @vite-ignore */ pathToFileURL(file).href)) as { mapTools: typeof mapTools };
-  const text = bundled.mapTools.toString();
+// The page holds the function as text. It must run where only the language is
+// there.
+test("the text in the page gives the same places on its own", () => {
   // esbuild itself writes the one mark that is not code.
-  expect(text.replaceAll("/* @__PURE__ */", "")).not.toMatch(/\/\/ |\/\*/);
-  const alone = runInNewContext(`(${text})`, {}) as typeof mapTools;
-  const own = alone(fakeWidth);
+  expect(TEXT.replaceAll("/* @__PURE__ */", "")).not.toMatch(/\/\/ |\/\*/);
+  const own = (runInNewContext(`(${TEXT})`, {}) as typeof mapTools)(fakeWidth);
   for (const c of CASES) {
     const input = inputOf(c);
     expect(JSON.stringify(shown(input, own.place(input, false))), c[0]).toBe(JSON.stringify(c[7]));
     expect(JSON.stringify(shown(input, own.place(input))), c[0]).toBe(JSON.stringify(c[8]));
   }
+});
+
+// In a bundle esbuild renames an inner name that another module has at its
+// top. The text is not made there, so no other module can change it, and with
+// it the page.
+test("the names of other modules do not change the text", async () => {
+  const file = join(tempDir(), "bundled.mjs");
+  const names = ["count", "sum", "place", "face", "wrap", "split", "raise", "p", "list", "GAP", "textWidth"];
+  await build({
+    stdin: {
+      contents: `
+        import TEXT from "./src/map.js?text";
+        import { mapTools } from "./src/map.ts";
+        ${names.map((n) => `export const ${n} = "${n} of another module";`).join("\n")}
+        export { TEXT, mapTools };`,
+      resolveDir: join(import.meta.dirname, ".."),
+      loader: "ts",
+    },
+    outfile: file, bundle: true, platform: "node", format: "esm", target: "node22", logLevel: "warning", plugins: [forEsbuild],
+  });
+  const bundled = (await import(/* @vite-ignore */ pathToFileURL(file).href)) as { TEXT: string; mapTools: typeof mapTools };
+  // The function itself was renamed inside, so the names do meet.
+  expect(bundled.mapTools.toString()).toMatch(/\bcount2\b/);
+  expect(TEXT).not.toMatch(/\bcount2\b/);
+  expect(bundled.TEXT).toBe(TEXT);
 });

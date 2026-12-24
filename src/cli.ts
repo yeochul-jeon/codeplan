@@ -8,10 +8,10 @@ import { historyHtml, readRecords } from "./history.js";
 import { importFacts } from "./imports.js";
 import { jsFacts } from "./jsimports.js";
 import { lineTotal } from "./lines.js";
-import { isPlainFile, measure, unownedTest, type Measurement } from "./measure.js";
+import { isPlainFile, measure, ownersIfMade, unownedTest, type Measurement } from "./measure.js";
 import { planPath, readPlanFile, type PlanFile, type PlanPart } from "./plan.js";
 import { readSnapshot, reportText, snapshotText, takeSnapshot, type PageState, type Snapshot } from "./report.js";
-import { layOut } from "./layout.js";
+import { mapData } from "./mapdata.js";
 import { PAGE_MARK, pageHtml } from "./page.js";
 import { cachedLines, judge } from "./stamp.js";
 import { mermaidText, summaryText } from "./summary.js";
@@ -240,7 +240,7 @@ export function check(repo: string, page: "compare" | "skip" | "note" = "compare
   ) {
     return { ...result, page: notCompared };
   }
-  const bytes = Buffer.from(pageFor(file.value, measurement, tasks), "utf8");
+  const bytes = Buffer.from(pageFor(config, file.value, measurement, tasks), "utf8");
   const current = place.kind === "page" && place.bytes.equals(bytes);
   const state = place.kind === "absent" ? "missing" : current ? "ok" : "outdated";
   return { ...result, page: { path: config.page, bytes, current, state } };
@@ -279,49 +279,11 @@ function readInputs(repo: string): { config: Config; file: Exclude<PlanFile, { k
 
 // The page for a plan with no error diagnostic: every part is an object
 // with a proper id, name and paths, and was measured, in plan order.
-function pageFor(plan: unknown, m: Measurement, tasks: PlanTask[]): string {
-  type Raw = {
-    parts: { id: string; name: string; zone?: string; planned?: boolean; uses?: { to: string }[] }[];
-    externals?: { id: string; name: string }[];
-    scenarios?: { id: string; steps: { at: string }[] }[];
-  };
-  const raw = plan as Raw;
+function pageFor(config: Config, plan: unknown, m: Measurement, tasks: PlanTask[]): string {
+  const { parts: planParts } = plan as { parts: PlanPart[] };
   const parts = m.parts.map((p) => ({ id: p.id, files: p.files, lines: p.lines }));
-  const externals = raw.externals ?? [];
-  // Edges: each part's uses in order, without itself and without repeats.
-  const edges: { from: string; to: string }[] = [];
-  const seen = new Set<string>();
-  for (const part of raw.parts) {
-    for (const use of part.uses ?? []) {
-      const key = JSON.stringify([part.id, use.to]);
-      if (use.to === part.id || seen.has(key)) continue;
-      seen.add(key);
-      edges.push({ from: part.id, to: use.to });
-    }
-  }
-  // Connectors: neighbouring steps at different places with no edge between.
-  const connectors: { scenario: string; step: number; from: string; to: string }[] = [];
-  for (const scenario of raw.scenarios ?? []) {
-    scenario.steps.forEach((step, k) => {
-      if (k === 0) return;
-      const a = scenario.steps[k - 1]!.at;
-      const b = step.at;
-      if (a === b || seen.has(JSON.stringify([a, b])) || seen.has(JSON.stringify([b, a]))) return;
-      connectors.push({ scenario: scenario.id, step: k, from: a, to: b });
-    });
-  }
-  const partInputs = raw.parts.map((part, i) => ({
-    id: part.id,
-    name: part.name,
-    zone: part.zone,
-    lines: parts[i]!.lines,
-    files: parts[i]!.files,
-    planned: part.planned === true,
-  }));
-  const externalInputs = externals.map((e) => ({ id: e.id, name: e.name }));
-  const layout = layOut(partInputs, externalInputs, { edges, connectors });
   return pageHtml({
-    format: 2,
+    format: 3,
     plan,
     measure: {
       parts,
@@ -330,13 +292,7 @@ function pageFor(plan: unknown, m: Measurement, tasks: PlanTask[]): string {
     },
     orphans: m.orphans,
     unwatched: m.unwatched.length,
-    // marks: the parts the task names and the parts that hold its files, in
-    // plan order.
-    tasks: tasks.map((task) => {
-      const marked = new Set([...task.parts, ...task.makes.map((path) => m.owners.get(path))]);
-      return { id: task.id, marks: parts.map((p) => p.id).filter((id) => marked.has(id)), missing: task.missing };
-    }),
-    layout,
+    ...mapData(planParts, m, tasks, ownersIfMade(config, planParts)),
   });
 }
 

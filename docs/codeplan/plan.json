@@ -12,11 +12,11 @@
       "paths": ["src/bin.ts", "src/cli.ts", "src/index.ts"],
       "uses": [
         { "to": "settings", "why": "to read codeplan.json", "evidence": ["src/cli.ts:271#cbd0e4f2"] },
-        { "to": "draft", "why": "to run the draft command", "evidence": ["src/cli.ts:670#3cdd9f28"] },
+        { "to": "draft", "why": "to run the draft command", "evidence": ["src/cli.ts:626#3cdd9f28"] },
         {
           "to": "reports",
           "why": "to print summary, snapshot, report and history",
-          "evidence": ["src/cli.ts:530#a592687b", "src/cli.ts:490#821d5613", "src/cli.ts:520#b45b644d"]
+          "evidence": ["src/cli.ts:486#a592687b", "src/cli.ts:446#821d5613", "src/cli.ts:476#b45b644d"]
         },
         {
           "to": "imports",
@@ -32,7 +32,7 @@
         {
           "to": "page",
           "why": "to make the page that update writes and check compares",
-          "evidence": ["src/cli.ts:322#8555f75a", "src/cli.ts:323#d1ce29f5"]
+          "evidence": ["src/cli.ts:285#d1ce29f5", "src/cli.ts:295#8040b775"]
         }
       ]
     },
@@ -122,14 +122,14 @@
       "id": "page",
       "name": "Page",
       "zone": "src",
-      "about": "Makes the HTML page: the plane layout of parts, zones and lines, and the frame with the viewer code. A new map is ready beside it and not on the page yet: where its parts and zones go, and the number, colour and state it shows. It gets its inputs from {cli} and reads no file.",
+      "about": "Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.",
       "start": "src/page.ts",
-      "paths": ["src/layout.ts", "src/map.ts", "src/mapdata.ts", "src/page.ts"],
+      "paths": ["src/map.ts", "src/map-text.d.ts", "src/mapdata.ts", "src/page.ts", "src/viewer.ts"],
       "uses": [
         {
           "to": "counting",
           "why": "for the sort order of names and ids, and for the measurement type",
-          "evidence": ["src/layout.ts:6#62023e7a", "src/mapdata.ts:4#4151eb09"]
+          "evidence": ["src/mapdata.ts:4#4151eb09"]
         },
         { "to": "plan-check", "why": "for the type of a task of the plan file", "evidence": ["src/mapdata.ts:5#8e754813"] }
       ]
@@ -164,12 +164,13 @@
       "id": "scripts",
       "name": "Build script",
       "zone": "scripts",
-      "about": "Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}.",
+      "about": "Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}. It also makes the text of the layout function that {page} holds, the same for the build and for the tests.",
       "start": "scripts/build.mjs",
       "paths": ["scripts/**"],
       "uses": [
-        { "to": "cli", "why": "its entry file is where the bundle starts", "evidence": ["scripts/build.mjs:20#33c6d1a4"] },
-        { "to": "skill-codeplan", "why": "the file it writes or compares", "evidence": ["scripts/build.mjs:14#90e7a391"] },
+        { "to": "cli", "why": "its entry file is where the bundle starts", "evidence": ["scripts/build.mjs:21#33c6d1a4"] },
+        { "to": "skill-codeplan", "why": "the file it writes or compares", "evidence": ["scripts/build.mjs:15#90e7a391"] },
+        { "to": "page", "why": "to read the layout function", "evidence": ["scripts/map-text.mjs:14#32b5d997"] },
         { "to": "esbuild", "why": "to bundle", "evidence": ["scripts/build.mjs:8#86b8af7c"] }
       ]
     },
@@ -187,7 +188,10 @@
       "about": "The vitest config at the repository root.",
       "start": "vitest.config.ts",
       "paths": ["vitest.config.ts"],
-      "uses": [{ "to": "vitest", "why": "to define the config", "evidence": ["vitest.config.ts:1#f209e2ce"] }]
+      "uses": [
+        { "to": "scripts", "why": "for the text of the layout function", "evidence": ["vitest.config.ts:2#bac8dcc7"] },
+        { "to": "vitest", "why": "to define the config", "evidence": ["vitest.config.ts:1#f209e2ce"] }
+      ]
     }
   ],
   "externals": [
@@ -213,7 +217,7 @@
         { "at": "cli", "does": "Hands the prepared plan, the counts and the import pairs to {plan-check}." },
         { "at": "plan-check", "does": "Makes the findings, and judges each evidence against the stamps of its file." },
         { "at": "cli", "does": "When there is no error and no contested file, asks {page} for the page as it would be written now." },
-        { "at": "page", "does": "Lays out the parts and returns the HTML." },
+        { "at": "page", "does": "Works out what the map shows and returns the HTML." },
         {
           "at": "cli",
           "does": "Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."

@@ -1,6 +1,6 @@
 // Where the map puts the zones and the parts, for one size of the window.
-// The page runs this code: its text (mapTools.toString()) is written into
-// the page. So everything it needs is inside the one function, it names
+// The page runs this code: its text (made by scripts/map-text.mjs) is written
+// into the page. So everything it needs is inside the one function, it names
 // nothing outside it, it reads no global value, and the comments are here,
 // where they do not reach the page.
 //
@@ -20,7 +20,13 @@
 // raise, called by place unless told not to: each row made high enough for what its parts
 //   must show. It asks for the numbers of all the tasks a part has, so the
 //   status of a task moves nothing.
-// face: the size of the letters and of the numbers in a part's rectangle.
+// face: what a part shows in its rectangle, and where. The size of the
+//   letters goes down until the name, the counts and a number fit. With say
+//   it also gives the lines of text and the cells: one cell for each open
+//   task, in one row, or in more rows (lanes) when the numbers would be
+//   smaller than least. The names of the tasks go beside the numbers, or
+//   above them in a high rectangle, for every task or for none. A
+//   description takes whole sentences only.
 //
 // Coordinates are whole pixels. NOISE keeps an exact half from going up on
 // one rectangle and down on its neighbour.
@@ -63,10 +69,32 @@ export interface MapPlaces {
   rows: boolean;
 }
 
-// A number a part shows: the number of the task, and whether it is doing.
+// A number a part shows: the number of the task, whether it is doing, and
+// the name of the task when names are to be shown.
 export interface MapNumber {
   number: number;
   doing: boolean;
+  name?: string;
+}
+
+// The texts of a part besides its name: its counts, the longest way to say
+// them first, and the sentences of its description.
+export interface MapSay {
+  counts: string[];
+  sentences: string[];
+}
+
+// The place of a task in a rectangle, and of its number in it.
+export interface MapCell extends Rect {
+  numberX: number;
+  numberY: number;
+}
+
+export interface MapText {
+  x: number;
+  y: number;
+  size: number;
+  lines: string[];
 }
 
 export interface MapFace {
@@ -78,6 +106,17 @@ export interface MapFace {
   numberHeight: number;
   // Where the name and the counts end.
   end: number;
+  // Only with say.
+  start: string;
+  startSize: number;
+  name: MapText;
+  counts: MapText | null;
+  // The words now and next are over the numbers.
+  words: boolean;
+  cells: MapCell[];
+  // Under y a line with now or next when word is true, then the name.
+  titles: (MapText & { word: boolean })[];
+  about: MapText | null;
 }
 
 export function mapTools(textWidth: TextWidth) {
@@ -88,6 +127,7 @@ export function mapTools(textWidth: TextWidth) {
   const TRIES = 12;
   const NOISE = 1e-6;
   const BREAKS = /[^\s\-./_]*[\-./_]+|[^\s\-./_]+\s*|\s+/g;
+  const WORDS = /[^\s-]*-+|[^\s-]+\s*|\s+/g;
   const DIGIT_WIDTHS = [60, 41, 60, 60, 63, 60, 60, 57, 60, 60];
   type Need = { rows: (width: number) => number; least: number; extra: number };
   type Item = MapPart & { start: string; need: Need; weight: number };
@@ -99,6 +139,7 @@ export function mapTools(textWidth: TextWidth) {
     const digits = [...String(n)];
     return ((sum(digits, (d) => DIGIT_WIDTHS[Number(d)]!) + (digits.length - 1) * 5) * height) / 100;
   };
+  const weightOf = (lines: number) => 1 + 0.36 * (lines < 100 ? 0 : Math.floor(Math.log(lines / 100) / Math.log(4)) + 1);
   const checkHeight = (h: number) => Math.max(15, Math.min(26, h * 0.24));
 
   function wrap(text: string, size: number, weight: number, width: number, breaks = BREAKS): string[] | null {
@@ -238,7 +279,7 @@ export function mapTools(textWidth: TextWidth) {
     return { cost: best.cost, at };
   }
 
-  const headOf = (input: MapInput) => (input.zones.filter((z) => z.name).length > 5 ? 29 : 40);
+  const headOf = (input: Pick<MapInput, "zones">) => (input.zones.filter((z) => z.name).length > 5 ? 29 : 40);
 
   function layOut(input: MapInput, items: Map<string, Item>, H: number): MapPlaces {
     const { W, wide } = input;
@@ -334,8 +375,7 @@ export function mapTools(textWidth: TextWidth) {
       const list = zone.parts.map((id) => given.get(id)!);
       const start = sharedStart(list.map((p) => p.name));
       for (const p of list) {
-        const steps = p.lines < 100 ? 0 : Math.floor(Math.log(p.lines / 100) / Math.log(4)) + 1;
-        items.set(p.id, { ...p, start, need: needOf(p, start), weight: 1 + 0.36 * steps });
+        items.set(p.id, { ...p, start, need: needOf(p, start), weight: weightOf(p.lines) });
       }
     }
     let H = input.H0;
@@ -350,7 +390,7 @@ export function mapTools(textWidth: TextWidth) {
     return places;
   }
 
-  function face(part: MapPart, start: string, w: number, h: number, shown: MapNumber[], done: boolean, least: number, small = false): MapFace {
+  function face(part: MapPart, start: string, w: number, h: number, shown: MapNumber[], done: boolean, least: number, say?: MapSay, small = false): MapFace {
     const n = shown.length;
     const several = n > 1;
     const words = several && w / n >= 34 && new Set(shown.map((t) => t.doing)).size > 1;
@@ -359,7 +399,8 @@ export function mapTools(textWidth: TextWidth) {
     const top = h >= 84 ? pad - 2 : 4;
     const word = words ? 14 : 0;
     const cellPad = several ? Math.round(Math.max(3, Math.min(10, Math.max(4, h * 0.055), (w / n - 28) / 2))) : pad;
-    const under = n === 0 ? pad : several ? 2 * cellPad + 5 + word : (h >= 84 ? cellPad : 4) + 2;
+    const low = several || h >= 84 ? cellPad : 4;
+    const under = n === 0 ? pad : several ? 2 * cellPad + 5 + word : low + 2;
     const biggest = small ? 11 : Math.round(Math.max(12, Math.min(27, Math.sqrt(w * h) / 8.6)));
     const keep = n > 0 ? Math.max(Math.min(30, h * 0.36), h * 0.4) : done ? checkHeight(h) : 0;
     let rest = part.name.slice(start.length);
@@ -395,6 +436,7 @@ export function mapTools(textWidth: TextWidth) {
     const y = top + nameHeight + 2 + countSize * 1.3;
     const cellWidth = (t: MapNumber, H: number) => (several ? Math.max(numberWidth(t.number, H), words ? 25 : 0) + 2 * cellPad : numberWidth(t.number, H));
     let numberHeight = 0;
+    let inLane = n;
     if (n > 0) {
       const width = (H: number) => sum(shown, (t) => cellWidth(t, H)) + CELL_GAP * (n - 1);
       numberHeight = Math.min(180, h * (w < 190 || w / h > 1.3 ? 0.66 : 0.5), h - y - under);
@@ -407,15 +449,109 @@ export function mapTools(textWidth: TextWidth) {
           const room = (w - CELL_GAP * (each - 1)) / each;
           let H = Math.floor((h - y - 5 - CELL_GAP * (rows - 1)) / rows - 2 * cellPad - word);
           while (H > 0 && shown.some((t) => cellWidth(t, H) > room)) H--;
-          if (H > numberHeight) numberHeight = H;
+          if (H > numberHeight) {
+            numberHeight = H;
+            inLane = each;
+          }
         }
       }
       if (numberHeight < least && size > 11 && !small) {
-        const smaller = face(part, start, w, h, shown, done, least, true);
+        const smaller = face(part, start, w, h, shown, done, least, say, true);
         if (smaller.numberHeight > numberHeight) return smaller;
       }
     }
-    return { pad, cut, numberHeight, end: top + nameHeight + 2 + countSize * 1.2 };
+    const base = { pad, cut, numberHeight, end: top + nameHeight + 2 + countSize * 1.2 };
+    const name = { x: pad, y: top, size, lines };
+    const plain: MapFace = { ...base, start, startSize, name, counts: null, words, cells: [], titles: [], about: null };
+    if (!say) return plain;
+
+    const counts = say.counts.find((text, i, all) => textWidth(text, countSize, 500) <= (i === all.length - 1 ? w - pad - 3 : inner));
+    // The cells for numbers of the height H, with room above them.
+    const cellsAt = (H: number, above: number): MapCell[] => {
+      const lanes = Math.ceil(n / inLane);
+      const tall = H + 2 * cellPad + word + above;
+      const even = Math.floor((w - CELL_GAP * (n - 1)) / n);
+      const fit = shown.every((t) => cellWidth(t, H) <= even);
+      const spare = (w - sum(shown, (t) => cellWidth(t, H)) - CELL_GAP * (n - 1)) / n;
+      let next = 0;
+      return shown.map((t, i) => {
+        if (lanes > 1) {
+          const wide = (w - CELL_GAP * (inLane - 1)) / inLane;
+          const x = (i % inLane) * (wide + CELL_GAP);
+          const top = h - (lanes - Math.floor(i / inLane)) * (tall + CELL_GAP) + CELL_GAP;
+          return { x, y: top, w: wide, h: tall, numberX: x + cellPad, numberY: top + cellPad + word };
+        }
+        const x = next;
+        const wide = i === n - 1 ? w - x : fit ? even : Math.round(cellWidth(t, H) + spare);
+        const top = several ? h - tall : 0;
+        next += wide + CELL_GAP;
+        return { x, y: top, w: wide, h: h - top, numberX: x + cellPad, numberY: h - low - H };
+      });
+    };
+    const LINE = 1.18;
+    const named = (H: number): { above: number; titles: MapFace["titles"] } | null => {
+      const all = cellsAt(H, 0);
+      for (let s = Math.min(16, Math.max(12, size * 0.64)); s >= 11; s -= 0.5) {
+        const titles = shown.map((t, i) => {
+          const c = all[i]!;
+          const x = c.numberX + numberWidth(t.number, H) + Math.max(7, H * 0.12);
+          const room = c.x + c.w - cellPad - x;
+          const fits = words || textWidth(t.doing ? "now" : "next", 11, 600) <= room;
+          const lines = fits ? wrap(t.name!, s, 700, room, WORDS) : null;
+          const high = (lines?.length ?? 6) * s * LINE + (words ? 0 : 14);
+          return { x, y: h - low - high, size: s, lines: lines ?? [], word: !words, high };
+        });
+        if (titles.every((t) => t.lines.length > 0 && t.lines.length <= 5 && t.high <= H + 2)) return { above: 0, titles };
+      }
+      if (several && h > 150) {
+        for (let s = 14; s >= 11.5; s -= 0.5) {
+          const lines = shown.map((t, i) => wrap(t.name!, s, 700, all[i]!.w - 2 * cellPad, WORDS));
+          const above = Math.max(...lines.map((l) => (l ? l.length * s * LINE + 7 : Infinity)));
+          if (y + CELL_GAP + 4 + above + word + H + 2 * cellPad > h) continue;
+          return { above, titles: lines.map((l, i) => ({ x: all[i]!.numberX, y: h - low - H - word - above, size: s, lines: l!, word: false })) };
+        }
+      }
+      return null;
+    };
+    let found: ReturnType<typeof named> = null;
+    if (n > 0 && inLane === n && shown.every((t) => t.name)) {
+      const smallest = Math.max(24, numberHeight * (several && h > 150 ? 0.6 : 0.85));
+      for (let H = numberHeight; H >= smallest && !found; H--) {
+        found = named(H);
+        if (found) numberHeight = H;
+      }
+    }
+    const cells = n > 0 ? cellsAt(numberHeight, found?.above ?? 0) : [];
+    const titles = found?.titles ?? [];
+
+    const describe = (x: number, from: number, to: number): MapText | null => {
+      const room = w - pad - x;
+      if (room < 98) return null;
+      for (let s = Math.min(15, Math.max(12, size * 0.66)); s >= 12; s--) {
+        const most = Math.min(8, Math.floor((to - from) / (s * 1.32)));
+        let text = "";
+        let fitting: string[] | null = null;
+        for (const sentence of say.sentences) {
+          text = (text + " " + sentence).trim();
+          const wrapped = wrap(text, s, 500, Math.min(room, s * 31), WORDS);
+          if (!wrapped || wrapped.length > most) break;
+          fitting = wrapped;
+        }
+        if (fitting) return { x, y: from, size: s, lines: fitting };
+      }
+      return null;
+    };
+    const floor = several ? cells[0]!.y - CELL_GAP : n > 0 ? cells[0]!.numberY : h - (done ? pad + checkHeight(h) - 4 : 4);
+    let about = describe(pad, y + 5, floor - 4);
+    if (!about && titles.length === 1) about = describe(titles[0]!.x, cells[0]!.numberY - 2, titles[0]!.y - 7);
+    return {
+      ...plain,
+      numberHeight,
+      counts: counts === undefined ? null : { x: pad, y: top + nameHeight + 2, size: countSize, lines: [counts] },
+      cells,
+      titles,
+      about,
+    };
   }
 
   function raise(input: MapInput, items: Map<string, Item>, places: MapPlaces): void {
@@ -475,5 +611,5 @@ export function mapTools(textWidth: TextWidth) {
     }
   }
 
-  return { place, face };
+  return { place, face, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
 }

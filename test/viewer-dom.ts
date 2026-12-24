@@ -1,30 +1,128 @@
 // A small stand-in for the browser, enough to run the page's viewer code in
-// node:vm: elements with attributes, children, text, events and focus, a
-// location hash and a history that replaceState does not grow. The picture
-// frame has a size, a place on the screen and scroll positions; it does not
-// scroll on its own (no wheel scrolling, no scroll bars, no layout).
+// node:vm: elements with attributes, children, text, events and focus,
+// selectors, a location hash and a history that replaceState does not grow,
+// a window with a size, a clock that the test moves, and a width for each
+// text. It does not lay anything out: the few sizes the viewer asks for come
+// from the size of the window.
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { readBlock, type Block } from "./page-helpers.js";
 
+// ---- selectors: compounds of a tag, classes, attributes, :enabled,
+// :is(...) and :not(...), joined by spaces or ">", in a list with commas.
+function splitOutside(text: string, at: RegExp): string[] {
+  const out = [""];
+  let depth = 0;
+  for (const c of text) {
+    if ("([".includes(c)) depth++;
+    if (")]".includes(c)) depth--;
+    if (depth === 0 && at.test(c)) out.push("");
+    else out[out.length - 1] += c;
+  }
+  return out.map((s) => s.trim());
+}
+const PIECE = /^(?:([a-z][a-z0-9]*|\*)|\.([a-z-]+)|#([a-z-]+)|\[([a-z-]+)(?:="([^"]*)")?\]|:(is|not)\(([^)]*)\)|:([a-z-]+))/;
+type Score = [number, number, number];
+const higher = (a: Score, b: Score) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+// The specificity of a compound that matches, or null.
+function compound(el: El, text: string): Score | null {
+  const score: Score = [0, 0, 0];
+  while (text) {
+    const m = PIECE.exec(text);
+    if (!m) throw new Error(`selector: ${text}`);
+    text = text.slice(m[0].length);
+    const [, tag, cls, id, attr, value, kind, inner, pseudo] = m;
+    if (tag) {
+      if (tag !== "*" && tag !== el.name) return null;
+      if (tag !== "*") score[2]++;
+    } else if (cls) {
+      if (!(el.getAttribute("class") ?? "").split(" ").includes(cls)) return null;
+      score[1]++;
+    } else if (id) {
+      if (el.getAttribute("id") !== id) return null;
+      score[0]++;
+    } else if (attr) {
+      if (!el.hasAttribute(attr) || (value !== undefined && el.getAttribute(attr) !== value)) return null;
+      score[1]++;
+    } else if (kind) {
+      const scores = splitOutside(inner!, /,/).map((s) => compound(el, s));
+      if (scores.some((s) => s) !== (kind === "is")) return null;
+      const most = scores.filter((s) => s !== null).sort(higher).at(-1) ?? [0, 1, 0];
+      most.forEach((n, i) => (score[i]! += n));
+    } else {
+      if (pseudo === "enabled" ? el.disabled : pseudo === "disabled" ? !el.disabled : pseudo === "root" ? el.name !== "html" : true) return null;
+      score[1]++;
+    }
+  }
+  return score;
+}
+export function matchScore(el: El, selector: string): Score | null {
+  let best: Score | null = null;
+  for (const one of splitOutside(selector, /,/)) {
+    if (one.includes("::")) continue;
+    const steps = splitOutside(one.replace(/\s*>\s*/g, " >"), / /).filter((s) => s);
+    const last = steps.pop()!;
+    let score = compound(el, last.replace(/^>/, ""));
+    let close = last.startsWith(">");
+    let up: El | null = el.parentNode;
+    while (score && steps.length > 0) {
+      const step = steps.pop()!;
+      const want = step.replace(/^>/, "");
+      let found: Score | null = null;
+      while (up && !found) {
+        found = compound(up, want);
+        if (!found && close) break;
+        up = up.parentNode;
+      }
+      score = found && [score[0] + found[0], score[1] + found[1], score[2] + found[2]];
+      close = step.startsWith(">");
+    }
+    if (score && (!best || higher(score, best) > 0)) best = score;
+  }
+  return best;
+}
+
 export class El {
   attrs = new Map<string, string>();
   children: El[] = [];
-  textContent = "";
-  disabled = false;
-  value = "";
+  parentNode: El | null = null;
+  own = "";
   type = "";
   title = "";
   style: Record<string, string> = {};
   listeners = new Map<string, ((event: unknown) => void)[]>();
-  // The third argument of addEventListener, for each type.
-  listenerOptions = new Map<string, unknown>();
-  captured: number | null = null;
+  scrollTop = 0;
   constructor(
     readonly name: string,
     readonly doc: FakeDocument,
   ) {}
-  setAttribute(k: string, v: string) {
+  get tagName() {
+    return this.name.toUpperCase();
+  }
+  // The text of an element that a document made includes its children's; one
+  // that a test made by hand has only its own.
+  made = false;
+  get textContent(): string {
+    return this.own + (this.made ? this.children.map((c) => c.textContent).join("") : "");
+  }
+  set textContent(text: string) {
+    if (this.made) this.replaceChildren();
+    this.own = String(text);
+  }
+  get className() {
+    return this.attrs.get("class") ?? "";
+  }
+  set className(text: string) {
+    this.attrs.set("class", text);
+  }
+  get disabled() {
+    return this.attrs.has("disabled");
+  }
+  set disabled(yes: boolean) {
+    if (yes) this.attrs.set("disabled", "");
+    else this.attrs.delete("disabled");
+  }
+  setAttribute(k: string, v: unknown) {
     this.attrs.set(k, String(v));
   }
   getAttribute(k: string) {
@@ -36,25 +134,85 @@ export class El {
   hasAttribute(k: string) {
     return this.attrs.has(k);
   }
+  private leave() {
+    if (!this.parentNode) return;
+    // The focus does not stay on an element that is taken out.
+    if (this.doc.activeElement && this.contains(this.doc.activeElement)) this.doc.activeElement = this.doc.body;
+    this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+    this.parentNode = null;
+  }
   appendChild(c: El) {
+    c.leave();
+    c.parentNode = this;
     this.children.push(c);
     return c;
   }
-  addEventListener(type: string, fn: (event: unknown) => void, options?: unknown) {
+  append(...items: (El | string | number)[]) {
+    for (const item of items) {
+      if (item instanceof El) this.appendChild(item);
+      else {
+        const text = new El("#text", this.doc);
+        text.own = String(item);
+        this.appendChild(text);
+      }
+    }
+  }
+  replaceChildren(...items: (El | string)[]) {
+    for (const c of [...this.children]) c.leave();
+    this.append(...items);
+  }
+  get firstChild(): El | null {
+    return this.children[0] ?? null;
+  }
+  get lastChild(): El | null {
+    return this.children.at(-1) ?? null;
+  }
+  contains(other: El): boolean {
+    return this.all().includes(other);
+  }
+  closest(selector: string): El | null {
+    return matchScore(this, selector) ? this : (this.parentNode?.closest(selector) ?? null);
+  }
+  querySelectorAll(selector: string): El[] {
+    return this.all().filter((e) => e !== this && e.name !== "#text" && matchScore(e, selector));
+  }
+  querySelector(selector: string): El | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+  addEventListener(type: string, fn: (event: unknown) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
-    if (options !== undefined) this.listenerOptions.set(type, options);
   }
-  setPointerCapture(id: number) {
-    this.captured = id;
+  // The event goes up from the element it is sent to.
+  dispatch(type: string, event: object = {}) {
+    const full = { target: this, ...event };
+    for (let e: El | null = this; e; e = e.parentNode) for (const fn of e.listeners.get(type) ?? []) fn(full);
   }
-  releasePointerCapture() {
-    this.captured = null;
+  // A click of the user: a button takes the focus, one that is disabled nothing.
+  click() {
+    if (this.disabled) return;
+    if (this.name === "button") this.focus();
+    this.dispatch("click");
   }
-  dispatch(type: string, event: unknown = {}) {
-    for (const fn of this.listeners.get(type) ?? []) fn(event);
-  }
-  focus() {
+  focus(options?: { preventScroll?: boolean }) {
+    if (this.disabled) return;
     this.doc.activeElement = this;
+    this.doc.focused.push({ el: this, preventScroll: options?.preventScroll === true });
+  }
+  scrollIntoView(options: unknown) {
+    this.doc.scrolls.push({ part: this.getAttribute("data-part"), options });
+  }
+  getBoundingClientRect() {
+    return { top: this.doc.topOf(this) };
+  }
+  get clientWidth() {
+    return this.doc.widthOf(this);
+  }
+  get offsetHeight() {
+    return 200;
+  }
+  // A canvas, for the widths of texts.
+  getContext() {
+    return this.doc.pen;
   }
   // Plan text must never be parsed as HTML.
   set innerHTML(_html: string) {
@@ -71,60 +229,11 @@ export class El {
   }
 }
 
-// The picture frame: its inner width is what the test gives, and its inner
-// height is the height the viewer sets, at most 80% of the window height
-// (max-height: 80vh). Its content is the picture; a scroll
-// position is cut to [0, content - inner size] when it is set.
-export class Frame extends El {
-  width = 800;
-  windowHeight = 1000;
-  box = { left: 0, top: 0 };
-  private left = 0;
-  private top = 0;
-  get clientWidth() {
-    return this.width;
-  }
-  get clientHeight() {
-    return Math.min(parseFloat(this.style.height ?? "0"), this.windowHeight * 0.8);
-  }
-  private shown(attr: "width" | "height") {
-    const svg = this.children.find((c) => !c.hasAttribute("hidden"));
-    return Number(svg?.getAttribute(attr) ?? 0);
-  }
-  get scrollLeft() {
-    return this.left;
-  }
-  set scrollLeft(v: number) {
-    this.left = Math.min(Math.max(v, 0), Math.max(0, this.shown("width") - this.clientWidth));
-  }
-  get scrollTop() {
-    return this.top;
-  }
-  set scrollTop(v: number) {
-    this.top = Math.min(Math.max(v, 0), Math.max(0, this.shown("height") - this.clientHeight));
-  }
-  getBoundingClientRect() {
-    return { left: this.box.left, top: this.box.top, right: this.box.left + this.width, bottom: this.box.top + this.clientHeight };
-  }
-}
-
-export interface Wheel {
-  deltaX?: number;
-  deltaY?: number;
-  deltaMode?: number;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  clientX?: number;
-  clientY?: number;
-}
-
-export interface Pointer {
-  button?: number;
-  buttons?: number;
-  pointerType?: string;
-  pointerId?: number;
-  clientX?: number;
-  clientY?: number;
+// The width of a text: the same for every character of a kind.
+export function fakeWidth(text: string, size: number, weight: number): number {
+  let width = 0;
+  for (const c of text) width += size * (c.codePointAt(0)! < 0x1100 ? 0.5 : 1);
+  return weight >= 700 ? width * 1.06 : width;
 }
 
 export class FakeDocument {
@@ -134,19 +243,37 @@ export class FakeDocument {
   documentElement: El;
   byId = new Map<string, El>();
   listeners = new Map<string, ((event: unknown) => void)[]>();
-  constructor() {
+  // Each call of scrollIntoView, and each focus given.
+  scrolls: { part: string | null; options: unknown }[] = [];
+  focused: { el: El; preventScroll: boolean }[] = [];
+  // How often a text was measured: 0 when nothing was laid out.
+  measured = 0;
+  // What the viewer asks of the window's layout.
+  widthOf: (el: El) => number = () => 0;
+  topOf: (el: El) => number = () => 0;
+  pen = {
+    font: "",
+    measureText: (text: string) => {
+      this.measured++;
+      const m = /^(\d+) ([\d.]+)px "Avenir Next", "Segoe UI", system-ui, sans-serif$/.exec(this.pen.font);
+      if (!m) throw new Error(`font: ${this.pen.font}`);
+      return { width: this.width(text, Number(m[2]), Number(m[1])) };
+    },
+  };
+  constructor(readonly width: typeof fakeWidth = fakeWidth) {
     this.body = new El("body", this);
     this.documentElement = new El("html", this);
+    this.documentElement.appendChild(this.body);
     this.activeElement = this.body;
   }
   getElementById(id: string) {
     return this.byId.get(id) ?? null;
   }
   createElementNS(_ns: string, name: string) {
-    return new El(name, this);
+    return Object.assign(new El(name, this), { made: true });
   }
   createElement(name: string) {
-    return new El(name, this);
+    return this.createElementNS("", name);
   }
   addEventListener(type: string, fn: (event: unknown) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
@@ -155,68 +282,75 @@ export class FakeDocument {
 
 export interface Viewer {
   doc: FakeDocument;
+  app: El;
   location: { hash: string; pathname: string; search: string };
   history: { length: number; replaceState(state: unknown, title: string, url: string): void };
-  plane: El;
-  walk: El;
-  legend: El;
-  frame: Frame;
-  zones: El;
-  // Ctrl or Cmd with the wheel, or the plain wheel, on the frame.
-  wheel(event: Wheel): { prevented: boolean };
-  pointer(type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", event: Pointer): void;
-  // The window changes size: the frame width and the window height.
-  resize(width: number, height: number): void;
-  // The scale, scroll and height of the picture, read from its
-  // width attribute and the frame.
-  view(): { scale: number; left: number; top: number; height: number };
+  storage: Storage;
   block: Block;
+  // The first element for a selector; it must be there.
+  one(selector: string): El;
+  all(selector: string): El[];
+  texts(selector: string): string[];
+  card(part: string): El;
+  click(selector: string): void;
   press(key: string, modifiers?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): void;
   // The fragment changes from outside (address bar, a link): hashchange.
   navigate(hash: string): void;
+  // The window changes size; nothing is drawn until the clock moves.
+  resize(width: number, height: number): void;
+  wait(ms: number): void;
+  // left, top, width and height of each part's button.
+  places(): Record<string, [number, number, number, number]>;
   theme(): { attr: string | null; text: string; button: El };
   // data-theme on <html> after the first script alone, before the viewer ran.
   themeBeforeViewer: string | null;
   // The first script sits before <body>.
   headScriptBeforeBody: boolean;
-  click(which: "prev" | "next"): void;
-  choose(index: number): void;
+  // What is chosen, as the page shows it.
   state(): {
     step: string;
-    rects: string[];
-    lines: string[];
+    active: string[];
+    rings: string[];
+    pressed: string[];
     hash: string;
-    selected: number;
-    focusOnNext: boolean;
-    disabled: [boolean, boolean];
     history: number;
+    // Previous and Next: whether each cannot be used; null with no buttons.
+    disabled: [boolean, boolean] | null;
   };
 }
 
 // A localStorage stand-in: a map, or one that throws on every use.
 export type Storage = Map<string, string> | "throws";
 
+// A number of a style attribute in px.
+export const styleOf = (el: El, name: string): number => {
+  const m = new RegExp(`(?:^|;)${name}:(-?[\\d.]+)(?:px)?(?:;|$)`).exec(el.getAttribute("style") ?? "");
+  if (!m) throw new Error(`no ${name} in ${el.getAttribute("style")}`);
+  return Number(m[1]);
+};
+
 export function openViewer(
   pageFile: string,
   hash = "",
   storage: Storage = new Map(),
-  size: { width: number; height: number } = { width: 800, height: 1000 },
+  size: { width: number; height: number } = { width: 1440, height: 900 },
+  width: typeof fakeWidth = fakeWidth,
 ): Viewer {
   const page = readFileSync(pageFile, "utf8");
   const { block, raw } = readBlock(page);
   const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
   // The early theme script in the head, then the viewer at the end.
   if (scripts.length !== 2) throw new Error(`expected two scripts, found ${scripts.length}`);
-  const doc = new FakeDocument();
-  const frame = new Frame("div", doc);
-  frame.width = size.width;
-  frame.windowHeight = size.height;
-  doc.byId.set("view", frame);
-  for (const id of ["tools", "zones", "plane", "tasks", "walk", "legend", "codeplan-data"]) {
-    const el = new El(id === "plane" ? "svg" : id === "codeplan-data" ? "script" : "div", doc);
+  const doc = new FakeDocument(width);
+  for (const id of ["tools", "app", "codeplan-data"]) {
+    const el = new El(id === "codeplan-data" ? "script" : "div", doc);
+    if (id !== "codeplan-data" && !page.includes(`<div id="${id}"></div>`)) throw new Error(`no ${id}`);
+    el.made = true;
+    el.setAttribute("id", id);
     doc.byId.set(id, el);
+    doc.body.appendChild(el);
   }
-  frame.appendChild(doc.byId.get("plane")!);
+  const app = doc.byId.get("app")!;
   doc.byId.get("codeplan-data")!.textContent = raw;
   const location = { hash, pathname: "/repo/docs/codeplan/codeplan.html", search: "" };
   const history = {
@@ -242,86 +376,158 @@ export function openViewer(
           setItem: (k: string, v: string) => void storage.set(k, String(v)),
           removeItem: (k: string) => void storage.delete(k),
         };
-  const context = { document: doc, window, location, history, localStorage, JSON, String, Number, Object, parseInt };
+  // The clock: what waits, by its number.
+  let now = 0;
+  let last = 0;
+  const waiting = new Map<number, { at: number; fn: () => void }>();
+  const context = {
+    document: doc, window, location, history, localStorage,
+    innerWidth: size.width, innerHeight: size.height, scrollY: 0,
+    scrollTo: (_x: number, y: number) => void (context.scrollY = y),
+    setTimeout: (fn: () => void, ms: number) => (waiting.set(++last, { at: now + ms, fn }), last),
+    clearTimeout: (id: number) => void waiting.delete(id),
+  };
+  const wide = () => context.innerWidth >= 1366;
+  doc.widthOf = (el) => (el.name === "main" ? context.innerWidth - (wide() ? (context.innerWidth >= 1440 ? 368 : 294) : 0) : 0);
+  // The map is under the line of the headline and the summary.
+  doc.topOf = (el) => (el.getAttribute("data-role") === "map" ? 108 : 0);
   // The head script runs alone first; what it leaves is kept for tests.
   runInNewContext(scripts[0]!, context);
   const themeBeforeViewer = doc.documentElement.getAttribute("data-theme");
   const headScriptBeforeBody = page.indexOf(`<script>${scripts[0]}</script>`) < page.indexOf("<body>");
   runInNewContext(scripts[1]!, context);
-  const plane = doc.byId.get("plane")!;
-  const walk = doc.byId.get("walk")!;
-  const find = (name: string) => walk.children.filter((c) => c.name === name);
+  const all = (selector: string) => app.querySelectorAll(selector);
+  const one = (selector: string) => {
+    const el = all(selector)[0];
+    if (!el) throw new Error(`nothing for ${selector}`);
+    return el;
+  };
   return {
-    doc,
-    location,
-    history,
-    plane,
-    walk,
-    legend: doc.byId.get("legend")!,
-    frame,
-    zones: doc.byId.get("zones")!,
-    block,
-    themeBeforeViewer,
-    headScriptBeforeBody,
-    wheel(event) {
-      let prevented = false;
-      const full = { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 0, clientY: 0, ...event };
-      frame.dispatch("wheel", { ...full, preventDefault: () => void (prevented = true) });
-      return { prevented };
-    },
-    pointer(type, event) {
-      frame.dispatch(type, { button: 0, buttons: 1, pointerType: "mouse", pointerId: 1, clientX: 0, clientY: 0, ...event });
-    },
-    resize(width, height) {
-      frame.width = width;
-      frame.windowHeight = height;
-      for (const fn of windowListeners.get("resize") ?? []) fn();
-    },
-    view() {
-      return { scale: Number(plane.getAttribute("width")) / block.layout.width, left: frame.scrollLeft, top: frame.scrollTop, height: frame.clientHeight };
-    },
+    doc, app, location, history, storage, block, themeBeforeViewer, headScriptBeforeBody, all, one,
+    texts: (selector) => all(selector).map((e) => e.textContent),
+    card: (part) => one(`button[data-part="${part}"]`),
+    click: (selector) => one(selector).click(),
     press(key, modifiers = {}) {
       for (const fn of doc.listeners.get("keydown") ?? []) fn({ key, ...modifiers, preventDefault() {} });
     },
+    navigate(to) {
+      location.hash = to;
+      for (const fn of windowListeners.get("hashchange") ?? []) fn();
+    },
+    resize(w, h) {
+      context.innerWidth = w;
+      context.innerHeight = h;
+      for (const fn of windowListeners.get("resize") ?? []) fn();
+    },
+    wait(ms) {
+      now += ms;
+      for (const [id, { at, fn }] of [...waiting]) {
+        if (at > now) continue;
+        waiting.delete(id);
+        fn();
+      }
+    },
+    places: () =>
+      Object.fromEntries(all("[data-part]").map((e) => [e.getAttribute("data-part")!, ["left", "top", "width", "height"].map((k) => styleOf(e, k)) as [number, number, number, number]])),
     theme() {
       const button = doc.byId.get("tools")!.children.find((c) => c.getAttribute("data-role") === "theme")!;
       return { attr: doc.documentElement.getAttribute("data-theme"), text: button.textContent, button };
     },
-    navigate(hash) {
-      location.hash = hash;
-      for (const fn of windowListeners.get("hashchange") ?? []) fn();
-    },
-    click(which) {
-      const [prev, next] = find("button");
-      const button = which === "prev" ? prev! : next!;
-      if (!button.disabled) button.dispatch("click");
-    },
-    choose(index) {
-      const select = find("select")[0]!;
-      select.value = select.children[index]!.value;
-      select.dispatch("change");
-    },
     state() {
-      const select = find("select")[0];
-      const [prev, next] = find("button");
-      const lines = plane.all().filter((e) => e.name === "polyline" && e.hasAttribute("data-active"));
+      const buttons = ["prev", "next"].map((role) => all(`[data-role="${role}"]`)[0]);
       return {
-        step: walk.all().find((e) => e.getAttribute("data-role") === "step")?.textContent ?? "",
-        rects: plane
-          .all()
-          .filter((e) => e.name === "rect" && e.hasAttribute("data-active"))
-          .map((e) => e.getAttribute("data-id")!),
-        lines: lines.map((e) =>
-          e.hasAttribute("data-from")
-            ? `${e.getAttribute("data-from")}->${e.getAttribute("data-to")}`
-            : `${e.getAttribute("data-scenario")}#${e.getAttribute("data-step")}`,
-        ),
+        step: all('[data-role="step"]')[0]?.textContent ?? "",
+        active: all("[data-active]").map((e) => e.getAttribute("data-part")!).sort(),
+        rings: all("[data-ring]").map((e) => `${e.getAttribute("data-ring")} ${e.getAttribute("data-for")}`),
+        pressed: [...new Set(all('[aria-pressed="true"]').map((e) => ["part", "task", "scenario"].flatMap((k) => (e.hasAttribute(`data-${k}`) ? [`${k} ${e.getAttribute(`data-${k}`)}`] : []))[0]!))],
         hash: location.hash,
-        selected: select ? select.children.findIndex((o) => o.value === select.value) : -1,
-        focusOnNext: next !== undefined && doc.activeElement === next,
-        disabled: [prev?.disabled ?? true, next?.disabled ?? true],
         history: history.length,
+        disabled: buttons[0] && buttons[1] ? [buttons[0].disabled, buttons[1].disabled] : null,
       };
     },
   };
+}
+
+// ---- the style sheet of a page: the value that wins for an element, without
+// what it gets from its parents. Rules inside @media are left out.
+export type Rules = { selector: string; name: string; value: string }[];
+export function rulesOf(page: string): Rules {
+  const css = page.slice(page.indexOf("<style>") + 7, page.indexOf("</style>")).replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");
+  return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].flatMap((m) =>
+    m[2]!.split(";").filter((d) => d.includes(":")).map((d) => ({ selector: m[1]!.trim(), name: d.slice(0, d.indexOf(":")).trim(), value: d.slice(d.indexOf(":") + 1).trim() })),
+  );
+}
+export function won(rules: Rules, el: El, name: string): string | undefined {
+  let best: { score: Score; strong: boolean; value: string } | null = null;
+  for (const rule of rules) {
+    if (rule.name !== name) continue;
+    const score = matchScore(el, rule.selector);
+    const strong = rule.value.endsWith("!important");
+    if (!score || (best && (best.strong !== strong ? best.strong : higher(score, best.score) < 0))) continue;
+    best = { score, strong, value: rule.value.replace(/\s*!important$/, "") };
+  }
+  return best?.value;
+}
+// The same, from the nearest element that has a value.
+export function inherited(rules: Rules, el: El | null, name: string): string | undefined {
+  const own = el ? won(rules, el, name) : undefined;
+  return el && (own === undefined || own === "inherit") ? inherited(rules, el.parentNode, name) : own;
+}
+
+// ---- the texts of a part's button, as boxes in it
+
+export interface Shown {
+  what: string;
+  // The task it belongs to; "" for what belongs to the part.
+  by: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const WEIGHTS: Record<string, number> = { name: 700, counts: 500, about: 500, title: 700, word: 600 };
+
+// Every line of text, number and check of a part's button, with the place
+// and the size its style gives it and the width the document measures.
+export function shownIn(card: El): Shown[] {
+  const [w, h] = [styleOf(card, "width"), styleOf(card, "height")];
+  const out: Shown[] = [];
+  for (const el of card.children) {
+    const kind = (el.getAttribute("class") ?? "").split(" ")[0]!;
+    const by = el.getAttribute("data-by") ?? "";
+    if (kind === "steps") continue;
+    if (el.name === "svg") {
+      const size = { w: Number(el.getAttribute("width")), h: Number(el.getAttribute("height")) };
+      const at = kind === "check" ? { x: w - styleOf(el, "right") - size.w, y: h - styleOf(el, "bottom") - size.h } : { x: styleOf(el, "left"), y: styleOf(el, "top") };
+      out.push({ what: kind, by, ...at, ...size });
+      continue;
+    }
+    let y = styleOf(el, "top");
+    const size = kind === "word" ? 11 : styleOf(el, "font-size");
+    const high = kind === "word" ? 14 : styleOf(el, "line-height") * size;
+    const lines = el.children.filter((c) => c.name !== "#text");
+    for (const line of lines.length > 0 ? lines : [el]) {
+      const own = line.name === "i" ? styleOf(line, "font-size") : line.name === "small" ? 11 : size;
+      const weight = line.name === "i" ? 500 : line.name === "small" ? 600 : WEIGHTS[kind]!;
+      const tall = line.name === "i" ? own * styleOf(line, "line-height") : line.name === "small" ? 14 : high;
+      out.push({ what: `${kind} ${line.textContent}`, by, x: styleOf(el, "left"), y, w: card.doc.width(line.textContent, own, weight), h: tall });
+      y += tall;
+    }
+  }
+  return out;
+}
+
+// What is out of the button and what is over something else, as sentences.
+// slack: line boxes are higher than their letters, so two may share this much.
+export function clashes(card: El, slack = 1.5): string[] {
+  const [w, h] = [styleOf(card, "width"), styleOf(card, "height")];
+  const all = shownIn(card);
+  const out: string[] = [];
+  all.forEach((a, i) => {
+    if (a.x < 0 || a.y < 0 || a.x + a.w > w + 0.1 || a.y + a.h > h + slack) out.push(`${a.what} is out of the box`);
+    for (const b of all.slice(i + 1)) {
+      if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > slack) out.push(`${a.what} is over ${b.what}`);
+    }
+  });
+  return out;
 }

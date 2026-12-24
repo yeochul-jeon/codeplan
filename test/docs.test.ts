@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { COMMANDS, OPTIONS, run } from "../src/cli.js";
 import { KEYS } from "../src/config.js";
-import { THEMES, ZONES } from "../src/page.js";
+import { PAGE_COLOURS, THEMES } from "../src/page.js";
 import { diagnosePlan, KNOWN, preparePlan, SEVERITY } from "../src/validate.js";
 import { lines, makeRepo, tempDir, writeTree } from "./helpers.js";
 
@@ -56,7 +56,7 @@ describe("names in the code and in the docs", () => {
     expect(sorted(firstColumn(doc("plan-file.md"), "## Fields"))).toEqual(sorted(Object.values(KNOWN).flat()));
   });
   test("theme tokens", () => {
-    const tokens = [...Object.keys(THEMES.light), ...Object.keys(ZONES.light)];
+    const tokens = [...Object.keys(THEMES.light), ...Object.keys(PAGE_COLOURS.light)];
     expect(sorted(firstColumn(doc("page.md"), "## Themes"))).toEqual(sorted(tokens));
     const all = DOCS.flatMap((f) => [...read(f).matchAll(/--cp-[a-z0-9-]+/g)].map((m) => m[0]));
     for (const token of all) expect(tokens).toContain(token);

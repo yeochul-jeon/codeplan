@@ -2,10 +2,9 @@ import { linkSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileS
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { check, run } from "../src/cli.js";
-import { layOut, partSize, type PartInput } from "../src/layout.js";
 import { FRAME, pageHtml } from "../src/page.js";
 import { lines, makeRepo, type Tree } from "./helpers.js";
-import { agePlace, expectedLines, expectLayout, placeState, readBlock, type Block } from "./page-helpers.js";
+import { agePlace, expectPage, placeState, readBlock } from "./page-helpers.js";
 
 const PLAN = JSON.stringify({
   format: 1,
@@ -149,7 +148,6 @@ describe("update and check details", () => {
   });
 });
 
-// Seeded layouts over many shapes of input.
 function random(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -160,74 +158,6 @@ function random(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-describe("layout on generated inputs", () => {
-  test.each(Array.from({ length: 60 }, (_, i) => i + 1))("seed %i", (seed) => {
-    const r = random(seed);
-    const pick = <T>(items: T[]): T => items[Math.floor(r() * items.length)]!;
-    const zones = ["", "core", "front", "결제", "a-very-long-zone-name-that-goes-past-the-title-cap", "z"];
-    const names = ["", "A", "Order history and refund processing service", "결제와 환불", "\u{1f600}x", "Module 00"];
-    const inputs: PartInput[] = Array.from({ length: Math.floor(r() * 40) }, (_, i) => {
-      const kind = r();
-      const lineCount = kind < 0.15 ? 0 : kind < 0.3 ? Math.floor(r() * 30) : kind < 0.9 ? Math.floor(r() * 3000) : Math.floor(r() * 2_000_000);
-      return {
-        id: `p${i}`,
-        name: pick(names),
-        zone: r() < 0.2 ? undefined : pick(zones),
-        lines: lineCount,
-        files: Math.floor(r() * 300),
-      };
-    });
-    // Externals, uses and scenarios drawn from the same seed.
-    const externals = Array.from({ length: Math.floor(r() * 7) }, (_, i) => ({ id: `x${i}`, name: pick(["", "DB", "결제 기록 저장소", "Vendor settlement and payout gateway API"]) }));
-    const ids = [...inputs.map((p) => p.id), ...externals.map((x) => x.id)];
-    const uses = inputs.map(() => (ids.length > 0 ? Array.from({ length: Math.floor(r() * 4) }, () => ({ to: pick(ids) })) : []));
-    const scenarios = ids.length > 0
-      ? Array.from({ length: Math.floor(r() * 3) }, (_, s) => ({ id: `s${s}`, steps: Array.from({ length: Math.floor(r() * 6) }, () => ({ at: pick(ids) })) }))
-      : [];
-    const plan = {
-      parts: inputs.map((p, i) => ({ id: p.id, name: p.name, ...(p.zone === undefined ? {} : { zone: p.zone }), uses: uses[i] })),
-      externals,
-      scenarios,
-    };
-    const lines = expectedLines(plan as unknown as Block["plan"]);
-    const stepsOf = (id: string) => scenarios.find((s) => s.id === id)!.steps;
-    const relations = {
-      edges: lines.edges.map(([from, to]) => ({ from, to })),
-      connectors: lines.connectors.map(([scenario, step]) => ({
-        scenario, step, from: stepsOf(scenario)[step - 1]!.at, to: stepsOf(scenario)[step]!.at,
-      })),
-    };
-    const layout = layOut(inputs, externals, relations);
-    const block = {
-      plan,
-      measure: { parts: inputs.map((p) => ({ id: p.id, files: p.files, lines: p.lines })) },
-      layout,
-    } as unknown as Block;
-    expectLayout(block);
-    expect(layOut(inputs, externals, relations)).toEqual(layout);
-    // Part sizes do not depend on externals, uses or scenarios, and without
-    // lines neither do the places of parts and zones.
-    const bare = layOut(inputs);
-    const sizes = (l: typeof layout) => l.parts.map((p) => [p.id, p.w, p.h, p.label.w, p.label.h]);
-    expect(sizes(bare)).toEqual(sizes(layout));
-    const noLines = layOut(inputs, externals);
-    expect([noLines.parts, noLines.zones]).toEqual([bare.parts, bare.zones]);
-  });
-
-  test("part sizes right above the label box and for very large counts", () => {
-    for (const a of [61, 75, 112, 240]) {
-      const edge = Math.floor((a * 56) ** 2 / 160000);
-      for (const n of [0, 1, edge, edge + 1, edge + 2, 10 ** 6, 10 ** 8]) {
-        const { w, h } = partSize(a, n);
-        expect(w >= a && h >= 56).toBe(true);
-        expect((w * h) ** 2 >= 160000 * n).toBe(true);
-        expect((w * h) ** 2 <= 250000 * n || w * h <= a * 56).toBe(true);
-        expect(Math.max(w, h) / Math.min(w, h) <= Math.max(3, a / 56)).toBe(true);
-      }
-    }
-  });
-});
 
 describe("update time", () => {
   test("200 parts, 20 externals, 500 edges and a 200-step scenario update within 10 seconds", () => {
@@ -257,9 +187,7 @@ describe("update time", () => {
     expect(out.code, out.stderr).toBe(0);
     console.log(`update with 200 parts, 20 externals, 500 edges, 200 steps: ${seconds.toFixed(2)} s`);
     expect(seconds).toBeLessThan(10);
-    const { block } = readBlock(readFileSync(join(repo, PAGE), "utf8"));
-    expect(block.layout.edges).toHaveLength(500);
-    expectLayout(block);
+    expect(expectPage(repo, PAGE).plan.parts.flatMap((p) => p.uses)).toHaveLength(500);
   }, 60_000);
 
   test("one part using 299 others, and no lines at all", () => {
@@ -273,15 +201,13 @@ describe("update time", () => {
     let started = performance.now();
     expect(run(["update"], repo).code).toBe(0);
     const fan = (performance.now() - started) / 1000;
-    const fanned = readBlock(readFileSync(join(repo, PAGE), "utf8")).block;
-    expect(fanned.layout.edges).toHaveLength(299);
-    expectLayout(fanned);
+    expect(expectPage(repo, PAGE).plan.parts[0]!.uses).toHaveLength(299);
     writeFileSync(join(repo, "docs/codeplan/plan.json"), JSON.stringify({ format: 1, name: "flat", about: "", parts }));
     started = performance.now();
     expect(run(["update"], repo).code).toBe(0);
     const flat = (performance.now() - started) / 1000;
     console.log(`update with 300 parts: one part using 299 others ${fan.toFixed(2)} s, no lines ${flat.toFixed(2)} s`);
     expect(fan).toBeLessThan(10);
-    expectLayout(readBlock(readFileSync(join(repo, PAGE), "utf8")).block);
+    expectPage(repo, PAGE);
   }, 60_000);
 });
