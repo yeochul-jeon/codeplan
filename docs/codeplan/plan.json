@@ -122,9 +122,9 @@
       "id": "page",
       "name": "Page",
       "zone": "src",
-      "about": "Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.",
+      "about": "Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. With a progress file the page has the board as a second view. It gets its inputs from {cli} and reads no file.",
       "start": "src/page.ts",
-      "paths": ["src/map.ts", "src/map-text.d.ts", "src/mapdata.ts", "src/page.ts", "src/viewer.ts"],
+      "paths": ["src/board.ts", "src/map.ts", "src/map-text.d.ts", "src/mapdata.ts", "src/page.ts", "src/viewer.ts"],
       "uses": [
         {
           "to": "counting",
