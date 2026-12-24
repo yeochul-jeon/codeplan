@@ -155,7 +155,7 @@ the next Esc ends it.
   what uses it, and its tasks. On the map, a solid ring is around each part
   it uses and a dashed one around each part that uses it. Where both are
   true the ring is solid. The headings of the two lists say which ring is
-  theirs. A use of itself is left out, and a repeated use is
+  theirs, when the map has one. A use of itself is left out, and a repeated use is
   shown once.
 - A task: the pane has its status, `<n> of <m> files` for the paths in
   `makes`, the files that are not there yet, and its parts.
