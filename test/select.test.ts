@@ -1,8 +1,9 @@
 // Choosing a part, a task or a scenario: which boxes keep their colour, the
 // rings, the info pane, the fragment, the focus and the scrolling.
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { pageOfData, type Made, type MadePart } from "./plans.js";
-import { openViewer, type Viewer } from "./viewer-dom.js";
+import { openViewer, rulesOf, won, type Viewer } from "./viewer-dom.js";
 
 const part = (id: string, more: Partial<MadePart> = {}): MadePart => ({ id, name: id.toUpperCase(), lines: 500, files: 3, zone: "core", ...more });
 // a uses b, c and the external; b uses a; d uses a. e stands alone.
@@ -138,7 +139,12 @@ describe("the info pane", () => {
   test("in a narrow window the height of the pane is kept free at the end of the page", () => {
     const v = open("#part=a", { width: 700, height: 900 });
     const free = () => [v.app.style.paddingBottom, v.doc.documentElement.style.scrollPaddingBottom];
-    expect(free()).toEqual(["200px", "200px"]);
+    expect(free()).toEqual(["min(46vh, 343px)", "min(46vh, 343px)"]);
+    // A list that opens makes the pane higher.
+    v.doc.contentHeight = 900;
+    v.app.dispatch("toggle");
+    expect(free()).toEqual(["min(46vh, 903px)", "min(46vh, 903px)"]);
+    expect(won(rulesOf(readFileSync(pageOfData(MADE), "utf8")), v.one(".info"), "max-height")).toBe("46vh");
     v.press("Escape");
     expect(free()).toEqual(["", ""]);
     expect(open("#part=a").app.style.paddingBottom).toBe("");

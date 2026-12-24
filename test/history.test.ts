@@ -107,7 +107,7 @@ function parse(html: string, doc: FakeDocument): El {
   expect(open).toEqual([root]);
   return root;
 }
-const textOf = (el: El): string => el.textContent + el.children.map(textOf).join("");
+const textOf = (el: El): string => el.textContent + el.childNodes.map(textOf).join("");
 
 interface Opened {
   root: El;

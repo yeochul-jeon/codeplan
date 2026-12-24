@@ -14,9 +14,10 @@
 //     the one that has the focus of the keyboard, gets data-hot while nothing
 //     is chosen: the rows of the open tasks of a part, the boxes of a task.
 //   - The numbers of the steps stand at a corner of a box, partly out of it.
-//     Of twelve places stamps takes the one that covers the least height of
-//     texts, of other boxes and their steps before its own. It counts every number as the
-//     largest, so they stay where they are from step to step.
+//     A row of them is no wider than the box; there can be more rows. Of
+//     twelve places stamps takes the one that covers the least height of
+//     texts, of other boxes and their steps before its own. It counts every
+//     number as the largest, so they stay where they are from step to step.
 //   - kept runs a change that may remove the element with the focus and gives
 //     the focus to the element that stands for the same thing, or to the
 //     other step button when that one can no longer be used.
@@ -28,7 +29,12 @@
 //     event. In a narrow window a change of the height alone draws nothing:
 //     a phone does that when its address bar goes away.
 //   - The place of the info pane at the foot of a narrow window is kept free
-//     at the end of the page and when the page scrolls to a step.
+//     at the end of the page and when the page scrolls to a step. The pane is
+//     as high as its content, and at most 46vh as in the style, so the place
+//     follows a change of the window's height with nothing drawn.
+//   - apart puts a space between elements, and rows between lines where the
+//     text has one: a copy of the page and what a screen reader says need it,
+//     and the layout does not show it.
 import MAP_TOOLS from "./map.js?text";
 
 export const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
@@ -153,7 +159,13 @@ ${themeButton}
   const px = (n) => +n.toFixed(1) + "px";
   const put = (x, y, more = "") => "left:" + px(x) + ";top:" + px(y) + ";" + more;
   const letters = (size, high) => "font-size:" + px(size) + ";line-height:" + high;
-  const rows = (lines) => lines.map((line) => el("span", null, line));
+  const apart = (...items) => items.flat(9).filter((x) => x).flatMap((x, i) => (i ? [" ", x] : [x]));
+  const rows = (lines, text) => lines.map((line) => {
+    text = text.slice(line.length);
+    const space = /^\\s/.test(text);
+    text = text.trimStart();
+    return [el("span", null, line), space && " "];
+  });
   const word = (t) => (t.doing ? "now" : "next");
   const box = (name, x, y, w, h, round, more) => el("rect", { class: name, x: +x.toFixed(1), y: +y.toFixed(1), width: +Math.max(0, w).toFixed(1), height: +Math.max(0, h).toFixed(1), rx: round, ...more });
 
@@ -213,9 +225,9 @@ ${themeButton}
       "data-part": p.id, "data-state": p.state || null, "data-planned": p.planned ? "true" : null,
       "aria-label": said.filter((s) => s).join(". "), style: put(x, y, "width:" + w + "px;height:" + h + "px"),
     },
-    el("span", { class: "name", style: put(f.name.x, f.name.y, letters(f.name.size, 1.14)) }, f.start && el("i", { style: letters(f.startSize, 1.2) }, f.start), rows(f.name.lines)),
+    apart(el("span", { class: "name", style: put(f.name.x, f.name.y, letters(f.name.size, 1.14)) }, f.start && el("i", { style: letters(f.startSize, 1.2) }, f.start), rows(f.name.lines, p.name.slice(f.start.length))),
     f.counts && el("span", { class: "counts", style: put(f.counts.x, f.counts.y, letters(f.counts.size, 1.2)) }, f.counts.lines),
-    f.about && el("span", { class: "about", style: put(f.about.x, f.about.y, letters(f.about.size, 1.32)) }, rows(f.about.lines)),
+    f.about && el("span", { class: "about", style: put(f.about.x, f.about.y, letters(f.about.size, 1.32)) }, rows(f.about.lines, p.sentences.join(" "))),
     f.cells.map((c, i) => {
       const t = p.open[i];
       const title = f.titles[i];
@@ -223,11 +235,11 @@ ${themeButton}
       return [
         f.words && el("span", { class: "word " + word(t), ...mine, style: put(c.numberX, c.numberY - 15) }, word(t)),
         digits(t, f.numberHeight, { ...mine, "data-number": t.number, "data-for": t.id, style: put(c.numberX, c.numberY) }),
-        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && el("small", null, word(t)), rows(title.lines)),
+        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && [el("small", null, word(t)), " "], rows(title.lines, t.name)),
       ];
     }),
     p.state === "done" && el("svg", { class: "check", "data-role": "check", width: +(check * 1.25).toFixed(1), height: +check.toFixed(1), viewBox: "0 0 25 20", style: "right:" + f.pad + "px;bottom:" + f.pad + "px", "aria-hidden": "true" }, el("path", { d: "M3 11l6 6L22 3" })),
-    el("span", "steps"));
+    el("span", "steps")));
   }
 
   function zoneName(z, r, head) {
@@ -236,23 +248,23 @@ ${themeButton}
     const width = (size) => textWidth(z.name, size, 600) + z.name.length * size * 0.13 + 16 + textWidth(lines, 12, 500);
     let size = head * 0.62;
     while (size > 11 && width(size) > room) size = Math.max(11, size - 0.5);
-    return el("div", { class: "zone-name", title: width(size) > room + 16 ? z.name : null, style: put(r.x + 10, r.y + (head - size) / 2 + 1, "font-size:" + px(size) + ";max-width:" + room + "px") }, el("span", null, z.name), el("small", null, lines));
+    return el("div", { class: "zone-name", title: width(size) > room + 16 ? z.name : null, style: put(r.x + 10, r.y + (head - size) / 2 + 1, "font-size:" + px(size) + ";max-width:" + room + "px") }, apart(el("span", null, z.name), el("small", null, lines)));
   }
 
   const taskRow = (t) =>
     el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
-      t.number && badge(t, 46, 32, 22), el("span", null, el("b", null, t.name), t.number && el("small", null, where(t))));
+      t.number && badge(t, 46, 32, 22), el("span", null, apart(el("b", null, t.name), t.number && el("small", null, where(t)))));
 
   function heads(doing, h) {
     const wide = Math.round(h.badge * 1.3);
-    return el("div", h.stacked ? "heads stacked" : "heads",
+    return el("div", h.stacked ? "heads stacked" : "heads", apart(
       doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
-      el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, h.items.map(({ name, where: at, cut }, i) => {
+      el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, apart(h.items.map(({ name, where: at, cut }, i) => {
         const t = doing[i];
         return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
           badge(t, wide, h.badge, Math.round(h.badge * 0.7)),
-          el("span", null, el("b", { style: letters(h.size, 1.15) }, rows(name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at))));
-      })));
+          el("span", null, apart(el("b", { style: letters(h.size, 1.15) }, rows(name, t.name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at, (doing.length === 1 && t.marks.length ? "in " : "") + where(t))))));
+      })))));
   }
 
   const sample = (state) =>
@@ -296,20 +308,21 @@ ${themeButton}
 
     const about = fill(plan.about).trim();
     const goal = sentences(about)[0] || "";
-    const top = el("div", "top", el("h1", null, title), el("p", { class: "goal", title: goal }, goal), tools);
+    const first = el("p", { class: "goal", title: goal }, goal);
+    const top = el("div", "top", apart(el("h1", { title }, title), first, tools));
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
     const beside = doing.length > 0 && !narrow;
     const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" }, !beside && top);
 
     const held = parts.filter((p) => p.state !== "outside").length;
-    const summary = el("div", { class: "summary", "data-role": "summary" }, plain
+    const summary = el("div", { class: "summary", "data-role": "summary" }, apart(plain
       ? [[parts.length, "part"], [zones.length, "zone"], [data.measure.lines, "line"], [data.measure.files, "file"]].map(([n, one]) => el("span", null, counted(n, one)))
       : [
-        el("span", "tasks", doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task"))),
+        el("span", "tasks", apart(doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task")))),
         el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
-        el("span", "states", ["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))),
-      ]);
+        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s))))),
+      ]));
 
     const away = tasks.filter((t) => t.number && !t.marks.length);
     const few = away.slice(0, narrow ? 8 : 4);
@@ -318,42 +331,46 @@ ${themeButton}
       !plain && el("span", null, count(data.measure.lines, "line") + ", " + count(data.measure.files, "file")),
       orphans > 0 && el("span", null, count(orphans, "orphan file") + ": no part owns " + (orphans === 1 ? "it" : "them")),
       data.unwatched > 0 && el("span", null, count(data.unwatched, "unwatched file") + ": code outside the watch set"),
-      few.length > 0 && el("span", "away", "Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more"),
+      few.length > 0 && el("span", "away", apart("Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more")),
     ].filter((x) => x);
 
     const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
-    const main = el("main", null, slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, counts));
+    const main = el("main", null, apart(slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, apart(counts))));
     const aside = el("aside");
     app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
-    app.replaceChildren(main, aside);
+    app.replaceChildren(...apart(main, aside));
     const W = main.clientWidth - (narrow ? 32 : 34);
 
     let rest = [];
     if (doing.length) {
       const h = headline(doing.map((t) => ({ name: t.name, where: (doing.length === 1 && t.marks.length ? "in " : "") + where(t) })), W, room);
-      slot.prepend(heads(doing, h));
+      slot.prepend(heads(doing, h), " ");
       rest = doing.slice(h.items.length);
+      if (narrow) {
+        const used = first.getBoundingClientRect().top - top.getBoundingClientRect().top;
+        first.setAttribute("style", "-webkit-line-clamp:" + Math.max(1, Math.min(2, Math.floor((72 - used) / 18.9))));
+      }
     }
     const heading = (text) => el("h3", null, text);
     const more = about !== goal && el("p", "about-plan", about);
-    aside.append(...[
+    aside.append(...apart(
       beside && top, el("div", { class: "pane", "aria-live": "polite" }),
       !plain && [
         rest.length > 0 && [heading(rest.length + " more doing"), rest.map(taskRow)],
         !doing.length && heading("0 doing"),
         heading(todo.length + " to do"), todo.map(taskRow),
-        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, el("summary", null, done.length + " done"), done.map(taskRow)),
+        el("details", { "data-list": "done", open: open.has("done") ? "" : null }, apart(el("summary", null, done.length + " done"), done.map(taskRow))),
       ],
       plain && [
         more,
-        zones.length > 0 && [heading("Structure"), zones.map((z, i) => el("div", { class: "structure", "data-colour": (i % 4) + 1 }, el("i"), el("span", null, el("b", null, z.name), ", " + count(z.parts.length, "part")), el("span", null, count(z.lines, "line"))))],
+        zones.length > 0 && [heading("Structure"), zones.map((z, i) => el("div", { class: "structure", "data-colour": (i % 4) + 1 }, el("i"), apart(el("span", null, el("b", null, z.name), ", " + count(z.parts.length, "part")), el("span", null, count(z.lines, "line")))))],
       ],
       scenarios.length > 0 && [heading(count(scenarios.length, "scenario")), scenarios.map((s) => [
         el("button", { type: "button", class: "scenario", "data-scenario": s.id }, s.name),
-        plain && el("ol", "told", s.steps.map((x, i) => el("li", null, el("span", "stamp", i + 1), el("span", null, el("b", null, names[x.at]), " " + fill(x.does))))),
+        plain && el("ol", "told", apart(s.steps.map((x, i) => el("li", null, apart(el("span", "stamp", i + 1), el("span", null, el("b", null, names[x.at]), " " + fill(x.does))))))),
       ])],
       !plain && more && [heading("About"), more],
-    ].flat(9).filter((x) => x));
+    ));
 
     if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
     else {
@@ -373,8 +390,7 @@ ${themeButton}
         el("svg", { width: W, height: places.H, "aria-hidden": "true" },
           plates.map(({ z, r }, i) => box("zone", r.x, r.y, r.w, r.h, 6, { "data-zone": z.name, "data-colour": plain ? (i % 4) + 1 : null })),
           faces(), el("g", "rings")),
-        ...plates.map(({ z, r }) => zoneName(z, r, head)),
-        ...data.zones.flatMap((z) => z.parts.map((id) => card(part[id]))));
+        ...apart(plates.map(({ z, r }) => zoneName(z, r, head)), data.zones.map((z) => z.parts.map((id) => card(part[id])))));
     }
     show(open);
     [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
@@ -389,9 +405,9 @@ ${themeButton}
     const link = (id) => (part[id] ? button({ class: "link", "data-go": id }, names[id]) : [names[id] + " ", outside()]);
     const list = (key, head, items) => {
       if (!items.length) return null;
-      const lines = el("ul", null, items.map((x) => el("li", null, x)));
+      const lines = el("ul", null, apart(items.map((x) => el("li", null, x))));
       const top = heading(head, key);
-      return items.length > 6 && key ? el("details", { "data-list": key, open: open && open.has(key) ? "" : null }, el("summary", null, top), lines) : [top, lines];
+      return items.length > 6 && key ? el("details", { "data-list": key, open: open && open.has(key) ? "" : null }, apart(el("summary", null, top), lines)) : [top, lines];
     };
     const heading = (text, key) => el("h4", key && key !== "missing" ? key : null, text);
     let head = thing.name;
@@ -417,15 +433,15 @@ ${themeButton}
       const now = steps[chosen.step - 1];
       const off = (yes) => (yes ? "" : null);
       body = !now ? el("p", null, "This scenario has no steps") : [
-        el("div", "walk",
+        el("div", "walk", apart(
           button({ "data-role": "prev", title: "Previous step (Left arrow key)", disabled: off(chosen.step === 1) }, "Previous"),
-          button({ "data-role": "next", title: "Next step (Right arrow key). Esc ends the walk-through.", disabled: off(chosen.step === steps.length) }, "Next")),
+          button({ "data-role": "next", title: "Next step (Right arrow key). Esc ends the walk-through.", disabled: off(chosen.step === steps.length) }, "Next"))),
         el("p", { class: "step", "data-role": "step" }, el("b", null, chosen.step + "/" + steps.length + " " + names[now.at] + ":"), " " + fill(now.does)),
         !part[now.at] && el("p", null, outside()),
-        el("ol", null, steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))),
+        el("ol", null, apart(steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, apart(el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))))),
       ];
     }
-    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, el("div", "head", el("h2", null, head), button({ "data-role": "close" }, "Close")), body);
+    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
   }
 
   const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
@@ -443,21 +459,37 @@ ${themeButton}
     for (const card of cards) {
       const row = card.querySelector(".steps");
       const mine = ids.flatMap((id, i) => (id === card.getAttribute("data-part") ? [i + 1] : []));
-      row.replaceChildren(...mine.map((k) => el("span", { class: "stamp", "data-at": k, "aria-current": k === chosen.step ? "step" : null }, k)));
-      if (!mine.length) continue;
       const box = card.getBoundingClientRect();
-      const wide = mine.reduce((s, k) => s + 3 + Math.max(26, textWidth(String(k), 15, 700) + 10), -3);
-      const low = box.height - 11;
-      const cost = ([side, out, y]) => {
-        const x = box.left + (side === "left" ? out : box.width - out - wide);
-        const deep = (r) => (x < r.right && x + wide > r.left ? Math.max(0, Math.min(r.bottom - box.top - y, y + 24 - r.top + box.top)) : 0);
-        return texts.reduce((s, { e, r }) => s + deep(r) * (e.parentNode === card ? 1 : 1000), 0);
+      const lines = [];
+      let used = Infinity;
+      let wide = 0;
+      for (const k of mine) {
+        const more = 3 + Math.max(26, textWidth(String(k), 15, 700) + 10);
+        if (used + more > box.width) {
+          lines.push([]);
+          used = -3;
+        }
+        lines[lines.length - 1].push(k);
+        used += more;
+        wide = Math.max(wide, used);
+      }
+      row.replaceChildren(...apart(lines.map((line) => el("span", null, apart(line.map((k) => el("span", { class: "stamp", "data-at": k, "aria-current": k === chosen.step ? "step" : null }, k)))))));
+      if (!mine.length) continue;
+      const tall = lines.length * 27 - 3;
+      const spot = ({ side, out, y }) => {
+        const left = box.left + (side === "left" ? out : box.width - out - wide);
+        return { left, right: left + wide, top: box.top + y, bottom: box.top + y + tall };
       };
-      const places = [["right", 6, low + 4], ["right", 6, low], ["right", -9, low + 4], ["right", -9, low], ["right", 6, -13], ["right", -9, -13], ["left", 6, low + 4], ["left", 6, low], ["left", -9, low + 4], ["left", -9, low], ["left", 6, -13], ["left", -9, -13]];
-      const [side, out, y] = places.map((place) => ({ place, cost: cost(place) })).sort((a, b) => a.cost - b.cost)[0].place;
-      row.setAttribute("style", side + ":" + out + "px;top:" + px(y));
-      const x = box.left + (side === "left" ? out : box.width - out - wide);
-      texts.push({ e: row, r: { left: x, right: x + wide, top: box.top + y, bottom: box.top + y + 24 } });
+      const cost = (place) => {
+        const a = spot(place);
+        const deep = (b) => (a.left < b.right && a.right > b.left ? Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0);
+        return texts.reduce((sum, { e, r }) => sum + deep(r) * (e.parentNode === card ? 1 : 1000), 0);
+      };
+      const low = box.height + 13 - tall;
+      const { side, out, y } = ["right", "left"].flatMap((side) => [[6, low + 4], [6, low], [-9, low + 4], [-9, low], [6, -13], [-9, -13]].map(([out, y]) => ({ side, out, y })))
+        .map((place) => ({ place, cost: cost(place) })).sort((a, b) => a.cost - b.cost)[0].place;
+      row.setAttribute("style", side + ":" + out + "px;top:" + px(y) + ";justify-items:" + (side === "left" ? "start" : "end"));
+      texts.push({ e: row, r: spot({ side, out, y }) });
     }
   }
 
@@ -494,7 +526,11 @@ ${themeButton}
     if (kind === "task" && thing.status === "done") app.querySelector('[data-list="done"]').setAttribute("open", "");
     const pane = app.querySelector(".pane");
     pane.replaceChildren(...(kind ? [info(open)] : []));
-    const low = innerWidth < 1366 && kind ? pane.firstChild.offsetHeight + "px" : "";
+    keepFree();
+  }
+  function keepFree() {
+    const pane = app.querySelector(".info");
+    const low = innerWidth < 1366 && pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
     app.style.paddingBottom = low;
     page.style.scrollPaddingBottom = low;
   }
@@ -542,6 +578,7 @@ ${themeButton}
     if (said("role") === "next") step(1);
     if (said("role") === "close") end();
   });
+  app.addEventListener("toggle", keepFree, true);
   app.addEventListener("pointerover", (event) => hot(event.target));
   app.addEventListener("pointerleave", () => hot());
   app.addEventListener("focusin", (event) => hot(event.target.matches(":focus-visible") ? event.target : null));

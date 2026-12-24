@@ -142,7 +142,8 @@ aside .top { margin-bottom: 16px; }
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
-.slot .goal { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.slot :is(h1, .goal) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.slot h1 { -webkit-line-clamp: 2; }
 .narrow .slot .top { height: 100%; align-content: center; }
 .narrow .slot h1 { font-size: 30px; }
 .narrow .slot .goal { font-size: 19px; }
@@ -165,7 +166,7 @@ aside .top { margin-bottom: 16px; }
 .summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 7px 0 9px; white-space: nowrap; }
 .summary b { font-size: 19px; font-variant-numeric: tabular-nums; }
 .tasked .summary { flex-wrap: nowrap; height: 24px; margin: 3px 0 4px; line-height: 24px; }
-.tasks { font-size: 16px; margin-right: 18px; }
+.tasks { display: flex; align-items: baseline; font-size: 16px; margin-right: 18px; }
 .tasks b { font-size: 22px; }
 .tasks > * { margin-right: 9px; }
 .tasks i { font-size: 14px; color: var(--cp-dim); }
@@ -220,7 +221,8 @@ ${[1, 2, 3, 4].map((c) => taskRules(`[data-colour="${c}"]`, String(c))).join("")
 .title { font-weight: 700; }
 .check { fill: none; stroke: var(--cp-dim); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .sample .check { stroke-width: 2.2; }
-.steps { display: flex; gap: 3px; align-items: center; }
+.steps { display: grid; gap: 3px; }
+.steps > span { display: flex; gap: 3px; align-items: center; height: 24px; }
 .stamp { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--cp-panel); color: var(--cp-ink); box-shadow: inset 0 0 0 1.5px var(--cp-ink); font-size: 13px; font-weight: 700; }
 [aria-current] .stamp, .stamp[aria-current] { background: var(--cp-ink); color: var(--cp-panel); }
 .card .stamp[aria-current] { min-width: 26px; height: 24px; border-radius: 12px; font-size: 15px; }

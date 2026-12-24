@@ -108,7 +108,7 @@ describe("walking through a scenario", () => {
     const w = openViewer(page());
     w.click('[data-scenario="empty"]');
     expect(w.state()).toMatchObject({ step: "", active: [], rings: [], hash: "#scenario=empty", pressed: ["scenario empty"], disabled: null, history: 1 });
-    expect(w.one('[data-role="info"]').textContent).toBe("빈 것CloseThis scenario has no steps");
+    expect(w.one('[data-role="info"]').textContent).toBe("빈 것 Close This scenario has no steps");
   });
 
   test.each([

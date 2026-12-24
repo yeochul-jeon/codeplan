@@ -454,7 +454,7 @@ describe("the lists of tasks", () => {
     expect(v.app.textContent).not.toContain("src/refund/give.ts");
     click("refund-flow");
     expect(v.state()).toMatchObject({ active: ["refund", "shop"], rings: ["task shop", "task refund"], pressed: ["task refund-flow"], hash: "#task=refund-flow", history: 1 });
-    expect(v.app.textContent).toContain("1 file not there yetsrc/refund/give.ts");
+    expect(v.app.textContent).toContain("1 file not there yet src/refund/give.ts");
 
     click("refund-flow");
     expect(v.state()).toMatchObject({ active: [], rings: [], pressed: [], hash: "" });

@@ -254,6 +254,25 @@ describe("the time a layout takes", () => {
   });
 });
 
+describe("the cells of a box with two or more tasks", () => {
+  const boxOf = (w: number, h: number, doing: boolean[], least = 21) =>
+    mapTools(fakeWidth).face({ id: "a", name: "Order validation", lines: 9, planned: false, tasks: doing.length }, "", w, h, doing.map((d, i) => ({ number: i + 9, doing: d, name: "Write it" })), false, least, { counts: ["9 lines"], sentences: [] });
+
+  test("they say now and next when the tasks differ and a cell has 34 pixels", () => {
+    expect([[102, [true, false, false]], [101, [true, false, false]], [68, [true, false]], [67, [true, false]], [200, [true, true]], [200, [false, false]]].map(([w, doing]) => boxOf(w as number, 120, doing as boolean[]).words)).toEqual([true, false, true, false, false, false]);
+  });
+
+  test("they go in more rows when one row has numbers under the lower limit", () => {
+    const four = [true, false, false, false];
+    const seen = (least: number) => {
+      const { cells, numberHeight } = boxOf(100, 110, four, least);
+      return { rows: new Set(cells.map((c) => c.y)).size, enough: numberHeight >= least };
+    };
+    expect([seen(18), seen(21)]).toEqual([{ rows: 1, enough: true }, { rows: 2, enough: true }]);
+    for (const c of boxOf(100, 110, four).cells) expect(c.x >= 0 && c.x + c.w <= 100 && c.y + c.h <= 110).toBe(true);
+  });
+});
+
 // The page holds the function as text. It must run where only the language is
 // there.
 test("the text in the page gives the same places on its own", () => {

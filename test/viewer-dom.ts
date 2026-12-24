@@ -84,7 +84,8 @@ export function matchScore(el: El, selector: string): Score | null {
 
 export class El {
   attrs = new Map<string, string>();
-  children: El[] = [];
+  // Elements and texts; children has the elements alone, as in a browser.
+  childNodes: El[] = [];
   parentNode: El | null = null;
   own = "";
   type = "";
@@ -96,6 +97,9 @@ export class El {
     readonly name: string,
     readonly doc: FakeDocument,
   ) {}
+  get children() {
+    return this.childNodes.filter((c) => c.name !== "#text");
+  }
   get tagName() {
     return this.name.toUpperCase();
   }
@@ -103,7 +107,7 @@ export class El {
   // that a test made by hand has only its own.
   made = false;
   get textContent(): string {
-    return this.own + (this.made ? this.children.map((c) => c.textContent).join("") : "");
+    return this.own + (this.made ? this.childNodes.map((c) => c.textContent).join("") : "");
   }
   set textContent(text: string) {
     if (this.made) this.replaceChildren();
@@ -138,13 +142,13 @@ export class El {
     if (!this.parentNode) return;
     // The focus does not stay on an element that is taken out.
     if (this.doc.activeElement && this.contains(this.doc.activeElement)) this.doc.activeElement = this.doc.body;
-    this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+    this.parentNode.childNodes = this.parentNode.childNodes.filter((c) => c !== this);
     this.parentNode = null;
   }
   appendChild(c: El) {
     c.leave();
     c.parentNode = this;
-    this.children.push(c);
+    this.childNodes.push(c);
     return c;
   }
   append(...items: (El | string | number)[]) {
@@ -158,14 +162,16 @@ export class El {
     }
   }
   replaceChildren(...items: (El | string)[]) {
-    for (const c of [...this.children]) c.leave();
+    for (const c of [...this.childNodes]) c.leave();
+    // A page with nothing in it is at its top.
+    if (this.getAttribute("id") === "app") this.doc.emptied();
     this.append(...items);
   }
   get firstChild(): El | null {
-    return this.children[0] ?? null;
+    return this.childNodes[0] ?? null;
   }
   get lastChild(): El | null {
-    return this.children.at(-1) ?? null;
+    return this.childNodes.at(-1) ?? null;
   }
   contains(other: El): boolean {
     return this.all().includes(other);
@@ -176,9 +182,11 @@ export class El {
   matches(selector: string) {
     return matchScore(this, selector) !== null;
   }
-  prepend(first: El) {
-    this.appendChild(first);
-    this.children.unshift(this.children.pop()!);
+  prepend(...items: (El | string)[]) {
+    const before = this.childNodes;
+    this.childNodes = [];
+    this.append(...items);
+    this.childNodes.push(...before);
   }
   querySelectorAll(selector: string): El[] {
     return this.all().filter((e) => e !== this && e.name !== "#text" && matchScore(e, selector));
@@ -220,8 +228,15 @@ export class El {
   get clientWidth() {
     return this.doc.widthOf(this);
   }
+  // The info pane: 340 of content in 200, with a line of 3 over it.
   get offsetHeight() {
     return 200;
+  }
+  get clientHeight() {
+    return 197;
+  }
+  get scrollHeight() {
+    return this.doc.contentHeight;
   }
   // A canvas, for the widths of texts.
   getContext() {
@@ -238,7 +253,7 @@ export class El {
     throw new Error("insertAdjacentHTML was called");
   }
   all(): El[] {
-    return [this, ...this.children.flatMap((c) => c.all())];
+    return [this, ...this.childNodes.flatMap((c) => c.all())];
   }
 }
 
@@ -268,6 +283,8 @@ export class FakeDocument {
   // What the viewer asks of the window's layout.
   widthOf: (el: El) => number = () => 0;
   topOf: (el: El) => number = () => 0;
+  contentHeight = 340;
+  emptied = () => {};
   pen = {
     font: "",
     measureText: (text: string) => {
@@ -316,6 +333,8 @@ export interface Viewer {
   // The window changes size; nothing is drawn until the clock moves.
   resize(width: number, height: number): void;
   wait(ms: number): void;
+  // Where the page is scrolled to.
+  scroll: { y: number };
   // left, top, width and height of each part's button.
   places(): Record<string, [number, number, number, number]>;
   theme(): { attr: string | null; text: string; button: El };
@@ -397,10 +416,15 @@ export function openViewer(
   let now = 0;
   let last = 0;
   const waiting = new Map<number, { at: number; fn: () => void }>();
+  const scroll = { y: 0 };
+  doc.emptied = () => void (scroll.y = 0);
   const context = {
     document: doc, window, location, history, localStorage,
-    innerWidth: size.width, innerHeight: size.height, scrollY: 0,
-    scrollTo: (_x: number, y: number) => void (context.scrollY = y),
+    innerWidth: size.width, innerHeight: size.height,
+    get scrollY() {
+      return scroll.y;
+    },
+    scrollTo: (_x: number, y: number) => void (scroll.y = y),
     setTimeout: (fn: () => void, ms: number) => (waiting.set(++last, { at: now + ms, fn }), last),
     clearTimeout: (id: number) => void waiting.delete(id),
   };
@@ -420,7 +444,7 @@ export function openViewer(
     return el;
   };
   return {
-    doc, app, location, history, storage, block, themeBeforeViewer, headScriptBeforeBody, all, one,
+    doc, app, scroll, location, history, storage, block, themeBeforeViewer, headScriptBeforeBody, all, one,
     texts: (selector) => all(selector).map((e) => e.textContent),
     card: (part) => one(`button[data-part="${part}"]`),
     click: (selector) => one(selector).click(),

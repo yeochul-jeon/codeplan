@@ -177,35 +177,37 @@ describe("the texts of a box", () => {
     expect(cells).toHaveLength(2);
     expect(cells[0]![0] + cells[0]![1]).toBeLessThan(cells[1]![0]);
     // One task: its name is beside its number.
-    expect(textOf(v, "b", ".title")).toEqual(["nowTask y"]);
+    expect(textOf(v, "b", ".title")).toEqual(["now Task y"]);
   });
 });
 
-// The texts under the numbers of the steps, by more than the space around
-// their letters.
+// What is under the numbers of the steps: a text of a box, or the numbers of
+// another box. A row of numbers starts or ends where its side says.
 function stampsOver(v: Viewer): { stamp: string; text: string; other: boolean }[] {
-  const cards = v.all(".card").map((card) => ({ card, x: styleOf(card, "left"), y: styleOf(card, "top"), w: styleOf(card, "width"), shown: shownIn(card) }));
-  const rows: number[][] = [];
-  const over = cards.flatMap((a) => {
-    const row = a.card.querySelector(".steps")!;
-    const all = row.children.map((e) => ({ k: e.textContent, w: Math.max(e.hasAttribute("aria-current") ? 26 : 22, v.doc.width(e.textContent, e.hasAttribute("aria-current") ? 15 : 13, 700) + 10), h: e.hasAttribute("aria-current") ? 24 : 22 }));
-    if (all.length === 0) return [];
-    const wide = all.reduce((s, q) => s + q.w + 3, -3);
-    const high = Math.max(...all.map((q) => q.h));
-    const style = row.getAttribute("style")!;
-    let x = a.x + (style.startsWith("left") ? styleOf(row, "left") : a.w - styleOf(row, "right") - wide);
-    rows.push([x, a.y + styleOf(row, "top"), wide, 24]);
-    return all.flatMap((q) => {
-      const y = a.y + styleOf(row, "top") + (high - q.h) / 2;
-      const left = x;
-      x += q.w + 3;
-      return cards.flatMap((b) => b.shown.filter((t) => Math.min(left + q.w, b.x + t.x + t.w) - Math.max(left, b.x + t.x) > 0.1 && Math.min(y + q.h, b.y + t.y + t.h) - Math.max(y, b.y + t.y) > 0.1).map((t) => ({ stamp: `${q.k} of ${a.card.getAttribute("data-part")}`, text: `${b.card.getAttribute("data-part")}: ${t.what}`, other: b !== a })));
+  const cards = v.all(".card").map((card) => ({ card, id: card.getAttribute("data-part"), x: styleOf(card, "left"), y: styleOf(card, "top"), w: styleOf(card, "width"), shown: shownIn(card) }));
+  const all = cards.flatMap((a) => {
+    const steps = a.card.querySelector(".steps")!;
+    return steps.children.flatMap((line, i) => {
+      const own = line.children.map((e) => {
+        const now = e.hasAttribute("aria-current");
+        return { of: a, k: e.textContent, w: Math.max(now ? 26 : 22, v.doc.width(e.textContent, now ? 15 : 13, 700) + 10), h: now ? 24 : 22, x: 0, y: 0 };
+      });
+      const wide = own.reduce((s, q) => s + q.w + 3, -3);
+      let x = a.x + (steps.getAttribute("style")!.startsWith("left") ? styleOf(steps, "left") : a.w - styleOf(steps, "right") - wide);
+      for (const q of own) {
+        q.x = x;
+        q.y = a.y + styleOf(steps, "top") + 27 * i + (24 - q.h) / 2;
+        x += q.w + 3;
+      }
+      return own;
     });
   });
-  rows.forEach(([x, y, w, h], i) => rows.slice(i + 1).forEach(([X, Y, W, H]) => {
-    if (x! < X! + W! && X! < x! + w! && y! < Y! + H! && Y! < y! + h!) over.push({ stamp: "a row", text: "another row of steps", other: true });
-  }));
-  return over;
+  const over = (q: { x: number; y: number; w: number; h: number }, x: number, y: number, w: number, h: number) =>
+    Math.min(q.x + q.w, x + w) - Math.max(q.x, x) > 0.1 && Math.min(q.y + q.h, y + h) - Math.max(q.y, y) > 0.1;
+  return all.flatMap((q, i) => [
+    ...cards.flatMap((b) => b.shown.filter((t) => over(q, b.x + t.x, b.y + t.y, t.w, t.h)).map((t) => ({ stamp: `${q.k} of ${q.of.id}`, text: `${b.id}: ${t.what}`, other: b !== q.of }))),
+    ...all.slice(i + 1).filter((o) => over(q, o.x, o.y, o.w, o.h)).map((o) => ({ stamp: `${q.k} of ${q.of.id}`, text: `step ${o.k} of ${o.of.id}`, other: true })),
+  ]);
 }
 
 test("the numbers of the steps are over no text of another box in the known maps, and stay from step to step", () => {
@@ -283,6 +285,82 @@ describe("the status of the tasks moves no part", () => {
   });
 });
 
+describe("names that do not fit", () => {
+  test("a box whose name ends in … has the whole name in its title, and no other box has one", () => {
+    const long = "x".repeat(600);
+    const v = open({ parts: [part("long", { name: long, lines: 1 }), ...Array.from({ length: 11 }, (_, i) => part(`p${i}`, { name: `Order part ${i}` }))] }, at(700));
+    expect(textOf(v, "long", ".name")[0]!.endsWith("…")).toBe(true);
+    expect(v.all(".card").filter((e) => e.getAttribute("title") !== null).map((e) => [e.getAttribute("data-part"), e.getAttribute("title")])).toEqual([["long", long]]);
+  });
+
+  test("the name of a zone gets smaller letters, down to 11, and then ends in … with the whole name in its title", () => {
+    const seen = (zone: string) => {
+      const e = open({ parts: [part("a", { zone, lines: 40 }), part("b", { zone: "other", lines: 9000 })] }, at(320)).all(".zone-name").find((x) => x.textContent.startsWith(zone))!;
+      return { size: styleOf(e, "font-size"), title: e.getAttribute("title") };
+    };
+    const [short, middle, long] = ["core", "orders and payments", "z".repeat(60)].map(seen);
+    expect(short!.title).toBe(null);
+    expect(middle!.title).toBe(null);
+    expect(middle!.size).toBeLessThan(short!.size);
+    expect(middle!.size).toBeGreaterThan(11);
+    expect(long).toEqual({ size: 11, title: "z".repeat(60) });
+  });
+});
+
+test("the numbers of tasks are 21 pixels high or more in a wide window and 18 in a narrow one", () => {
+  const lowest = (width: number) => Math.min(...KNOWN.flatMap((c) => open(known(c), at(width)).all(".card [data-number]").map((e) => Number(e.getAttribute("height")))));
+  expect(lowest(1440)).toBeGreaterThanOrEqual(21);
+  expect(lowest(1366)).toBeGreaterThanOrEqual(21);
+  expect(lowest(700)).toBeGreaterThanOrEqual(18);
+  expect(lowest(320)).toBeGreaterThanOrEqual(18);
+}, 20000);
+
+test("the rings of what is chosen and of the present step are twice as thick as the others", () => {
+  const made: Made = { parts: [part("a", { uses: ["b"] }), part("b"), part("c", { uses: ["a"] })], tasks: [task("t", "doing", ["b"])], scenarios: [{ id: "s", name: "S", steps: [{ at: "b", does: "" }] }] };
+  const file = pageOfData(made);
+  const rules = rulesOf(readFileSync(file, "utf8"));
+  const rings = ["#part=a", "#task=t", "#scenario=s"].flatMap((hash) => openViewer(file, hash).all("[data-ring]").map((e) => [e.getAttribute("data-ring"), won(rules, e, "stroke-width"), won(rules, e, "stroke-dasharray")]));
+  expect(rings).toEqual([["uses", "2.5", undefined], ["used-by", "2.5", "7 5"], ["chosen", "5", undefined], ["task", "2.5", undefined], ["step", "5", undefined]]);
+});
+
+test("more steps than fit the width of a box are in rows, over no text or step of another box", () => {
+  const parts = Array.from({ length: 9 }, (_, i) => part(`p${i}`, { name: `Part ${i}` }));
+  const steps = Array.from({ length: 24 }, (_, i) => ({ at: i % 2 ? `p${1 + (i % 8)}` : "p4", does: "" }));
+  const v = open({ parts, scenarios: [{ id: "s", name: "S", steps }] }, at(320), "#scenario=s");
+  let first: unknown;
+  for (let k = 1; k <= 24; k++) {
+    v.navigate(`#scenario=s&step=${k}`);
+    expect(stampsOver(v).filter((x) => x.other)).toEqual([]);
+    const rows = v.card("p4").querySelectorAll(".steps > span").map((e) => e.children.map((s) => s.textContent));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.flat()).toEqual(steps.flatMap((s, i) => (s.at === "p4" ? [String(i + 1)] : [])));
+    for (const row of rows) expect(row.reduce((w, n) => w + 3 + Math.max(26, fakeWidth(n, 15, 700) + 10), -3)).toBeLessThanOrEqual(styleOf(v.card("p4"), "width"));
+    first ??= rows;
+    expect(rows).toEqual(first);
+  }
+});
+
+test("the text of the page has a space between what stands apart, and the names are whole", () => {
+  const made: Made = {
+    about: "A shop. It uses {x}.",
+    parts: [part("a", { name: "Order-intake for the whole of the shop", about: "Keeps {b}. Asks it.", uses: ["b", "x"] }), part("b", { name: "Stock", zone: "back" }), part("c", { name: "Mail" })],
+    externals: [{ id: "x", name: "Ledger" }],
+    tasks: [task("t", "doing", ["a", "b"], { name: "Refund the orders", makes: ["x.ts"], missing: ["x.ts"] }), task("u", "todo", ["a"]), task("d", "done", ["c"]), task("h", "todo", [])],
+    scenarios: [{ id: "s", name: "Buy", steps: [{ at: "a", does: "asks" }, { at: "x", does: "keeps" }] }],
+    orphans: 1,
+  };
+  const lines = "name title about head".split(" ");
+  for (const tasks of [made.tasks!, []]) for (const hash of ["", "#part=a", "#task=t", "#scenario=s"]) for (const width of [1440, 320]) {
+    const v = open({ ...made, tasks }, at(width), hash);
+    const together = v.app.all().filter((e) => !["b", "small"].includes(e.name) && !lines.some((c) => e.className.split(" ").includes(c) && e.name === "span")).flatMap((e) =>
+      e.childNodes.slice(1).flatMap((next, i) => (e.childNodes[i]!.name !== "#text" && next.name !== "#text" && e.childNodes[i]!.textContent && next.textContent ? [`${e.childNodes[i]!.textContent}|${next.textContent}`] : [])),
+    );
+    expect(together, `${hash} ${width}`).toEqual([]);
+    expect(["a", "b", "c"].map((id) => textOf(v, id, ".name")[0])).toEqual(["Order-intake for the whole of the shop", "Stock", "Mail"]);
+    if (tasks.length) expect(v.texts('[data-role="headline"] [data-task] > span').at(-1)).toMatch(/^Refund the orders( in Order-intake for the whole of the shop, Stock)?$/);
+  }
+});
+
 describe("the four states", () => {
   const made: Made = {
     parts: [part("n"), part("x"), part("d"), part("o"), part("m"), part("pn", { planned: true }), part("po", { planned: true }), part("px", { planned: true })],
@@ -335,7 +413,7 @@ describe("the four states", () => {
   });
 
   test("the summary has the counts and a sample of each state", () => {
-    expect(v.texts('[data-role="summary"] > span')).toEqual(["1 doing1 to do1 done3 tasks", "6 of 8 parts in the plan", "3 now2 next1 done2 outside"]);
+    expect(v.texts('[data-role="summary"] > span')).toEqual(["1 doing 1 to do 1 done 3 tasks", "6 of 8 parts in the plan", "3 now 2 next 1 done 2 outside"]);
     expect(v.all(".sample").map((e) => e.children.map((c) => inherited(rules, c, c.name === "path" ? "stroke" : "fill")))).toEqual([
       [token("ink")], [token("ink"), token("panel")], [token("done"), token("dim")], [token("line"), token("panel")],
     ]);
@@ -360,10 +438,10 @@ describe("over and under the map", () => {
       return { text: v.texts('[data-role="counts"] > span'), ids: v.all('[data-role="counts"] [data-task]').map((e) => [e.getAttribute("data-task"), e.getAttribute("title")]) };
     };
     const wide = line(1440);
-    expect(wide.text).toEqual(["1,000 lines, 6 files", "2 orphan files: no part owns them", "Not on the mapand 6 more"]);
+    expect(wide.text).toEqual(["1,000 lines, 6 files", "2 orphan files: no part owns them", "Not on the map     and 6 more"]);
     expect(wide.ids).toEqual(["h0", "h1", "h2", "h3"].map((id) => [id, `Task ${id}`]));
     expect(line(700).ids).toHaveLength(8);
-    expect(line(700).text.at(-1)).toBe("Not on the mapand 2 more");
+    expect(line(700).text.at(-1)).toBe("Not on the map         and 2 more");
   });
 });
 
@@ -433,6 +511,7 @@ describe("the headline", () => {
       const rest = names.length - shown.length;
       const list = v.all("aside [data-task]").map((e) => e.getAttribute("data-task"));
       expect(list, String(width)).toEqual(names.map((_, i) => `d${i}`).slice(shown.length));
+      expect(v.texts("aside [data-task] b"), String(width)).toEqual(names.slice(shown.length));
       expect(v.texts("aside h3")[0], String(width)).toBe(rest > 0 ? `${rest} more doing` : "0 to do");
       expect(v.texts('[data-role="summary"] > span')[0]!.startsWith("1 doing"), String(width)).toBe(names.length === 1);
       expect(v.texts(".heads p")).toEqual(names.length === 1 ? [] : [`${names.length} doing`]);
@@ -486,6 +565,22 @@ describe("the headline", () => {
     expect(cut.some((t) => t.title !== null)).toBe(true);
   });
 
+  test("in a narrow window the first sentence has the whole lines that the name of the plan leaves it", () => {
+    const v = open({ ...doing(["Pay"]), name: "A plan with a name of two lines", about: "A shop." }, at(320));
+    const rules = rulesOf(readFileSync(pageOfData(doing(["Pay"])), "utf8"));
+    const [name, goal] = [v.one("h1"), v.one(".goal")];
+    expect(name.getAttribute("title")).toBe("A plan with a name of two lines");
+    // The place is 72 high; the name has two lines at most, of 16 by 1.15.
+    expect([won(rules, name, "-webkit-line-clamp"), won(rules, name, "overflow"), won(rules, goal, "overflow"), won(rules, v.one(".top"), "height")]).toEqual(["2", "hidden", "hidden", "72px"]);
+    const linesAt = (y: number) => {
+      v.doc.topOf = (el) => (el.className === "goal" ? 200 + y : 200);
+      v.resize(320 + y, 900);
+      v.wait(150);
+      return styleOf(v.one(".goal"), "-webkit-line-clamp");
+    };
+    expect([22.4, 30, 34.2, 34.3, 40.8].map(linesAt)).toEqual([2, 2, 2, 1, 1]);
+  });
+
   test("with nothing doing the name and the first sentence are there, and in a narrow window always", () => {
     const made = (n: number): Made => ({ name: "mall", about: "A shop. More.", parts, tasks: [...doing(NAMES.slice(0, n)).tasks!, task("t", "todo", ["a"])] });
     const where = (n: number, width: number) => ["h1", ".goal", '[data-role="theme"]'].map((s) => open(made(n), at(width)).one(s).closest('[data-role="headline"]') !== null);
@@ -509,7 +604,7 @@ describe("the list beside the map", () => {
     expect(v.texts(".about-plan")).toEqual(["A shop. It uses Ledger."]);
     expect(v.all(".structure").map((e) => [e.getAttribute("data-colour"), ...e.children.slice(1).map((c) => c.textContent)])).toEqual([["1", "front, 2 parts", "1,234 lines"], ["2", "back, 1 part", "1 line"]]);
     expect(v.all("rect[data-zone]").map((e) => [e.getAttribute("data-zone"), e.getAttribute("data-colour")])).toEqual([["front", "1"], ["back", "2"]]);
-    expect(v.texts(".told li")).toEqual(["1a asks b", "2Ledger keeps it"]);
+    expect(v.texts(".told li")).toEqual(["1 a asks b", "2 Ledger keeps it"]);
     // Neither heading without a zone that has a name, or a scenario.
     expect(open({ parts: [part("a", { zone: undefined })] }).all("aside h3, .about-plan")).toEqual([]);
   });
@@ -594,8 +689,10 @@ describe("drawing again", () => {
     aside!.scrollTop = 340;
     v.one('details[data-list="uses"]').setAttribute("open", "");
     v.one('details[data-list="uses"] summary').focus();
+    v.scroll.y = 560;
     v.resize(1500, 900);
     v.wait(150);
+    expect(v.scroll.y).toBe(560);
     expect(v.app.children.map((e) => e.scrollTop)).toEqual([120, 340]);
     expect(v.app.children[0]).not.toBe(main);
     expect(["uses", "used-by"].map((k) => v.one(`details[data-list="${k}"]`).hasAttribute("open"))).toEqual([true, false]);
