@@ -471,5 +471,5 @@ describe("the same status in every output", () => {
     expect(run(["check"], repo).code).toBe(2);
   });
 
-  test("help names the progress file", () => expect(run(["help"], "/").stdout).toContain("progress.json"));
+  test("help names the progress file", () => expect(run(["help"], "/").stdout.match(/progress\.json is not JSON/g)).toHaveLength(3));
 });

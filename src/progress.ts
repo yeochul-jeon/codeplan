@@ -14,11 +14,9 @@ const LOOP_IDS = 5;
 
 export const progressPath = (home: string) => `${home}/progress.json`;
 
-const isDate = (v: unknown): v is string => {
-  if (typeof v !== "string" || !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
-  const time = Date.parse(v);
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(v);
-};
+// What is no date parses to NaN, and 1970-01-01 does not start with it.
+const isDate = (v: unknown): v is string =>
+  typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(Date.parse(v) || 0).toISOString().startsWith(v);
 
 // taskIds: the tasks a stage can name; null when the plan file has no list
 // of tasks, and then what `task` names is not looked up.
@@ -54,6 +52,7 @@ export function diagnoseProgress(raw: unknown, taskIds: Set<string> | null): Dia
   for (const question of arrayOf(raw.questions)) take(question);
 
   const list = (obj: Obj, key: string, at: string, who: string, kind: string, check: (item: Obj, at: string, who: string) => void) => {
+    if (!(key in obj)) return key === "questions" ? undefined : missing(at, who, key);
     if (!Array.isArray(obj[key])) return bad(at, `${who}\`${key}\` must be an array`);
     obj[key].forEach((item: unknown, i) => {
       const place = `${at}[${i}]`;
@@ -84,46 +83,36 @@ export function diagnoseProgress(raw: unknown, taskIds: Set<string> | null): Dia
     const more = loop.length - LOOP_IDS;
     emit("progress-loop", "progress.stages", `no order of these items keeps every \`after\`: ${loop.slice(0, LOOP_IDS).join(", ")}${more > 0 ? ` and ${more} more` : ""}`);
   }
-  if (!("stages" in raw)) missing("progress.stages", "", "stages");
-  else {
-    list(raw, "stages", "progress.stages", "", "stage", (stage, at, who) => {
-      string(stage, "name", `${at}.name`, who, true);
-      if ("task" in stage) {
-        if (!validId(stage.task)) bad(`${at}.task`, `${who}\`task\` must be an id`);
-        else if (taskIds && !repeated.has(stage) && !taskIds.has(stage.task)) {
-          emit("progress-unknown-id", `${at}.task`, `${who}"${stage.task}" is not a task of the plan`);
-        }
+  list(raw, "stages", "progress.stages", "", "stage", (stage, at, who) => {
+    string(stage, "name", `${at}.name`, who, true);
+    if ("task" in stage) {
+      if (!validId(stage.task)) bad(`${at}.task`, `${who}\`task\` must be an id`);
+      else if (taskIds && !repeated.has(stage) && !taskIds.has(stage.task)) {
+        emit("progress-unknown-id", `${at}.task`, `${who}"${stage.task}" is not a task of the plan`);
       }
-      const together = (key: string, other: string) => {
-        if (!(key in stage) && other in stage) bad(`${at}.${key}`, `${who}\`start\` and \`end\` go together`);
-        date(stage, key, at, who);
-      };
-      together("start", "end");
-      together("end", "start");
-      if (isDate(stage.start) && isDate(stage.end) && stage.end < stage.start) bad(`${at}.end`, `${who}\`end\` is before \`start\``);
-      if (!("items" in stage)) missing(`${at}.items`, who, "items");
-      else {
-        list(stage, "items", `${at}.items`, who, "item", (item, at, who) => {
-          string(item, "name", `${at}.name`, who, true);
-          if (!("status" in item)) missing(`${at}.status`, who, "status");
-          else if (!STATUSES.includes(item.status as string)) bad(`${at}.status`, `${who}\`status\` must be todo, doing, blocked or done`);
-          itemIds(item, "after", at, who);
-          string(item, "waits", `${at}.waits`, who, false);
-          rest(item, at, who, KNOWN.item);
-        });
-      }
-      rest(stage, at, who, KNOWN.stage);
+    }
+    for (const key of ["start", "end"]) {
+      if (!(key in stage) && ("start" in stage || "end" in stage)) bad(`${at}.${key}`, `${who}\`start\` and \`end\` go together`);
+      date(stage, key, at, who);
+    }
+    if (isDate(stage.start) && isDate(stage.end) && stage.end < stage.start) bad(`${at}.end`, `${who}\`end\` is before \`start\``);
+    list(stage, "items", `${at}.items`, who, "item", (item, at, who) => {
+      string(item, "name", `${at}.name`, who, true);
+      if (!("status" in item)) missing(`${at}.status`, who, "status");
+      else if (!STATUSES.includes(item.status as string)) bad(`${at}.status`, `${who}\`status\` must be todo, doing, blocked or done`);
+      itemIds(item, "after", at, who);
+      string(item, "waits", `${at}.waits`, who, false);
+      rest(item, at, who, KNOWN.item);
     });
-  }
-  if ("questions" in raw) {
-    list(raw, "questions", "progress.questions", "", "question", (question, at, who) => {
-      string(question, "text", `${at}.text`, who, true);
-      string(question, "who", `${at}.who`, who, false);
-      date(question, "by", at, who);
-      itemIds(question, "blocks", at, who);
-      rest(question, at, who, KNOWN.question);
-    });
-  }
+    rest(stage, at, who, KNOWN.stage);
+  });
+  list(raw, "questions", "progress.questions", "", "question", (question, at, who) => {
+    string(question, "text", `${at}.text`, who, true);
+    string(question, "who", `${at}.who`, who, false);
+    date(question, "by", at, who);
+    itemIds(question, "blocks", at, who);
+    rest(question, at, who, KNOWN.question);
+  });
   rest(raw, "progress", "", KNOWN.progress);
   return out;
 }
@@ -132,17 +121,12 @@ export function diagnoseProgress(raw: unknown, taskIds: Set<string> | null): Dia
 // nothing before it, then what had only that before it, and see what is left.
 function loopIds(items: Map<string, Obj>): string[] {
   const before = new Map([...items].map(([id, item]) => [id, new Set(arrayOf(item.after).filter((to) => items.has(to as string)) as string[])]));
-  const next = new Map<string, string[]>();
-  for (const [id, ids] of before) {
-    for (const to of ids) {
-      if (!next.has(to)) next.set(to, []);
-      next.get(to)!.push(id);
-    }
-  }
-  const free = [...before.keys()].filter((id) => before.get(id)!.size === 0);
+  const next = new Map([...items.keys()].map((id) => [id, [] as string[]]));
+  for (const [id, ids] of before) for (const to of ids) next.get(to)!.push(id);
+  const free = [...items.keys()].filter((id) => before.get(id)!.size === 0);
   for (const id of free) {
     before.delete(id);
-    for (const to of next.get(id) ?? []) {
+    for (const to of next.get(id)!) {
       before.get(to)!.delete(id);
       if (before.get(to)!.size === 0) free.push(to);
     }
@@ -153,13 +137,14 @@ function loopIds(items: Map<string, Obj>): string[] {
 // The status of each task that stages with items name, from the items of all
 // its stages together. The file has no error finding.
 export function taskStates(raw: unknown): Map<string, Status> {
-  const found = new Map<string, string[]>();
+  const states = new Map<string, Status>();
+  // Two items that differ make a task that is under way; blocked is not begun.
   for (const { task, items } of (raw as { stages: { task?: string; items: { status: string }[] }[] }).stages) {
-    if (task === undefined || items.length === 0) continue;
-    if (!found.has(task)) found.set(task, []);
-    for (const item of items) found.get(task)!.push(item.status);
+    if (task === undefined) continue;
+    for (const { status } of items) {
+      const one = status === "blocked" ? "todo" : (status as Status);
+      states.set(task, (states.get(task) ?? one) === one ? one : "doing");
+    }
   }
-  const stateOf = (list: string[]) =>
-    list.every((s) => s === "done") ? "done" : list.some((s) => s === "done" || s === "doing") ? "doing" : "todo";
-  return new Map([...found].map(([task, list]) => [task, stateOf(list)]));
+  return states;
 }

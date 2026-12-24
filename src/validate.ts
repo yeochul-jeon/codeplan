@@ -199,9 +199,9 @@ export interface PlanTask {
   missing: string[];
 }
 
-// The tasks with a proper id that is not a repeated one, in plan order.
-// states: the statuses counted from the progress file.
-export function planTasks(prepared: PreparedPlan, isFile: (path: string) => boolean, states?: Map<string, Status>): PlanTask[] {
+// The tasks with a proper id that is not a repeated one, in plan order, with
+// the status written in the plan file.
+export function planTasks(prepared: PreparedPlan, isFile: (path: string) => boolean): PlanTask[] {
   if (!isObj(prepared.raw)) return [];
   const out: PlanTask[] = [];
   for (const task of arrayOf(prepared.raw.tasks)) {
@@ -210,7 +210,7 @@ export function planTasks(prepared: PreparedPlan, isFile: (path: string) => bool
     out.push({
       id: task.id,
       name: typeof task.name === "string" ? task.name : "",
-      status: states?.get(task.id) ?? (isStatus(task.status) ? task.status : null),
+      status: isStatus(task.status) ? task.status : null,
       parts: [...new Set(arrayOf(task.parts).filter((p): p is string => validId(p) && prepared.partIds.has(p)))],
       makes,
       missing: makes.filter((p) => !isFile(p)),

@@ -43,7 +43,7 @@ last line of `check`, and with nothing else to report that line is
 | `gap-in-scenario` | warning | `steps[i].at` of the later step | Two steps in a row are at different places, and neither uses the other. | Add a use between the two, or a step between them. |
 | `unknown-reference` | warning | the text field | A `{id}` in `about`, `why` or `does` names no part or external. One line for each different id, in order. | Write the id of an existing part or external. |
 | `no-plan` | warning | `plan` | There is no plan file. Every watched file is an orphan; nothing else is checked. | Create the plan file, for example from `draft`. |
-| `task-done-missing` | info | `tasks[i].status` | The task is `done` and one or more files in its `makes` are not in the repository. The message gives the count, such as `1 of 2`. | Make the files, take them out of `makes`, or write the status the task has now. |
+| `task-done-missing` | info | `tasks[i].status` | The task is `done` and one or more files in its `makes` are not in the repository. The message gives the count, such as `1 of 2`. | Make the files, take them out of `makes`, or write the status the task has now. When the status is counted from the progress file, correct the `status` of the items there, not that of the task in the plan file. |
 | `task-todo-has-files` | info | `tasks[i].status` | The task is `todo` and one or more files in its `makes` are already in the repository. | Nothing has to change. If the files are not what the task makes, correct `makes`. |
 | `task-path-unowned` | info | `tasks[i].makes[j]`, where the path is first written | A path in `makes` is not a file yet, and the file would be in the watch set and match no part's `paths`: once made it would be an orphan. Not reported while a part is left out of counting. | Add a pattern for the path to a part's `paths`, or correct the path. |
 | `evidence-not-read` | info | `uses[i].evidence[j]` | The string is not written as `file:line` or `file:line#stamp`: a path from the repository root with `/` between its parts, a colon, a line number of 1 or more, and with a stamp `#` and 8 lowercase hex characters. A stamp in another form (capital letters, 7 or 9 characters, a second `#`) gives this code too, and the message does not say that the stamp is the problem. | Write it as `file:line`. To write the stamp too, read the line first, then write it as `file:line#stamp` with the stamp that `stamps` gives for it. |
@@ -272,9 +272,9 @@ Only the checks that depend on a broken field are skipped:
 - A stage, item or question with a `progress-repeated-id` cannot be named, and
   the ids that it names itself are not looked up. The items in such a stage
   are checked like any others.
-- `task` is not looked up when the plan file's `tasks` is not an array. The ids
-  in `after` and `blocks` are not looked up when `stages`, or the `items` of a
-  stage, is missing or not an array.
+- `task` is not looked up when the plan file is not a JSON object or its
+  `tasks` is not an array. The ids in `after` and `blocks` are not looked up
+  when `stages`, or the `items` of a stage, is missing or not an array.
 
 ## Incomplete counting
 

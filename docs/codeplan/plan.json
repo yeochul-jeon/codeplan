@@ -11,28 +11,28 @@
       "start": "src/cli.ts",
       "paths": ["src/bin.ts", "src/cli.ts", "src/index.ts"],
       "uses": [
-        { "to": "settings", "why": "to read codeplan.json", "evidence": ["src/cli.ts:286#cbd0e4f2"] },
-        { "to": "draft", "why": "to run the draft command", "evidence": ["src/cli.ts:659#3cdd9f28"] },
+        { "to": "settings", "why": "to read codeplan.json", "evidence": ["src/cli.ts:288#cbd0e4f2"] },
+        { "to": "draft", "why": "to run the draft command", "evidence": ["src/cli.ts:655#3cdd9f28"] },
         {
           "to": "reports",
           "why": "to print summary, snapshot, report and history",
-          "evidence": ["src/cli.ts:519#a592687b", "src/cli.ts:479#821d5613", "src/cli.ts:509#b45b644d"]
+          "evidence": ["src/cli.ts:515#a592687b", "src/cli.ts:475#821d5613", "src/cli.ts:505#b45b644d"]
         },
         {
           "to": "imports",
           "why": "to find which part imports which",
-          "evidence": ["src/cli.ts:209#f9c6f719", "src/cli.ts:234#1ccb8be9"]
+          "evidence": ["src/cli.ts:211#f9c6f719", "src/cli.ts:236#1ccb8be9"]
         },
-        { "to": "counting", "why": "to count the files and lines of each part", "evidence": ["src/cli.ts:192#4dd09b32"] },
+        { "to": "counting", "why": "to count the files and lines of each part", "evidence": ["src/cli.ts:193#4dd09b32"] },
         {
           "to": "plan-check",
           "why": "to read plan.json and progress.json, get their findings and judge evidence stamps",
-          "evidence": ["src/cli.ts:291#f8870aef", "src/cli.ts:191#ad17b0f8", "src/cli.ts:210#b95b3c49", "src/cli.ts:274#2f415136"]
+          "evidence": ["src/cli.ts:293#f8870aef", "src/cli.ts:192#ad17b0f8", "src/cli.ts:212#b95b3c49", "src/cli.ts:276#2f415136"]
         },
         {
           "to": "page",
           "why": "to make the page that update writes and check compares",
-          "evidence": ["src/cli.ts:307#d1ce29f5", "src/cli.ts:317#8040b775"]
+          "evidence": ["src/cli.ts:303#d1ce29f5", "src/cli.ts:313#8040b775"]
         }
       ]
     },
