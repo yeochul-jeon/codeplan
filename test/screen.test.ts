@@ -352,7 +352,7 @@ test("more steps than fit the width of a box are in rows, over no text or step o
 test("the text of the page has a space between what stands apart, and the names are whole", () => {
   const made: Made = {
     about: "A shop. It uses {x}.",
-    parts: [part("a", { name: "Order-intake for the whole of the shop", about: "Keeps {b}. Asks it.", uses: ["b", "x"] }), part("b", { name: "Stock", zone: "back" }), part("c", { name: "Mail" })],
+    parts: [part("a", { name: "Order-intake for the whole of the shop and for each of its many branches in town", about: "Keeps {b}. Asks it.", uses: ["b", "x"] }), part("b", { name: "Stock", zone: "back" }), part("c", { name: "Mail" })],
     externals: [{ id: "x", name: "Ledger" }],
     tasks: [task("t", "doing", ["a", "b"], { name: "Refund the orders", makes: ["x.ts"], missing: ["x.ts"] }), task("u", "todo", ["a"]), task("d", "done", ["c"]), task("h", "todo", [])],
     scenarios: [{ id: "s", name: "Buy", steps: [{ at: "a", does: "asks" }, { at: "x", does: "keeps" }] }],
@@ -365,8 +365,10 @@ test("the text of the page has a space between what stands apart, and the names 
       e.childNodes.slice(1).flatMap((next, i) => (e.childNodes[i]!.name !== "#text" && next.name !== "#text" && e.childNodes[i]!.textContent && next.textContent ? [`${e.childNodes[i]!.textContent}|${next.textContent}`] : [])),
     );
     expect(together, `${hash} ${width}`).toEqual([]);
-    expect(["a", "b", "c"].map((id) => textOf(v, id, ".name")[0])).toEqual(["Order-intake for the whole of the shop", "Stock", "Mail"]);
-    if (tasks.length) expect(v.texts('[data-role="headline"] [data-task] > span').at(-1)).toMatch(/^Refund the orders( in Order-intake for the whole of the shop, Stock)?$/);
+    expect(["a", "b", "c"].map((id) => textOf(v, id, ".name")[0])).toEqual(["Order-intake for the whole of the shop and for each of its many branches in town", "Stock", "Mail"]);
+    // The name is on more than one line, so its spaces come from the breaks.
+    expect(v.card("a").querySelectorAll(".name > span").length).toBeGreaterThan(1);
+    if (tasks.length) expect(v.texts('[data-role="headline"] [data-task] > span').at(-1)).toMatch(/^Refund the orders( in Order-intake for the whole of the shop and for each of its many branches in town, Stock)?$/);
   }
 });
 
@@ -427,6 +429,15 @@ describe("the four states", () => {
       [token("ink")], [token("ink"), token("panel")], [token("done"), token("dim")], [token("line"), token("panel")],
     ]);
   });
+});
+
+test("200 tasks on a part, all done or all open, leave every box where it is", () => {
+  const made = (status: MadeTask["status"]): Made => ({ parts: ["a", "b", "c", "d"].map((id) => part(id)), tasks: Array.from({ length: 200 }, (_, i) => task(`t${i}`, status, ["a"])) });
+  for (const width of [1440, 320]) {
+    const [done, todo] = (["done", "todo"] as const).map((status) => open(made(status), at(width)));
+    expect(done!.places()).toEqual(todo!.places());
+    expect([done!.all('[data-role="check"]').length, todo!.all(".card [data-number]").length]).toEqual([1, 200]);
+  }
 });
 
 describe("over and under the map", () => {

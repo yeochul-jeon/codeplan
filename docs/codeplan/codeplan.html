@@ -687,7 +687,7 @@ aside .row + .row { margin-top: 1px; }
       about
     };
   }
-  const numbersOf = (input, p) => Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100)).slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
+  const numbersOf = (input, p) => Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100)).slice(0, Math.min(p.tasks, 16)).map((number, i) => ({ number, doing: i % 2 === 0 }));
   function raise(input, items, places) {
     const { zones, parts: at, rows } = places;
     const least = input.wide ? 21 : 18;

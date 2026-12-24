@@ -623,7 +623,7 @@ export function mapTools(textWidth: TextWidth) {
   // The widest numbers that as many tasks can have, whatever their status.
   const numbersOf = (input: MapInput, p: MapPart): MapNumber[] =>
     Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100))
-      .slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
+      .slice(0, Math.min(p.tasks, 16)).map((number, i) => ({ number, doing: i % 2 === 0 }));
   function raise(input: MapInput, items: Map<string, Item>, places: MapPlaces): void {
     const { zones, parts: at, rows } = places;
     const least = input.wide ? 21 : 18;

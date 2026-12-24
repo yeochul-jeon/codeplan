@@ -247,6 +247,12 @@ describe("a small zone among large ones", () => {
     expect(all.digest("hex").slice(0, 16)).toBe(digest);
   }, 30000);
 
+  test("the first layout does not look at the letters on a line: this plan stays as it was", () => {
+    const input = madeUp(162, 288, 900, false);
+    for (const p of input.parts) if (p.name.startsWith("xxxx") || p.name === "order") p.name = "관측소돔제어셔터순서조정기".repeat(2);
+    expect(createHash("sha256").update(JSON.stringify(shown(input, tools.place(input)))).digest("hex").slice(0, 16)).toBe("5021b869318ab6cd");
+  });
+
   test("a name with no place to break has three letters or more on a line", () => {
     const long = "관측소돔제어셔터순서조정기".repeat(2);
     const input = madeUp(4148, 1038, 900, true);
@@ -286,9 +292,35 @@ describe("many tasks being done", () => {
     }
   });
 
+  // Counting down from all of them takes minutes here.
+  test("of 3000 only as many are tried as the place can hold", () => {
+    expect(tools.headline(names(3000), 1038, 70).items.length).toBeGreaterThan(1);
+  });
+
   test("a place too low for any name gives none, and ends", () => {
     for (const room of [0, 10, 24]) expect(tools.headline(names(3), 288, room, 4).items).toEqual([]);
   });
+});
+
+// The layout counts 16 tasks of a part at most: more make it no slower.
+test("many tasks on one part or on four measure as many texts as 20 do", () => {
+  for (const on of [1, 4]) for (const [W, wide] of [[1038, true], [288, false]] as const) {
+    const measured = (tasks: number) => {
+      let times = 0;
+      const own = mapTools((...text) => (times++, fakeWidth(...text)));
+      const list = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, name: `Order part ${i}`, lines: 900, planned: false, tasks: i < on ? tasks : 0, zone: i < 4 ? "one" : "two" }));
+      const input = inputFor(list, tasks, W, 900, wide);
+      const places = own.place(input);
+      expect(broken(input, places)).toEqual([]);
+      // The numbers that are drawn are all of them, once.
+      const { w, h } = places.parts.get("p0")!;
+      const shown = Array.from({ length: tasks }, (_, i) => ({ number: i + 1, doing: i < 3, name: "Move the orders" }));
+      expect(own.face(list[0]!, "", w, h, shown, false, wide ? 21 : 18, { counts: ["900 lines"], sentences: [] }).cells).toHaveLength(tasks);
+      return times;
+    };
+    const twenty = measured(20);
+    for (const tasks of [50, 100, 200]) expect(measured(tasks), `${tasks} on ${on}, ${W} wide`).toBeLessThanOrEqual(3 * twenty);
+  }
 });
 
 describe("a size with no place for every part", () => {
