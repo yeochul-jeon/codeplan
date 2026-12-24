@@ -292,9 +292,9 @@ describe("many tasks being done", () => {
     }
   });
 
-  // Counting down from all of them takes minutes here.
-  test("of 3000 only as many are tried as the place can hold", () => {
-    expect(tools.headline(names(3000), 1038, 70).items.length).toBeGreaterThan(1);
+  // Counting down from all of them takes longer than a test may.
+  test("of 10000 only as many are tried as the place can hold", () => {
+    expect(tools.headline(names(10000), 1038, 70).items.length).toBeGreaterThan(1);
   });
 
   test("a place too low for any name gives none, and ends", () => {
