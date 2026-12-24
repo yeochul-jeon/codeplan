@@ -19,6 +19,12 @@ part owns, from glob patterns in the plan file. From both, codeplan writes a
 single HTML page that draws the parts and lets a reader step through a
 scenario.
 
+When the work is followed in smaller pieces than tasks, a second file, the
+progress file, holds stages, their items and open questions. The page then
+also has a board: what is being done, what is blocked or waiting, what can
+start, and what somebody has to decide. See the
+[progress file reference](skill/codeplan/docs/progress-file.md).
+
 `check` fails when a watched file belongs to no part, when two parts own the
 same file equally, when code sits outside the watch set, when the plan file
 has an error, or when the page no longer matches the plan file and the code.
@@ -78,6 +84,7 @@ as the tool reads the file now; see
 |---|---|
 | `docs/codeplan/codeplan.mjs` | the tool |
 | `docs/codeplan/plan.json` | the plan file |
+| `docs/codeplan/progress.json` | the progress file (only when you use one) |
 | `codeplan.json` | the config file (optional when the defaults fit) |
 | `docs/codeplan/codeplan.html` | the page |
 
@@ -110,8 +117,8 @@ jobs:
 Exit code 1 means the plan is out of date with the code: there are orphan,
 contested or unwatched files, a warning in the plan file, or a page that
 `update` would change. Run `update`, fix the listed problems and commit.
-Exit code 2 means the config file or plan file cannot be used, or the plan
-file has an error. Exit code 3 means an error that codeplan did not expect;
+Exit code 2 means the config file, plan file or progress file cannot be
+used or has an error. Exit code 3 means an error that codeplan did not expect;
 it prints one line, and the stack too when `CODEPLAN_STACK` is set.
 
 For pull requests, `report` writes what state the plan is in and which
@@ -143,6 +150,7 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - [Config file](skill/codeplan/docs/config.md)
 - [Which part owns a file](skill/codeplan/docs/ownership.md)
 - [Plan file](skill/codeplan/docs/plan-file.md)
+- [Progress file](skill/codeplan/docs/progress-file.md)
 - [Diagnostics](skill/codeplan/docs/diagnostics.md)
 - [Commands](skill/codeplan/docs/commands.md)
 - [Page](skill/codeplan/docs/page.md)

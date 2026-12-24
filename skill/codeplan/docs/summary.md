@@ -87,7 +87,9 @@ flowchart LR
 - The Tasks table has every task in plan file order, the `done` ones
   included. Files is `<n> of <m>`: how many of the paths in the task's
   `makes` are files in the repository; it is empty for a task with no
-  `makes`. Parts has the names of the parts in the task's `parts`.
+  `makes`. Parts has the names of the parts in the task's `parts`. Status is
+  the one counted from the [progress file](progress-file.md) when that has
+  items for the task, and the one in the plan file when not.
 - A section with nothing in it is left out: no `about` paragraph (an
   `about` of only spaces, tabs or line breaks counts as nothing), no
   `Uses:` list, no Externals, Scenarios or Tasks section.

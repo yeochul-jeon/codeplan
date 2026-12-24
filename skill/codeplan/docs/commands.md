@@ -18,7 +18,7 @@ standard error.
 
 | Command | What it does |
 |---|---|
-| `check` | Counts the files, checks the plan file and compares the page with what `update` would write. Writes nothing. |
+| `check` | Counts the files, checks the plan file, and the [progress file](progress-file.md) when there is one, and compares the page with what `update` would write. Writes nothing. |
 | `update` | Writes the page. |
 | `draft` | Prints a first plan file and config file for the repository, as one JSON document. Writes nothing. |
 | `summary` | Prints the plan as Markdown with a mermaid diagram; see [summary](summary.md). Writes nothing. |
@@ -48,11 +48,11 @@ without the usage.
 
 | Command | 0 | 1 | 2 | 3 |
 |---|---|---|---|---|
-| `check` | no problems | orphans, contested or unwatched files, an out of date page, or a warning | the config or plan file cannot be read, an error in the plan file, or something other than a codeplan page at the page place | an unexpected error |
+| `check` | no problems | orphans, contested or unwatched files, an out of date page, or a warning | the config, plan or progress file cannot be read, an error in the plan or progress file, or something other than a codeplan page at the page place | an unexpected error |
 | `update` | written, already up to date, or no plan file | contested files (nothing written) | as for `check` | an unexpected error |
 | `draft` | printed | — | an option, the config file or the repository cannot be used | an unexpected error |
-| `summary` | printed, with or without warnings, orphans, contested or unwatched files | — | an error in the plan file, no plan file, or the config or plan file cannot be read | an unexpected error |
-| `snapshot` | printed, with or without findings and problems | — | the config cannot be used, or the plan file is not JSON | an unexpected error |
+| `summary` | printed, with or without warnings, orphans, contested or unwatched files | — | an error in the plan or progress file, no plan file, or the config, plan or progress file cannot be read | an unexpected error |
+| `snapshot` | printed, with or without findings and problems | — | the config cannot be used, or the plan or progress file is not JSON | an unexpected error |
 | `report` | printed, with or without findings and problems | — | as for `snapshot`, or the `--base` file cannot be used | an unexpected error |
 | `history` | printed, with or without skipped files | — | not one directory given, an option given, the directory cannot be read, or no file in it is a snapshot | an unexpected error |
 | `stamps` | printed, also with no line; it does not mean the evidence is right | — | the config cannot be used, there is no plan file, or the plan file is not JSON | an unexpected error |
@@ -73,14 +73,15 @@ The first of these that applies decides the result:
 
 1. A config error (including a `page` outside `home` or outside the
    repository): both exit with 2.
-2. A plan file that is not JSON: both exit with 2.
+2. A plan file that is not JSON, or a plan file with a progress file beside
+   it that is not JSON: both exit with 2.
 3. Something other than a codeplan page at the page place (a directory, a
    symbolic link, a file that does not start with the page's first line,
    an empty file), or a symbolic link among the directories from the
    repository root to the page: both exit with 2 and leave it as it is.
 4. No plan file: `update` writes nothing, says so and exits with 0; `check`
    reports `no-plan` and exits with 1 without comparing the page.
-5. An error in the plan file: `update` writes nothing and exits with 2;
+5. An error in the plan file or the progress file: `update` writes nothing and exits with 2;
    `check` exits with 2 without comparing the page.
 6. Contested files: `update` writes nothing and exits with 1 (an earlier
    page stays); `check` lists them with the other problems and exits with 1
@@ -88,14 +89,16 @@ The first of these that applies decides the result:
 
 Orphans, unwatched files and warnings do not stop `update`.
 
+`draft`, `history` and `stamps` do not read the progress file.
+
 ## `check`
 
 `check` prints the languages, the number of watched files and, for each
 part, its file and line counts, then a summary line. When everything is in
 order the summary is `check: ok`. Otherwise it lists, on standard error,
 orphans, contested files, unwatched files, the page if it is out of date,
-and the plan file's findings (see [diagnostics](diagnostics.md)), each with
-a line saying how to fix it.
+and the findings in the plan file and the progress file (see
+[diagnostics](diagnostics.md)), each with a line saying how to fix it.
 
 With `--no-page`, `check` does not compare the page and does not read the
 page place: a page that is out of date or not there, or something else at

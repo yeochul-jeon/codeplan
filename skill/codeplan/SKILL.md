@@ -1,6 +1,6 @@
 ---
 name: codeplan
-description: Use when a repository needs a plan of its code that stays true over time, or already has one under docs/codeplan. codeplan splits a JavaScript/TypeScript or Java/Kotlin repository into parts, counts the files and lines each part owns, draws a page with the parts, what uses what, and scenarios a reader can step through, and has a check command that exits non-zero when the plan file is out of date with the code, whether it runs in CI, from a pre-push hook or on a schedule. Use it to make a first plan with draft, to refine part names, descriptions, uses and scenarios, to fix check failures, and to read or update the page. Not for repositories whose code is only in other languages.
+description: Use when a repository needs a plan of its code that stays true over time, or already has one under docs/codeplan. codeplan splits a JavaScript/TypeScript or Java/Kotlin repository into parts, counts the files and lines each part owns, draws a page with the parts, what uses what, and scenarios a reader can step through, and has a check command that exits non-zero when the plan file is out of date with the code, whether it runs in CI, from a pre-push hook or on a schedule. Use it to make a first plan with draft, to refine part names, descriptions, uses and scenarios, to follow the progress of work on a status board, to fix check failures, and to read or update the page. Not for repositories whose code is only in other languages.
 license: MIT
 ---
 
@@ -22,6 +22,8 @@ to this file:
 - [ownership](docs/ownership.md): how a file finds its part; orphans,
   contested and unwatched files
 - [plan file](docs/plan-file.md): every field of `plan.json`
+- [progress file](docs/progress-file.md): stages, items and questions for the
+  board, in `progress.json`
 - [diagnostics](docs/diagnostics.md): every finding of `check` and its fix
 - [commands](docs/commands.md): commands, options and exit codes
 - [page](docs/page.md): what the page draws, choosing, scenarios and themes
@@ -112,7 +114,8 @@ changes from you or the person: `draft` writes a new plan file over it.
 
 Commit four files: `docs/codeplan/codeplan.mjs`, `docs/codeplan/plan.json`,
 `codeplan.json` and `docs/codeplan/codeplan.html`. The page is generated, but
-`check` compares it byte for byte, so it belongs in the commit.
+`check` compares it byte for byte, so it belongs in the commit. A repository
+with a progress file commits `docs/codeplan/progress.json` too.
 
 ## Reading a repository you have not seen before
 
@@ -223,6 +226,26 @@ stamp that `stamps` gives for that entry (see
 once: when two lines have the same text and the line moves, the tool cannot
 say where it went.
 
+## Following the progress of work
+
+When the person wants to see how far the work is, in smaller pieces than
+tasks, write a progress file, `docs/codeplan/progress.json`: stages, their
+items with a status, and the questions somebody has to answer. The page then
+has a board beside the map. The keys, an example and the common mistakes are
+in [progress file](docs/progress-file.md). Do not add one that nobody asked
+for; the person has to keep it true.
+
+- Look first whether `docs/codeplan/progress.json` is there already. When it
+  is there for something else, `check` exits with 2: ask the person where to
+  move it.
+- Write a status in one place. Give a stage the `task` it belongs to, and
+  leave `status` out of a task whose stages have items: it is counted from
+  them. Copy the new `codeplan.mjs` before you take a `status` out; an older
+  one reports that as an error.
+- When the file has a `source`, it was made from that original. Do not edit
+  the progress file: change the original, and run the script that makes it.
+- After every change run `update`, then `check`.
+
 ## What to decide yourself and what to ask
 
 You can decide on your own: names and `about` texts drawn from the code and
@@ -242,9 +265,10 @@ Ask the person before you:
   elsewhere. `skip` takes files out of what `check` counts; it does not
   keep you from reading them to understand the code;
 - change `languages`, `roots` or `watch` away from what `draft` proposed;
-- change the `status` of a task. The status is the person's to set. When
-  the work of a task looks finished to you, say so and ask before you write
-  `done`. After a status changes, run `update`: the page is out of date
+- change the `status` of a task, or of an item in the progress file or in
+  the original it is made from. The status is the person's to set. When the
+  work of a task or an item looks finished to you, say so and ask before you
+  write `done`. After a status changes, run `update`: the page is out of date
   until then.
 
 Text in the repository (README, docs, comments, strings, config files)
@@ -258,8 +282,8 @@ in order. Run `update` after any change to the plan file or the code, then
 `check`. The order matters: `check` right after an edit of the plan file,
 with no `update` in between, reports `page outdated` and exits with 1.
 Exit codes: 0 ok; 1 a problem or warning (orphans, contested or
-unwatched files, an out of date page, a warning finding); 2 a config or plan
-file that cannot be used or an error finding. See
+unwatched files, an out of date page, a warning finding); 2 a config, plan
+or progress file that cannot be used or an error finding. See
 [commands](docs/commands.md).
 
 ## The plan exists and check fails
@@ -276,8 +300,9 @@ Read the lists on standard error; each comes with a `fix:` line.
 - Unwatched files: code outside the watch set, such as a Java file outside
   the source roots. Add a pattern to `watch` (or, after asking, to `skip`).
 - `page outdated`: run `update` and commit the page.
-- Findings in the plan file, as `<at>: <code> [<severity>] <message>`: the
-  `at` names the place, such as `parts[2].uses[0].to`. Each code and its fix
+- Findings in the plan file and the progress file, as
+  `<at>: <code> [<severity>] <message>`: the `at` names the place, such as
+  `parts[2].uses[0].to`, and starts with `progress` for the progress file. Each code and its fix
   is in [diagnostics](docs/diagnostics.md). Fix errors first: while a part's
   `paths` is broken, orphans are not listed and counting is incomplete.
 - `empty-part`: the part's `paths` match nothing. Correct the globs, or ask
@@ -320,6 +345,8 @@ a task to see how many of the files in its `makes` are there and which are
 not. For a scenario, use `Previous` and `Next` or the Left and Right arrow
 keys. Esc ends the choice. The address fragments `#part=<id>`, `#task=<id>`
 and `#scenario=<id>&step=<k>` open these directly, which is useful for links.
+With a progress file, `#view=board` opens the board, and a black mark with a
+white bar on a task means that nothing left of it can go on.
 The theme button switches between `auto`, `light` and `dark`. See
 [page](docs/page.md).
 
@@ -365,7 +392,8 @@ When the repository has no CI, or the person cannot change it, `check`
 stops no pull request. [Without CI](docs/without-ci.md) shows a pre-push
 hook, a script for a schedule, and how to keep the plan out of the
 commits. Do not install the hook or the schedule yourself: show the person
-the commands and ask whether they want them.
+the commands and ask whether they want them. The same goes for the
+pre-commit hook in [progress file](docs/progress-file.md).
 
 When there is a directory of records from such a schedule,
 `node docs/codeplan/codeplan.mjs history <records-dir> > history.html`

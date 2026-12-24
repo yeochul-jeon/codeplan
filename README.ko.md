@@ -20,6 +20,12 @@ task(상태와 만들 파일을 적은 일 단위). 도구가
 셉니다. 이 둘로 codeplan은 HTML page 하나를 씁니다. 이 page는 part를
 그리고, 읽는 사람이 scenario를 한 step씩 넘겨 볼 수 있게 합니다.
 
+일을 task보다 잘게 나눠 볼 때는 파일을 하나 더 둡니다. 진행 파일입니다.
+여기에 단계와 단계마다의 세부 작업, 아직 정하지 않은 질문을 적습니다.
+그러면 page에 현황판이 생겨 지금 하는 일, 막히거나 기다리는 일, 시작할 수
+있는 일, 누군가 정해야 할 것이 보입니다.
+[진행 파일 참고 문서](skill/codeplan/docs/progress-file.md)를 보십시오.
+
 `check`는 감시하는 파일이 어느 part에도 속하지 않을 때, 두 part가 같은
 파일을 같은 강도로 가질 때, 코드가 감시 범위 밖에 있을 때, 계획 파일에
 오류가 있을 때, page가 계획 파일과 코드에 더 이상 맞지 않을 때
@@ -78,6 +84,7 @@ external, scenario를 더합니다.
 |---|---|
 | `docs/codeplan/codeplan.mjs` | 도구 |
 | `docs/codeplan/plan.json` | 계획 파일 |
+| `docs/codeplan/progress.json` | 진행 파일(쓰는 저장소만) |
 | `codeplan.json` | 설정 파일(기본값이 맞으면 없어도 됩니다) |
 | `docs/codeplan/codeplan.html` | page |
 
@@ -110,8 +117,8 @@ jobs:
 종료 코드 1은 계획이 코드에 비해 최신 상태가 아니라는 뜻입니다. orphan,
 contested, unwatched 파일이 있거나, 계획 파일에 경고가 있거나, `update`가
 바꿀 page가 있습니다. `update`를 실행하고 나열된 문제를 고친 뒤
-커밋합니다. 종료 코드 2는 설정 파일이나 계획 파일을 쓸 수 없거나 계획
-파일에 오류가 있다는 뜻입니다. 종료 코드 3은 codeplan이 예상하지 못한
+커밋합니다. 종료 코드 2는 설정 파일, 계획 파일, 진행 파일 가운데 하나를
+쓸 수 없거나 거기에 오류가 있다는 뜻입니다. 종료 코드 3은 codeplan이 예상하지 못한
 오류입니다. 한 줄을 출력하고, `CODEPLAN_STACK`이 설정되어 있으면 스택도
 출력합니다.
 
@@ -146,6 +153,7 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - [설정 파일](skill/codeplan/docs/config.md)
 - [어느 part가 파일을 갖는지](skill/codeplan/docs/ownership.md)
 - [계획 파일](skill/codeplan/docs/plan-file.md)
+- [진행 파일](skill/codeplan/docs/progress-file.md)
 - [진단](skill/codeplan/docs/diagnostics.md)
 - [명령](skill/codeplan/docs/commands.md)
 - [page](skill/codeplan/docs/page.md)

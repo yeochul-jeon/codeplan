@@ -25,6 +25,10 @@ chmod +x .git/hooks/pre-push
 - `check` reads the files on disk, not the commits that are pushed. A
   change you have not committed is counted too.
 
+A pre-commit hook that writes the page when the plan file or the progress
+file is in the commit is in
+[Progress file](progress-file.md#writing-the-page-before-each-commit).
+
 ## Checking on a schedule
 
 A script can run `snapshot` in a clone at fixed times and keep what it

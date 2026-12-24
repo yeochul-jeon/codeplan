@@ -124,7 +124,7 @@ remove `planned` in the change that adds the code. The tool never changes
 |---|---|---|
 | `id` | yes | A unique id. |
 | `name` | yes | What the work is. May be empty; the page then shows the id. |
-| `status` | yes | `todo`, `doing` or `done`, in exactly these letters. |
+| `status` | yes, but see below | `todo`, `doing` or `done`, in exactly these letters. |
 | `parts` | no | The ids of the parts the task works on. Missing means `[]`. An id written twice counts once. |
 | `makes` | no | The files the task is to make, as paths from the repository root. Missing means `[]`. A path written twice counts once. |
 | `note` | no | A note for people. |
@@ -132,6 +132,10 @@ remove `planned` in the change that adds the code. The tool never changes
 A task is a unit of work that people write down with its status. One task
 may name several parts. People set `status`; the tool never changes it, and
 `draft` does not write tasks.
+
+`status` can be left out only when a [progress file](progress-file.md) has
+items for the task: the status is then counted from them. When it is there
+too and differs, the counted one is used.
 
 For each task the tool counts how many of the paths in `makes` are files in
 the repository. A path is a file there when a regular file is at that place

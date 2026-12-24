@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import { COMMANDS, OPTIONS, run } from "../src/cli.js";
 import { KEYS } from "../src/config.js";
 import { PAGE_COLOURS, THEMES } from "../src/page.js";
+import { diagnoseProgress, KNOWN as PROGRESS_KEYS } from "../src/progress.js";
 import { diagnosePlan, KNOWN, preparePlan, SEVERITY } from "../src/validate.js";
 import { lines, makeRepo, tempDir, writeTree } from "./helpers.js";
 
@@ -55,6 +56,11 @@ describe("names in the code and in the docs", () => {
   test("plan file keys", () => {
     expect(sorted(firstColumn(doc("plan-file.md"), "## Fields"))).toEqual(sorted(Object.values(KNOWN).flat()));
   });
+  test("progress file keys, in the table of the object that has them", () => {
+    const keys = doc("progress-file.md").split("\n## ").find((s) => s.startsWith("Keys\n"))!;
+    const tables = keys.split("\n### ").slice(1).map((s) => [...s.matchAll(/^\| `([^`]+)`/gm)].map((m) => m[1]!));
+    expect(tables.map(sorted)).toEqual(Object.values(PROGRESS_KEYS).map(sorted));
+  });
   test("theme tokens", () => {
     const tokens = [...Object.keys(THEMES.light), ...Object.keys(PAGE_COLOURS.light)];
     expect(sorted(firstColumn(doc("page.md"), "## Themes"))).toEqual(sorted(tokens));
@@ -86,6 +92,19 @@ describe("examples in the docs", () => {
       }
     }
     expect(plans).toBeGreaterThan(0);
+  });
+
+  test("every progress file example has no finding, with the tasks its document shows", () => {
+    let files = 0;
+    for (const file of DOCS) {
+      const values = [...read(file).matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]!) as Record<string, any>);
+      const tasks = new Set<string>(values.flatMap((v) => v.tasks ?? []).map((t: { id: string }) => t.id));
+      for (const value of values.filter((v) => "stages" in v)) {
+        files++;
+        expect(diagnoseProgress(value, tasks), file).toEqual([]);
+      }
+    }
+    expect(files).toBe(2);
   });
 
   test("the README quick start runs and check exits with 0", () => {
@@ -387,6 +406,78 @@ describe("the examples for use without CI", () => {
     expect(sh(repo, "-e", "-c", line.replaceAll("/path/to/records", records)).status).toBe(0);
     expect(read(join(records, "history.html"))).toBe(after.stdout);
     expect(run(["history", records], repo).stdout).toBe(after.stdout);
+  });
+});
+
+describe("the examples of the progress file doc", () => {
+  const text = doc("progress-file.md");
+  const blocks = (lang: string) => [...text.matchAll(new RegExp(`^ *\`\`\`${lang}\\n([\\s\\S]*?)\`\`\``, "gm"))].map((m) => m[1]!);
+  const [smallest, tasks, linked] = blocks("json") as [string, string, string];
+  const [write, fromSource, install] = blocks("sh") as [string, string, string];
+  const env = { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}` };
+  const sh = (cwd: string, script: string) => spawnSync("sh", ["-e", "-c", script], { cwd, encoding: "utf8", env, timeout: 60_000 });
+  const orchard = (more: Record<string, string> = {}) =>
+    makeRepo({
+      "package.json": lines(1),
+      "src/water/valve.ts": lines(3),
+      "docs/codeplan/plan.json": JSON.stringify({ format: 1, name: "orchard", about: "", parts: [{ id: "water", name: "Water", about: "", paths: ["src/water/**"] }], ...JSON.parse(tasks) }),
+      "docs/codeplan/codeplan.mjs": read(join(skill, "codeplan.mjs")),
+      ...more,
+    });
+  const PROGRESS = "docs/codeplan/progress.json";
+  const status = (repo: string) => (JSON.parse(run(["snapshot"], repo).stdout) as { tasks: { status: string }[] }).tasks[0]!.status;
+
+  test("the smallest file and the linked one give a page, and the task its status", () => {
+    const repo = orchard({ [PROGRESS]: linked });
+    const out = sh(repo, write);
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toContain("check: ok");
+    expect(status(repo)).toBe("doing");
+    // The smallest one stands in a plan whose tasks have their status.
+    writeTree(repo, { [PROGRESS]: smallest, "docs/codeplan/plan.json": read(join(repo, "docs/codeplan/plan.json")).replace('"id":"rota"', '"status":"todo","id":"rota"') });
+    expect(sh(repo, write).stdout).toContain("check: ok");
+    expect(status(repo)).toBe("todo");
+  });
+
+  test("a script writes the file and the page in one line, with ids made from others", () => {
+    const [id] = blocks("js");
+    const upper = linked.replace(/"(s3-\d)"/g, (_, x: string) => `"${x.toUpperCase().replace("-", ".")}"`);
+    expect(upper).toContain('"S3.1"');
+    const script = `${id}\nconst p = ${upper};\nfor (const x of p.stages[0].items) { x.id = id(x.id); if (x.after) x.after = x.after.map(id); }\nfor (const q of p.questions) q.blocks = q.blocks.map(id);\nconsole.log(JSON.stringify(p));\n`;
+    const repo = orchard({ "tools/progress.mjs": script, "codeplan.json": JSON.stringify({ skip: ["tools/**"] }) });
+    const out = sh(repo, fromSource);
+    expect(out.status, out.stderr).toBe(0);
+    expect(JSON.parse(read(join(repo, PROGRESS)))).toEqual(JSON.parse(linked));
+    expect(run(["check"], repo).code).toBe(0);
+  });
+
+  test("the pre-commit hook puts the page in a commit of the progress file, and only then", () => {
+    const repo = orchard({ [PROGRESS]: linked });
+    const git = (...args: string[]) => {
+      const out = spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8", env });
+      expect(out.status, out.stderr).toBe(0);
+      return out.stdout.trim();
+    };
+    const commit = (...files: string[]) => {
+      git("add", ...files);
+      git("commit", "-q", "-m", "x");
+      return git("show", "--name-only", "--format=").split("\n");
+    };
+    const page = "docs/codeplan/codeplan.html";
+    git("init", "-q");
+    const out = sh(repo, install);
+    expect(out.status, out.stderr).toBe(0);
+    expect(commit(".")).toContain(page);
+    writeTree(repo, { "notes.txt": "x\n" });
+    expect(commit("notes.txt")).toEqual(["notes.txt"]);
+    writeTree(repo, { [PROGRESS]: linked.replace("Print the rota", "Print the new rota") });
+    expect(commit(PROGRESS)).toEqual([page, PROGRESS]);
+    expect(git("status", "--porcelain")).toBe("");
+    expect(run(["check"], repo).code).toBe(0);
+    // An error in the file stops the commit.
+    writeTree(repo, { [PROGRESS]: linked.replace('"doing"', '"Doing"') });
+    git("add", PROGRESS);
+    expect(spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "x"], { cwd: repo, env }).status).not.toBe(0);
   });
 });
 

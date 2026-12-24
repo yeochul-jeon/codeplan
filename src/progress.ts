@@ -3,7 +3,7 @@
 // "progress"; the order is that of plan.json's findings (see validate.ts).
 import { arrayOf, diagnostic, fieldChecks, isObj, validId, type Diagnostic, type Obj, type Status } from "./validate.js";
 
-const KNOWN = {
+export const KNOWN = {
   progress: ["format", "source", "stages", "questions", "note"],
   stage: ["id", "name", "task", "start", "end", "items", "note"],
   item: ["id", "name", "status", "after", "waits", "note"],

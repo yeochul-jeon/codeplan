@@ -91,11 +91,11 @@ The blocks, in order; one that has nothing to say is left out:
 | Block | What it holds |
 |---|---|
 | Status line | `check: ok`, or `check: fails (…)` with what `check` would count: errors, warnings, orphan, contested and unwatched files, a page that is outdated, missing or not a codeplan page, and incomplete counting. |
-| `### Findings` | The findings in the plan file, as `check` prints them. |
+| `### Findings` | The findings in the plan file and the progress file, as `check` prints them. |
 | `### Files in no part` | The orphan files. When counting is incomplete, one sentence says so in place of the list. |
 | `### Contested files` | Each contested file and the parts that own it equally. |
 | `### Unwatched files` | Code outside the watch set. |
-| `### Tasks` | A table of the tasks: id, status and `<n> of <m>`, the number of the task's `makes` paths that are files in the repository. Files is empty for a task with no `makes`. |
+| `### Tasks` | A table of the tasks: id, status and `<n> of <m>`, the number of the task's `makes` paths that are files in the repository. Files is empty for a task with no `makes`. The status is the one counted from the [progress file](progress-file.md) when that has items for the task. |
 | `### JS and TS imports` | When the JS and TS imports were read (the `js` language, every part counted, no contested file): the files read, the import paths that look relative or match a `paths` key and give no file, and the `import-needs-check` lines. With `--base`, the base's three numbers follow when the base has them. It does not change the status line. |
 | `### Evidence entries with a stamp` | When the head or, with `--base`, the base snapshot has `stampEntries`: the five numbers of the head, then with `--base` the base's numbers and the entries reported on one side only. See [evidence entries with a stamp](#evidence-entries-with-a-stamp). It does not change the status line. |
 | `### Changes` | Only with `--base`: a table of the parts whose counts changed, new parts and removed parts, then a table of the tasks that changed, new tasks and removed tasks. |
@@ -203,7 +203,7 @@ they are.
 | `orphans` | The orphan files; empty when `complete` is `false`. |
 | `contested` | Each contested file with its `path` and `parts`. |
 | `unwatched` | Code outside the watch set. |
-| `tasks` | The tasks in plan file order, each with `id`, `status` (`null` when the plan file's value is not one of the three), `makes` (its paths, each once) and `missing` (those that are not files in the repository). |
+| `tasks` | The tasks in plan file order, each with `id`, `status` (the one counted from the progress file when that has items for the task; `null` when nothing gives one of the three), `makes` (its paths, each once) and `missing` (those that are not files in the repository). |
 | `diagnostics` | The findings, each with `at`, `code`, `severity` (`error`, `warning` or `info`), `message` and `fix`. A finding of an evidence entry with a stamp also has `entry`: the entry's `part`, `to` and `evidence`, as the `stamps` command prints them. It is left out when the part id or the `to` value is not of the id form, and when two such findings have the same three values. A base with an `entry` that is not three strings is refused. |
 
 Paths are in code unit order. The document holds no time and no absolute

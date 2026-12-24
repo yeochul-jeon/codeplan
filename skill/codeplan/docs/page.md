@@ -45,6 +45,36 @@ In a plan without tasks there are no states and no numbers. The areas of the
 zones have four colours, in turn, and the list has the zones and every step
 of every scenario.
 
+## The board
+
+When there is a [progress file](progress-file.md), the page has two views,
+and the buttons `Map` and `Board` at the top change between them. Beside the
+buttons, the map view also has the numbers of items that are `doing`,
+`blocked` and `done`, and the planned end. Without a progress file there are no buttons and the
+page is the map.
+
+The board has, from the top:
+
+- the numbers of items by status and the number of questions. A number with
+  a list on the board goes to it. When a list starts below the window, its
+  first entries are beside the number;
+- a row for each stage: the number and the parts of its task, a cell for
+  each item (a bar with numbers when there are too many), how many are done,
+  and with dates a bar in a scale of months;
+- `Now`: the items that are doing, blocked, waiting, or can start. Click one
+  to go to its stage;
+- `To decide`: the questions.
+
+Click a row to open its items, and again to close them. For a stage of a
+task this is choosing the task, on the map too. What is chosen stays when the
+view changes.
+
+On the map, a black mark with a white bar is on each task that is `stuck`: on
+its boxes and at its number. The line of the states then has the mark with
+the word. The pane of the task says which items hold it up, and the panes of
+tasks and parts list their stages. What stuck, `Blocked` and `Waiting` mean is
+in [Progress file](progress-file.md#what-the-board-says).
+
 ## Where the boxes are
 
 The page places the boxes when it opens and again when the window changes
@@ -147,10 +177,12 @@ The address says what is chosen, so a link can open it:
 | `#task=<id>` | the task |
 | `#scenario=<id>&step=<k>` | step k of the scenario; the first step is 1 |
 | `#scenario=<id>` | the first step |
+| `#stage=<id>` | with a progress file: a stage without a task |
+| `view=board` | with a progress file: the board, alone (`#view=board`) or after one of the others (`#task=<id>&view=board`) |
 
 A `step` that is not a whole number from 1 to the number of steps opens the
-first step. The page looks for the keys `scenario`, `task` and `part` in
-this order and reads only the first one that is there. An unknown id or key
+first step. The page looks for the keys `scenario`, `task`, `part` and
+`stage` in this order and reads only the first one that is there. An unknown id or key
 opens nothing. When the address of an open page changes, an unknown id or
 key changes nothing, and an address without a fragment ends the choice.
 Choosing changes the address and adds nothing to the browser history.
