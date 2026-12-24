@@ -247,9 +247,10 @@ export class El {
     const full = { target: this, ...event };
     for (let e: El | null = this; e; e = e.parentNode) for (const fn of e.listeners.get(type) ?? []) fn(full);
   }
-  // A click of the user: a button takes the focus, one that is disabled nothing.
+  // A click of the user: a button takes the focus, one that is disabled or
+  // hidden with visibility nothing.
   click() {
-    if (this.disabled) return;
+    if (this.disabled || visibility(this) === "hidden") return;
     if (this.name === "button") this.focus();
     this.dispatch("click");
   }

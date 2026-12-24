@@ -181,6 +181,7 @@ const PAGES: [string, Made][] = [
   ["no progress file and no tasks", { parts: PARTS }],
   ["no tasks", { parts: PARTS, progress: progress([]) }],
   ["a progress file and no item", { ...FULL, progress: progress([]) }],
+  ["one task", { ...FULL, tasks: [task("one", "doing")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "doing") }]) }],
   ["everything", FULL],
 ];
 
@@ -210,7 +211,14 @@ describe.each(PAGES)("the button and the window: %s", (_, made) => {
 
   test("Close, the button again and Esc close it, and the focus goes in and back", () => {
     for (const size of [WIDE, NARROW]) {
-      for (const end of [(v: Viewer) => close(v).click(), (v: Viewer) => button(v).click(), (v: Viewer) => v.press("Escape")]) {
+      // Without a progress file the button is beside the theme. With a task
+      // being done that is in the list, which the help lies over.
+      const under = !board && size === WIDE && made.tasks !== undefined;
+      const seen = open(made, "", size);
+      button(seen).click();
+      button(seen).click();
+      expect(isOpen(seen)).toBe(under);
+      for (const end of [(v: Viewer) => close(v).click(), ...(under ? [] : [(v: Viewer) => button(v).click()]), (v: Viewer) => v.press("Escape")]) {
         const v = open(made, "", size);
         button(v).click();
         expect([isOpen(v), v.doc.activeElement]).toEqual([true, help(v)]);
@@ -263,7 +271,7 @@ describe.each(PAGES)("the button and the window: %s", (_, made) => {
       expect(v.doc.activeElement).toBe(inside);
     }
     // The list under the map in a narrow window is not under the help.
-    if (!made.tasks) return;
+    if (!made.tasks?.[1]) return;
     const v = open(made, "", NARROW);
     button(v).click();
     const row = v.one('aside [data-task="two"]');
