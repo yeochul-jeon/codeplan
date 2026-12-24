@@ -166,21 +166,10 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - `draft` reads `roots` from the config file only as plain paths, not as
   globs.
 - The page loads nothing from outside and holds no absolute path or time.
-- When a new `codeplan.mjs` places the lines in another way, `check` reports
-  the page of a plan that draws lines as outdated once; run `update`.
-- The `codeplan.mjs` that added the raised picture writes every page
-  differently, so `check` reports each page as outdated until you run
-  `update`.
-- The `codeplan.mjs` that added zooming and zone colours writes every page
-  differently, so `check` reports each page as outdated until you run
-  `update`.
-- The `codeplan.mjs` that added bold names, two-line names and zone colours
-  in the raised picture writes every page differently, so `check` reports
-  each page as outdated until you run `update`.
-- The `codeplan.mjs` that added the map of tasks writes every page
-  differently, so `check` reports each page as outdated until you run
-  `update`. The raised picture, zooming and the lines between parts are no
-  longer on the page; choose a part to see what it uses.
+- The `codeplan.mjs` that replaced the picture with the map of parts writes
+  every page differently, so `check` reports each page as outdated until you
+  run `update`. The raised picture, zooming and the lines between parts are
+  no longer on the page; choose a part to see what it uses.
 - The page places the boxes in the browser, so another font or window size
   can show them in other places.
 - An external that no part uses, no step is at and no text names is not on

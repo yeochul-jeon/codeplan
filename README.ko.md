@@ -167,16 +167,7 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
 - `draft`는 설정 파일의 `roots`를 glob이 아니라 일반 경로로만 읽습니다.
 - page는 밖에서 아무것도 불러오지 않고 절대 경로나 시간이 들어 있지
   않습니다.
-- 새 `codeplan.mjs`가 선을 다른 방법으로 놓으면, 선을 그리는 계획의 page를
-  `check`가 한 번 outdated로 알립니다. `update`를 돌리십시오.
-- 높이 그림을 더한 `codeplan.mjs`는 모든 page를 다르게 쓰므로,
-  `update`를 돌릴 때까지 `check`가 page마다 outdated로 알립니다.
-- 확대·축소와 zone 색을 더한 `codeplan.mjs`는 모든 page를 다르게 쓰므로,
-  `update`를 돌릴 때까지 `check`가 page마다 outdated로 알립니다.
-- 이름 굵게, 두 줄 이름, 높이 그림의 zone 색을 더한 `codeplan.mjs`는 모든
-  page를 다르게 쓰므로, `update`를 돌릴 때까지 `check`가 page마다
-  outdated로 알립니다.
-- task의 지도를 더한 `codeplan.mjs`는 모든 page를 다르게 쓰므로,
+- 그림을 part의 지도로 바꾼 `codeplan.mjs`는 모든 page를 다르게 쓰므로,
   `update`를 돌릴 때까지 `check`가 page마다 outdated로 알립니다. 높이 그림,
   확대·축소, part 사이의 선은 이제 page에 없습니다. part를 고르면 무엇을
   쓰는지 보입니다.

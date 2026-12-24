@@ -30,11 +30,11 @@ pixels the list is under the map.
 A box has the name of the part, or the id when the name is empty, and its
 line and file counts. Where there is room it also has sentences from `about`
 and the names of the parts that use it and that it uses. When all parts of a
-zone, three or more, have names with the same first words, those are on a
-small line of its own where it fits. A planned part has a dashed border and the word
-`planned` in place of the counts. A name that does not fit ends in `…`; the
-info pane has all of it. Text from the plan file is always shown as text,
-never as HTML.
+zone, three or more, have names that start with the same words, a box can
+show those words on a small line above the rest of the name. A planned part
+has a dashed border and the word `planned` in place of the counts. A name
+that does not fit ends in `…`; the info pane has all of it. Text from the
+plan file is always shown as text, never as HTML.
 
 An external has no box. Its name is shown where a part uses it, where a step
 of a scenario is at it, and where a text names it. An external that none of
