@@ -59,7 +59,8 @@ In a wide window the help lies over the list beside the map, and on the board
 over its right side. In a narrow one it is at the foot of the window, in
 place of the info pane. The page can be used while it is open. Click `Close`
 or press Esc to close it. The button closes it too, where the help does not
-lie over it.
+lie over it. On the board of a wide window it closes too when the keyboard
+goes to a button that is under it.
 
 ## The board
 
