@@ -11,18 +11,21 @@
 //   so areas follow the weights: 1 below 100 lines, and 0.36 more at 100
 //   and at each four times that. A cost says how far a rectangle is from
 //   holding its name, its counts and a number, and from a good shape. It is
-//   200 more when a word of the name does not fit, and 5000 more when a name
-//   with no place to break would have fewer than three letters on a line.
+//   200 more when a word of the name does not fit.
 //   Ways that cost more than the best one so far end early: limit is that
 //   cost, and spent is what the runs before have cost at least. Equal costs
 //   go to the smaller count of rows, whatever the order they are tried in.
-//   In some plans every way gives some zone too little, such as one small
-//   part alone in a zone beside three large ones. Then layOut goes on with
-//   held: a zone gets no less than its name needs and 60 pixels, and the
-//   others share the rest by weight.
 //   When a part has no place or a rectangle has no size, the map is laid
 //   out again 10% higher, at most TRIES times. A map too narrow for any
 //   height then gets every zone and every part in a row of its own.
+//   A part can still get a box as narrow as a column, as one small part alone
+//   in a zone beside three large ones: every way gives some zone too little,
+//   and nothing tells them apart. thin counts the boxes whose number is too
+//   low or whose name breaks into one or two letters. Only when there are
+//   some, all is done once more with held: a zone gets no less than its name
+//   needs and 60 pixels, the others share the rest by weight, and a name
+//   with no place to break costs 5000 where three letters have no room. That
+//   is taken only when it has fewer such boxes.
 // raise, called by place unless told not to: each row made high enough for what its parts
 //   must show. It asks for the numbers of all the tasks a part has, so the
 //   status of a task moves nothing.
@@ -158,6 +161,7 @@ export function mapTools(textWidth: TextWidth) {
   const BREAKS = /[^\s\-./_]*[\-./_]+|[^\s\-./_]+\s*|\s+/g;
   const WORDS = /[^\s-]*-+|[^\s-]+\s*|\s+/g;
   const DIGIT_WIDTHS = [60, 41, 60, 60, 63, 60, 60, 57, 60, 60];
+  let held = false;
   type Need = { rows: (width: number) => number; least: number; extra: number };
   type Item = MapPart & { start: string; need: Need; weight: number };
   type Found = { cost: number; at?: Map<string, Rect>; tried?: number };
@@ -205,7 +209,7 @@ export function mapTools(textWidth: TextWidth) {
     let start = names[0]!;
     for (const name of names) while (!name.startsWith(start)) start = start.slice(0, -1);
     start = start.slice(0, Math.max(...["-", "/", ".", "_", " "].map((c) => start.lastIndexOf(c))) + 1);
-    return start.length >= 6 ? start : "";
+    return start.length >= 6 && !names.includes(start) ? start : "";
   }
   function needOf(part: MapPart, start: string): Need {
     const rest = part.name.slice(start.length);
@@ -219,7 +223,7 @@ export function mapTools(textWidth: TextWidth) {
     const known = new Map<number, number>();
     return {
       rows: (width) => {
-        if (unbroken) return width < three ? 99 : Math.min(4, Math.ceil((all * 1.05) / Math.max(1, width)));
+        if (unbroken) return held && width < three ? 99 : Math.min(4, Math.ceil((all * 1.05) / Math.max(1, width)));
         const w = Math.floor(width);
         const at = widths.findIndex((x) => x > w);
         if (!known.has(at)) known.set(at, wrap(rest, 12, 700, w)?.length ?? 0);
@@ -325,7 +329,7 @@ export function mapTools(textWidth: TextWidth) {
     }
   }
 
-  function layOut(input: MapInput, items: Map<string, Item>, H: number, held = false): MapPlaces & { cost: number } {
+  function layOut(input: MapInput, items: Map<string, Item>, H: number): MapPlaces {
     const { W, wide } = input;
     const head = headOf(input);
     const zones = input.zones.map((z) => {
@@ -372,12 +376,8 @@ export function mapTools(textWidth: TextWidth) {
       consider(true, k);
       if (wide && k > 1) consider(false, k);
     }
-    const { cost, cuts, rows, k, boxes } = best! as Way;
-    if (cost >= 1e6 && !held) {
-      const other = layOut(input, items, H, true);
-      if (other.cost < cost) return other;
-    }
-    const places = { zones: [] as Rect[], parts: new Map<string, Rect>(), H, rows, cost };
+    const { cuts, rows, k, boxes } = best! as Way;
+    const places: MapPlaces = { zones: [], parts: new Map(), H, rows };
     const whole = (r: Rect): Rect => {
       const x = Math.round(r.x + NOISE);
       const y = Math.round(r.y + NOISE);
@@ -428,16 +428,32 @@ export function mapTools(textWidth: TextWidth) {
         items.set(p.id, { ...p, start, need: needOf(p, start), weight: weightOf(p.lines) });
       }
     }
-    let H = input.H0;
-    let places: MapPlaces | null = null;
-    for (let i = 0; i < TRIES && !places; i++) {
-      places = layOut(input, items, H);
-      if (places.parts.size < items.size || [...places.zones, ...places.parts.values()].some((r) => r.w <= 0 || r.h <= 0)) places = null;
-      H = Math.ceil(H * 1.1);
-    }
-    places ??= stack(input);
-    if (raised) raise(input, items, places);
-    return places;
+    const tried = () => {
+      let H = input.H0;
+      let places: MapPlaces | null = null;
+      for (let i = 0; i < TRIES && !places; i++) {
+        places = layOut(input, items, H);
+        if (places.parts.size < items.size || [...places.zones, ...places.parts.values()].some((r) => r.w <= 0 || r.h <= 0)) places = null;
+        H = Math.ceil(H * 1.1);
+      }
+      places ??= stack(input);
+      if (raised) raise(input, items, places);
+      return places;
+    };
+    const thin = (places: MapPlaces) =>
+      [...places.parts].filter(([id, { w, h }]) => {
+        const p = items.get(id)!;
+        const least = input.wide ? 21 : 18;
+        const { name, numberHeight, pad } = face(p, p.start, w, h, numbersOf(input, p), false, least);
+        return (p.tasks && numberHeight < least) || (name.lines.slice(0, -1).some((line) => [...line].length < 3) && !wrap(p.name, name.size, 700, w - 2 * pad));
+      }).length;
+    const first = tried();
+    const many = thin(first);
+    if (!many) return first;
+    held = true;
+    const other = tried();
+    held = false;
+    return thin(other) < many ? other : first;
   }
 
   function face(part: MapPart, start: string, w: number, h: number, shown: MapNumber[], done: boolean, least: number, say?: MapSay, small = false): MapFace {
@@ -479,7 +495,7 @@ export function mapTools(textWidth: TextWidth) {
       const room = (below: number) => Math.max(1, Math.floor((h - top - startSize * 1.2 - 15 - under - below) / 12.54));
       const most = room(n > 0 ? 14 : done ? 12 : 0);
       lines = wrapped && wrapped.length <= most ? wrapped : clip(wrapped ?? wrapAnywhere(rest, 11, 700, inner), room(n > 0 ? 22 : done ? 12 : 0), 11, 700, inner);
-      if (lines[lines.length - 1]!.endsWith("…")) cut = wrapped ? "words" : "letters";
+      if (lines[lines.length - 1]?.endsWith("…")) cut = wrapped ? "words" : "letters";
     }
     const nameHeight = startSize * 1.2 + lines.length * size * 1.14;
     const countSize = Math.min(13, Math.max(11, size * 0.62));
@@ -604,14 +620,17 @@ export function mapTools(textWidth: TextWidth) {
     };
   }
 
+  // The widest numbers that as many tasks can have, whatever their status.
+  const numbersOf = (input: MapInput, p: MapPart): MapNumber[] =>
+    Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100))
+      .slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
   function raise(input: MapInput, items: Map<string, Item>, places: MapPlaces): void {
     const { zones, parts: at, rows } = places;
     const least = input.wide ? 21 : 18;
-    const widest = Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100));
     const lacks = (id: string) => {
       const p = items.get(id)!;
       const { w, h } = at.get(id)!;
-      const shown = widest.slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
+      const shown = numbersOf(input, p);
       for (let H = h; H <= h + 240; H += 2) {
         const all = face(p, p.start, w, H, shown, false, least);
         if (all.cut === "words" || all.end > H) continue;
@@ -669,13 +688,16 @@ export function mapTools(textWidth: TextWidth) {
     const W = Math.max(width, 120);
     // Only these may lose their end: a name of over 60 characters, and one
     // that is too wide for the whole width between its places to break.
-    const long = tasks.map((t) => [...t.name].length > 60 || !wrap(t.name, 14, 700, W - lead - 41, WORDS));
+    const long = (t: { name: string }) => [...t.name].length > 60 || !wrap(t.name, 14, 700, W - lead - 41, WORDS);
     const fit = (n: number, size: number, columns: number, parts: boolean, lines: number, cutting: boolean): Headline | null => {
       const badge = Math.round(Math.min(70, Math.max(24, size * (all === 1 ? 1.75 : 1.4))));
       const gap = Math.round(size * 0.45);
       const whereSize = Math.max(12, Math.min(18, size * 0.46));
       const side = Math.round(badge * 1.3) + gap + 4;
       const free = W - lead - (columns - 1) * 18;
+      const below = under && under + size * 0.11;
+      const deep = Math.ceil(n / columns);
+      if (columns * (side + 1) > free || deep * badge + 5 * (deep - 1) + below > most) return null;
       const shown = tasks.slice(0, n);
       // Columns as wide as their text when that fits, else equal ones.
       const own = Array<number>(columns).fill(0);
@@ -694,7 +716,7 @@ export function mapTools(textWidth: TextWidth) {
         // A name that must keep its end may still break inside a word.
         if (cutting) name ??= wrapAnywhere(t.name, size, 700, to);
         const full = name?.length;
-        if (cutting && (n === 1 || long[i])) name = clip(name!, lines, size, 700, to);
+        if (cutting && (n === 1 || long(t))) name = clip(name!, lines, size, 700, to);
         const where = parts ? wrap(t.where, whereSize, 500, to, WORDS) : [];
         if (!name || !where || name.length > lines) return null;
         items.push({ name, where, cut: name.length !== full && name[name.length - 1]!.endsWith("…") });
@@ -702,26 +724,30 @@ export function mapTools(textWidth: TextWidth) {
         rows[row] = Math.max(rows[row] ?? 0, badge, name.length * size * 1.15 + where.length * whereSize * 1.25);
       }
       const high = sum(rows, (x) => x) + 5 * (rows.length - 1);
-      return high + (under && under + size * 0.11) <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
+      return high + below <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
     };
-    for (let n = all; ; n--) {
+    // In the smallest letters a task is 42 wide with 18 beside it, and 24 high
+    // with 5 below it. More than that never fit, so none of those is tried.
+    const across = Math.max(1, Math.floor((W - lead + 18) / 60));
+    for (let n = Math.min(all, across * Math.floor((most + 5) / 29)); n > 0; n--) {
       const ways: [parts: boolean, lines: number, smallest: number][] = [[true, 2, 14], [false, 2, 14], [false, 9, 14]];
       if (n > 2) ways.unshift([true, 1, 16], [false, 1, 14]);
       for (const [parts, lines, smallest] of ways) {
         for (let size = 40; size >= smallest; size--) {
-          for (let columns = 1; columns <= n; columns++) {
+          for (let columns = 1; columns <= Math.min(n, across); columns++) {
             const found = fit(n, size, columns, parts, lines, false);
             if (found) return found;
           }
         }
       }
       for (let lines = 9; lines >= (n > 1 ? 2 : 1); lines--) {
-        for (let columns = 1; columns <= n; columns++) {
+        for (let columns = 1; columns <= Math.min(n, across); columns++) {
           const found = fit(n, 14, columns, false, lines, true);
           if (found) return found;
         }
       }
     }
+    return { stacked, lead, size: 14, whereSize: 12, badge: 24, gap: 6, widths: [W - lead], items: [] };
   }
 
   return { place, face, headline, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };

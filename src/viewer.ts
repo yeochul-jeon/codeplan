@@ -175,7 +175,7 @@ ${themeButton}
     for (const name of t.doing ? ["a"] : ["a", "b"]) {
       let x = 0;
       for (const d of String(t.number)) {
-        paths.push(el("path", { class: name, "stroke-width": (name === "a" ? 17.5 : 17.5 - 2 * line).toFixed(1), transform: "translate(" + x + " 0)", d: DIGITS[d] }));
+        paths.push(el("path", { class: name, "stroke-width": (name === "a" ? 17.5 : Math.max(0, 17.5 - 2 * line)).toFixed(1), transform: "translate(" + x + " 0)", d: DIGITS[d] }));
         x += numberWidth(d, 100) + 5;
       }
     }
@@ -349,7 +349,7 @@ ${themeButton}
       rest = doing.slice(h.items.length);
       if (narrow) {
         const used = first.getBoundingClientRect().top - top.getBoundingClientRect().top;
-        first.setAttribute("style", "-webkit-line-clamp:" + Math.min(2, Math.floor((72 - used) / 18.9)));
+        first.setAttribute("style", "-webkit-line-clamp:" + Math.max(1, Math.min(2, Math.floor((72 - used) / 18.9))));
       }
     }
     const heading = (text) => el("h3", null, text);
@@ -596,7 +596,9 @@ ${themeButton}
     }, 150);
   });
   window.addEventListener("hashchange", () => {
+    const { kind, id, step } = chosen;
     readFragment();
+    if (chosen.kind === kind && chosen.id === id && chosen.step === step) return;
     kept(show);
     toStep();
   });

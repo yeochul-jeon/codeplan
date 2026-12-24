@@ -243,6 +243,25 @@ test("a step scrolls to its part by the least, however it is shown; nothing else
   expect(seen()).toEqual([]);
 });
 
+test("an address that chooses nothing else changes nothing: lists stay open and the page stays where it is", () => {
+  const many = Array.from({ length: 8 }, (_, i) => `p${i}`);
+  const made: Made = { parts: many.map((id) => part(id, { uses: many })), scenarios: [{ id: "s", name: "S", steps: [{ at: "p1", does: "" }, { at: "p2", does: "" }] }] };
+  const v = open("#part=p1", { width: 1440, height: 900 }, made);
+  const pane = v.one('[data-role="info"]');
+  v.one('details[data-list="uses"]').setAttribute("open", "");
+  for (const hash of ["#part=nope", "#task=nope", "#picture=raised", "#part=p1"]) {
+    v.navigate(hash);
+    expect(v.one('[data-role="info"]'), hash).toBe(pane);
+    expect(v.one('details[data-list="uses"]').hasAttribute("open"), hash).toBe(true);
+  }
+  v.navigate("#scenario=s&step=2");
+  const scrolls = v.doc.scrolls.length;
+  for (const hash of ["#scenario=nope", "#scenario=s&step=2", "#other=1"]) v.navigate(hash);
+  expect(v.doc.scrolls.length).toBe(scrolls);
+  v.navigate("#scenario=s&step=1");
+  expect([v.doc.scrolls.length, v.state().step]).toEqual([scrolls + 1, "1/2 P1: "]);
+});
+
 describe("what is under the pointer or has the focus of the keyboard", () => {
   const hot = (v: Viewer) => [...new Set(v.all("[data-hot]").map((e) => e.getAttribute("data-part") ?? `task ${e.getAttribute("data-task")}`))].sort();
   const over = (v: Viewer, selector: string) => v.one(selector).dispatch("pointerover");

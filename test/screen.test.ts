@@ -315,6 +315,15 @@ test("the numbers of tasks are 21 pixels high or more in a wide window and 18 in
   expect(lowest(320)).toBeGreaterThanOrEqual(18);
 }, 20000);
 
+test("the strokes of a number of any height have a width of 0 or more", () => {
+  const made: Made = { parts: [part("a")], tasks: [task("t", "todo", ["a"]), task("d", "doing", ["a"]), ...Array.from({ length: 5 }, (_, i) => task(`h${i}`, "todo", []))] };
+  for (const width of [1440, 700, 320]) {
+    const strokes = open(made, at(width)).all(".num path").map((e) => Number(e.getAttribute("stroke-width")));
+    expect(strokes.length).toBeGreaterThan(5);
+    expect(Math.min(...strokes)).toBeGreaterThanOrEqual(0);
+  }
+});
+
 test("the rings of what is chosen and of the present step are twice as thick as the others", () => {
   const made: Made = { parts: [part("a", { uses: ["b"] }), part("b"), part("c", { uses: ["a"] })], tasks: [task("t", "doing", ["b"])], scenarios: [{ id: "s", name: "S", steps: [{ at: "b", does: "" }] }] };
   const file = pageOfData(made);
@@ -580,13 +589,14 @@ describe("the headline", () => {
     // The place is 72 high; the name has two lines at most, of 16 by 1.15.
     expect([won(rules, name, "font-size"), won(rules, goal, "font-size")]).toEqual(["16px", "14px"]);
     expect([won(rules, name, "-webkit-line-clamp"), won(rules, name, "overflow"), won(rules, goal, "overflow"), won(rules, v.one(".top"), "height")]).toEqual(["2", "hidden", "hidden", "72px"]);
+    // Letters that the reader made larger can leave less than one line.
     const linesAt = (y: number) => {
       v.doc.topOf = (el) => (el.className === "goal" ? 200 + y : 200);
       v.resize(320 + y, 900);
       v.wait(150);
       return styleOf(v.one(".goal"), "-webkit-line-clamp");
     };
-    expect([22.4, 30, 34.2, 34.3, 40.8].map(linesAt)).toEqual([2, 2, 2, 1, 1]);
+    expect([22.4, 30, 34.2, 34.3, 40.8, 60, 90].map(linesAt)).toEqual([2, 2, 2, 1, 1, 1, 1]);
   });
 
   // 25 by 1.15 twice, and 15 by 1.35 three times with the first lines on one

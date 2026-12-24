@@ -233,7 +233,7 @@ aside .row + .row { margin-top: 1px; }
 <body>
 <div id="tools"></div>
 <div id="app"></div>
-<script type="application/json" id="codeplan-data">{"format":3,"plan":{"format":1,"name":"codeplan","about":"A command line tool that keeps a plan of a repository beside its code. {cli} runs each command with {settings}, {plan-check}, {counting} and {imports}, and writes its results through {page} and {reports}. {scripts} bundles the sources into {skill-codeplan}.","parts":[{"id":"cli","name":"Commands","zone":"src","about":"The entry point and the commands: it reads the arguments, runs check, update, draft, summary, snapshot, report, history and stamps, and turns each result into standard output, standard error and an exit code. It is the only part that calls every other part under src.","start":"src/cli.ts","paths":["src/bin.ts","src/cli.ts","src/index.ts"],"uses":[{"to":"settings","why":"to read codeplan.json","evidence":["src/cli.ts:271#cbd0e4f2"]},{"to":"draft","why":"to run the draft command","evidence":["src/cli.ts:626#3cdd9f28"]},{"to":"reports","why":"to print summary, snapshot, report and history","evidence":["src/cli.ts:486#a592687b","src/cli.ts:446#821d5613","src/cli.ts:476#b45b644d"]},{"to":"imports","why":"to find which part imports which","evidence":["src/cli.ts:195#f9c6f719","src/cli.ts:220#1ccb8be9"]},{"to":"counting","why":"to count the files and lines of each part","evidence":["src/cli.ts:185#4dd09b32"]},{"to":"plan-check","why":"to read plan.json, get its findings and judge evidence stamps","evidence":["src/cli.ts:276#3542d986","src/cli.ts:184#ad17b0f8","src/cli.ts:196#b95b3c49","src/cli.ts:259#2f415136"]},{"to":"page","why":"to make the page that update writes and check compares","evidence":["src/cli.ts:285#d1ce29f5","src/cli.ts:295#8040b775"]}]},{"id":"settings","name":"Config and globs","zone":"src","about":"Reads and checks codeplan.json, holds the rules of each language, and compiles glob patterns with their strength. It imports no other part; {counting}, {plan-check}, {draft} and {reports} use it as well as {cli}.","start":"src/config.ts","paths":["src/config.ts","src/glob.ts"]},{"id":"counting","name":"Watch set and ownership","zone":"src","about":"Decides which files are watched and which part owns each one, and counts files and lines. It reads every watched file once and keeps what {imports} needs from it. {plan-check}, {draft}, {page} and {reports} use its byCodeUnit sort order.","start":"src/measure.ts","paths":["src/measure.ts","src/lines.ts"],"uses":[{"to":"settings","why":"for the language rules and to compile the patterns of parts","evidence":["src/measure.ts:85#bf3e0dc6","src/measure.ts:196#18fea5be"]},{"to":"imports","why":"to read the package and import lines of a .java file, and to know which JS and TS files to keep","evidence":["src/measure.ts:271#9fa33df6","src/measure.ts:272#7e759053"]},{"to":"plan-check","why":"for the type of a part of the plan file","evidence":["src/measure.ts:9#0888f7e2"]}]},{"id":"plan-check","name":"Plan file and findings","zone":"src","about":"Reads plan.json, checks every field and makes the findings that check prints, and works out the stamps of evidence lines. It is separate from {counting}: this part looks at what people wrote, that one at the files.","start":"src/validate.ts","paths":["src/plan.ts","src/validate.ts","src/stamp.ts"],"uses":[{"to":"settings","why":"to check the form of a path in an evidence or a start","evidence":["src/stamp.ts:69#b17d74a1","src/validate.ts:464#7cf460fa"]},{"to":"counting","why":"to know whether an evidence path is a plain file, and for the sort order","evidence":["src/stamp.ts:50#2c0c0df8","src/validate.ts:9#62023e7a"]},{"to":"imports","why":"for the types of the import pairs it makes findings from","evidence":["src/validate.ts:7#e6e488c4","src/validate.ts:8#110d0397"]}]},{"id":"imports","name":"Imports of java and js files","zone":"src","about":"Finds what the .java files and the JS and TS files of the parts import, without a parser, and which part owns each imported file. It imports no other part.","start":"src/jsimports.ts","paths":["src/imports.ts","src/jsimports.ts"]},{"id":"draft","name":"Draft","zone":"src","about":"Reads a repository and proposes a first plan file and config file. It lists files with {counting} but decides the parts itself, so it does not need a plan file.","start":"src/draft.ts","paths":["src/draft.ts"],"uses":[{"to":"settings","why":"to read the config file and compile patterns","evidence":["src/draft.ts:406#cb02c585","src/draft.ts:527#8848f9c4"]},{"to":"counting","why":"to list the files of the repository and count lines","evidence":["src/draft.ts:434#02c73164","src/draft.ts:451#d2b94d75"]}]},{"id":"page","name":"Page","zone":"src","about":"Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.","start":"src/page.ts","paths":["src/map.ts","src/map-text.d.ts","src/mapdata.ts","src/page.ts","src/viewer.ts"],"uses":[{"to":"counting","why":"for the sort order of names and ids, and for the measurement type","evidence":["src/mapdata.ts:4#4151eb09"]},{"to":"plan-check","why":"for the type of a task of the plan file","evidence":["src/mapdata.ts:5#8e754813"]}]},{"id":"reports","name":"Text outputs","zone":"src","about":"The outputs other than the page: the Markdown summary and mermaid diagram, the snapshot and the pull request report, and the history file made from a directory of snapshots.","start":"src/report.ts","paths":["src/summary.ts","src/report.ts","src/history.ts"],"uses":[{"to":"counting","why":"for the measurement type and the sort order","evidence":["src/summary.ts:4#4151eb09","src/report.ts:154#1ff243f9"]},{"to":"page","why":"for the theme styles and theme button of the history file","evidence":["src/history.ts:7#2739e5d7"]},{"to":"settings","why":"for the config type and the fixed start of a pattern","evidence":["src/report.ts:3#42c3e154","src/report.ts:420#3ee068af"]},{"to":"plan-check","why":"for the reference pattern, the task statuses, the finding types and the evidence entries","evidence":["src/summary.ts:100#a54581c6","src/report.ts:241#bd83e92c"]}]},{"id":"scripts","name":"Build script","zone":"scripts","about":"Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}. It also makes the text of the layout function that {page} holds, the same for the build and for the tests.","start":"scripts/build.mjs","paths":["scripts/**"],"uses":[{"to":"cli","why":"its entry file is where the bundle starts","evidence":["scripts/build.mjs:21#33c6d1a4"]},{"to":"skill-codeplan","why":"the file it writes or compares","evidence":["scripts/build.mjs:15#90e7a391"]},{"to":"page","why":"to read the layout function","evidence":["scripts/map-text.mjs:14#32b5d997"]},{"to":"esbuild","why":"to bundle","evidence":["scripts/build.mjs:8#86b8af7c"]}]},{"id":"skill-codeplan","name":"Bundled tool","zone":"skill","about":"The skill folder. The one code file in it is codeplan.mjs, the bundle that {scripts} builds; it is committed so that the tool runs with Node alone.","start":"skill/codeplan/SKILL.md","paths":["skill/codeplan/**"]},{"id":"test-config","name":"Test config","about":"The vitest config at the repository root.","start":"vitest.config.ts","paths":["vitest.config.ts"],"uses":[{"to":"scripts","why":"for the text of the layout function","evidence":["vitest.config.ts:2#bac8dcc7"]},{"to":"vitest","why":"to define the config","evidence":["vitest.config.ts:1#f209e2ce"]}]}],"externals":[{"id":"esbuild","name":"esbuild","about":"The bundler package, a development dependency."},{"id":"vitest","name":"vitest","about":"The test runner package, a development dependency."}],"scenarios":[{"id":"check-command","name":"One run of check","steps":[{"at":"cli","does":"The entry file hands the arguments to main; run finds the command check and calls check."},{"at":"settings","does":"Reads codeplan.json, or takes the defaults, and gives back the config."},{"at":"cli","does":"With the config's home, asks {plan-check} for the plan file."},{"at":"plan-check","does":"Reads plan.json and prepares its parts for counting."},{"at":"cli","does":"Hands the config and the parts to {counting}."},{"at":"counting","does":"Lists the files, keeps the watched ones, gives each to the part with the strongest pattern and counts its lines."},{"at":"cli","does":"When every part is counted and no file is contested, asks {imports} for the import pairs."},{"at":"imports","does":"Finds the import paths of the JS and TS files and the parts that own the imported files."},{"at":"cli","does":"Hands the prepared plan, the counts and the import pairs to {plan-check}."},{"at":"plan-check","does":"Makes the findings, and judges each evidence against the stamps of its file."},{"at":"cli","does":"When there is no error and no contested file, asks {page} for the page as it would be written now."},{"at":"page","does":"Works out what the map shows and returns the HTML."},{"at":"cli","does":"Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."}]}]},"measure":{"parts":[{"id":"cli","files":3,"lines":676},{"id":"settings","files":2,"lines":356},{"id":"counting","files":2,"lines":295},{"id":"plan-check","files":3,"lines":800},{"id":"imports","files":2,"lines":521},{"id":"draft","files":1,"lines":1028},{"id":"page","files":5,"lines":1766},{"id":"reports","files":3,"lines":1144},{"id":"scripts","files":2,"lines":85},{"id":"skill-codeplan","files":1,"lines":4570},{"id":"test-config","files":1,"lines":9}],"files":25,"lines":11250},"orphans":[],"unwatched":0,"tasks":[],"parts":[{"id":"cli","state":"outside"},{"id":"settings","state":"outside"},{"id":"counting","state":"outside"},{"id":"plan-check","state":"outside"},{"id":"imports","state":"outside"},{"id":"draft","state":"outside"},{"id":"page","state":"outside"},{"id":"reports","state":"outside"},{"id":"scripts","state":"outside"},{"id":"skill-codeplan","state":"outside"},{"id":"test-config","state":"outside"}],"zones":[{"name":"src","lines":6586,"parts":["page","reports","draft","plan-check","cli","imports","settings","counting"]},{"name":"skill","lines":4570,"parts":["skill-codeplan"]},{"name":"scripts","lines":85,"parts":["scripts"]},{"name":"","lines":9,"parts":["test-config"]}]}</script>
+<script type="application/json" id="codeplan-data">{"format":3,"plan":{"format":1,"name":"codeplan","about":"A command line tool that keeps a plan of a repository beside its code. {cli} runs each command with {settings}, {plan-check}, {counting} and {imports}, and writes its results through {page} and {reports}. {scripts} bundles the sources into {skill-codeplan}.","parts":[{"id":"cli","name":"Commands","zone":"src","about":"The entry point and the commands: it reads the arguments, runs check, update, draft, summary, snapshot, report, history and stamps, and turns each result into standard output, standard error and an exit code. It is the only part that calls every other part under src.","start":"src/cli.ts","paths":["src/bin.ts","src/cli.ts","src/index.ts"],"uses":[{"to":"settings","why":"to read codeplan.json","evidence":["src/cli.ts:271#cbd0e4f2"]},{"to":"draft","why":"to run the draft command","evidence":["src/cli.ts:626#3cdd9f28"]},{"to":"reports","why":"to print summary, snapshot, report and history","evidence":["src/cli.ts:486#a592687b","src/cli.ts:446#821d5613","src/cli.ts:476#b45b644d"]},{"to":"imports","why":"to find which part imports which","evidence":["src/cli.ts:195#f9c6f719","src/cli.ts:220#1ccb8be9"]},{"to":"counting","why":"to count the files and lines of each part","evidence":["src/cli.ts:185#4dd09b32"]},{"to":"plan-check","why":"to read plan.json, get its findings and judge evidence stamps","evidence":["src/cli.ts:276#3542d986","src/cli.ts:184#ad17b0f8","src/cli.ts:196#b95b3c49","src/cli.ts:259#2f415136"]},{"to":"page","why":"to make the page that update writes and check compares","evidence":["src/cli.ts:285#d1ce29f5","src/cli.ts:295#8040b775"]}]},{"id":"settings","name":"Config and globs","zone":"src","about":"Reads and checks codeplan.json, holds the rules of each language, and compiles glob patterns with their strength. It imports no other part; {counting}, {plan-check}, {draft} and {reports} use it as well as {cli}.","start":"src/config.ts","paths":["src/config.ts","src/glob.ts"]},{"id":"counting","name":"Watch set and ownership","zone":"src","about":"Decides which files are watched and which part owns each one, and counts files and lines. It reads every watched file once and keeps what {imports} needs from it. {plan-check}, {draft}, {page} and {reports} use its byCodeUnit sort order.","start":"src/measure.ts","paths":["src/measure.ts","src/lines.ts"],"uses":[{"to":"settings","why":"for the language rules and to compile the patterns of parts","evidence":["src/measure.ts:85#bf3e0dc6","src/measure.ts:196#18fea5be"]},{"to":"imports","why":"to read the package and import lines of a .java file, and to know which JS and TS files to keep","evidence":["src/measure.ts:271#9fa33df6","src/measure.ts:272#7e759053"]},{"to":"plan-check","why":"for the type of a part of the plan file","evidence":["src/measure.ts:9#0888f7e2"]}]},{"id":"plan-check","name":"Plan file and findings","zone":"src","about":"Reads plan.json, checks every field and makes the findings that check prints, and works out the stamps of evidence lines. It is separate from {counting}: this part looks at what people wrote, that one at the files.","start":"src/validate.ts","paths":["src/plan.ts","src/validate.ts","src/stamp.ts"],"uses":[{"to":"settings","why":"to check the form of a path in an evidence or a start","evidence":["src/stamp.ts:69#b17d74a1","src/validate.ts:464#7cf460fa"]},{"to":"counting","why":"to know whether an evidence path is a plain file, and for the sort order","evidence":["src/stamp.ts:50#2c0c0df8","src/validate.ts:9#62023e7a"]},{"to":"imports","why":"for the types of the import pairs it makes findings from","evidence":["src/validate.ts:7#e6e488c4","src/validate.ts:8#110d0397"]}]},{"id":"imports","name":"Imports of java and js files","zone":"src","about":"Finds what the .java files and the JS and TS files of the parts import, without a parser, and which part owns each imported file. It imports no other part.","start":"src/jsimports.ts","paths":["src/imports.ts","src/jsimports.ts"]},{"id":"draft","name":"Draft","zone":"src","about":"Reads a repository and proposes a first plan file and config file. It lists files with {counting} but decides the parts itself, so it does not need a plan file.","start":"src/draft.ts","paths":["src/draft.ts"],"uses":[{"to":"settings","why":"to read the config file and compile patterns","evidence":["src/draft.ts:406#cb02c585","src/draft.ts:527#8848f9c4"]},{"to":"counting","why":"to list the files of the repository and count lines","evidence":["src/draft.ts:434#02c73164","src/draft.ts:451#d2b94d75"]}]},{"id":"page","name":"Page","zone":"src","about":"Makes the HTML page: the frame, the styles, the code that runs in the browser, and the number, colour and state of what it shows. The browser places the parts and zones itself, with the layout function in map.ts; {scripts} gives the page the text of that function. It gets its inputs from {cli} and reads no file.","start":"src/page.ts","paths":["src/map.ts","src/map-text.d.ts","src/mapdata.ts","src/page.ts","src/viewer.ts"],"uses":[{"to":"counting","why":"for the sort order of names and ids, and for the measurement type","evidence":["src/mapdata.ts:4#4151eb09"]},{"to":"plan-check","why":"for the type of a task of the plan file","evidence":["src/mapdata.ts:5#8e754813"]}]},{"id":"reports","name":"Text outputs","zone":"src","about":"The outputs other than the page: the Markdown summary and mermaid diagram, the snapshot and the pull request report, and the history file made from a directory of snapshots.","start":"src/report.ts","paths":["src/summary.ts","src/report.ts","src/history.ts"],"uses":[{"to":"counting","why":"for the measurement type and the sort order","evidence":["src/summary.ts:4#4151eb09","src/report.ts:154#1ff243f9"]},{"to":"page","why":"for the theme styles and theme button of the history file","evidence":["src/history.ts:7#2739e5d7"]},{"to":"settings","why":"for the config type and the fixed start of a pattern","evidence":["src/report.ts:3#42c3e154","src/report.ts:420#3ee068af"]},{"to":"plan-check","why":"for the reference pattern, the task statuses, the finding types and the evidence entries","evidence":["src/summary.ts:100#a54581c6","src/report.ts:241#bd83e92c"]}]},{"id":"scripts","name":"Build script","zone":"scripts","about":"Bundles the sources into one file with {esbuild}, starting at the entry file of {cli}, and with --check compares the result with {skill-codeplan}. It also makes the text of the layout function that {page} holds, the same for the build and for the tests.","start":"scripts/build.mjs","paths":["scripts/**"],"uses":[{"to":"cli","why":"its entry file is where the bundle starts","evidence":["scripts/build.mjs:21#33c6d1a4"]},{"to":"skill-codeplan","why":"the file it writes or compares","evidence":["scripts/build.mjs:15#90e7a391"]},{"to":"page","why":"to read the layout function","evidence":["scripts/map-text.mjs:14#32b5d997"]},{"to":"esbuild","why":"to bundle","evidence":["scripts/build.mjs:8#86b8af7c"]}]},{"id":"skill-codeplan","name":"Bundled tool","zone":"skill","about":"The skill folder. The one code file in it is codeplan.mjs, the bundle that {scripts} builds; it is committed so that the tool runs with Node alone.","start":"skill/codeplan/SKILL.md","paths":["skill/codeplan/**"]},{"id":"test-config","name":"Test config","about":"The vitest config at the repository root.","start":"vitest.config.ts","paths":["vitest.config.ts"],"uses":[{"to":"scripts","why":"for the text of the layout function","evidence":["vitest.config.ts:2#bac8dcc7"]},{"to":"vitest","why":"to define the config","evidence":["vitest.config.ts:1#f209e2ce"]}]}],"externals":[{"id":"esbuild","name":"esbuild","about":"The bundler package, a development dependency."},{"id":"vitest","name":"vitest","about":"The test runner package, a development dependency."}],"scenarios":[{"id":"check-command","name":"One run of check","steps":[{"at":"cli","does":"The entry file hands the arguments to main; run finds the command check and calls check."},{"at":"settings","does":"Reads codeplan.json, or takes the defaults, and gives back the config."},{"at":"cli","does":"With the config's home, asks {plan-check} for the plan file."},{"at":"plan-check","does":"Reads plan.json and prepares its parts for counting."},{"at":"cli","does":"Hands the config and the parts to {counting}."},{"at":"counting","does":"Lists the files, keeps the watched ones, gives each to the part with the strongest pattern and counts its lines."},{"at":"cli","does":"When every part is counted and no file is contested, asks {imports} for the import pairs."},{"at":"imports","does":"Finds the import paths of the JS and TS files and the parts that own the imported files."},{"at":"cli","does":"Hands the prepared plan, the counts and the import pairs to {plan-check}."},{"at":"plan-check","does":"Makes the findings, and judges each evidence against the stamps of its file."},{"at":"cli","does":"When there is no error and no contested file, asks {page} for the page as it would be written now."},{"at":"page","does":"Works out what the map shows and returns the HTML."},{"at":"cli","does":"Compares that with the page file byte for byte, prints the counts and the lists, and gives the exit code."}]}]},"measure":{"parts":[{"id":"cli","files":3,"lines":676},{"id":"settings","files":2,"lines":356},{"id":"counting","files":2,"lines":295},{"id":"plan-check","files":3,"lines":800},{"id":"imports","files":2,"lines":521},{"id":"draft","files":1,"lines":1028},{"id":"page","files":5,"lines":1794},{"id":"reports","files":3,"lines":1144},{"id":"scripts","files":2,"lines":85},{"id":"skill-codeplan","files":1,"lines":4572},{"id":"test-config","files":1,"lines":9}],"files":25,"lines":11280},"orphans":[],"unwatched":0,"tasks":[],"parts":[{"id":"cli","state":"outside"},{"id":"settings","state":"outside"},{"id":"counting","state":"outside"},{"id":"plan-check","state":"outside"},{"id":"imports","state":"outside"},{"id":"draft","state":"outside"},{"id":"page","state":"outside"},{"id":"reports","state":"outside"},{"id":"scripts","state":"outside"},{"id":"skill-codeplan","state":"outside"},{"id":"test-config","state":"outside"}],"zones":[{"name":"src","lines":6614,"parts":["page","reports","draft","plan-check","cli","imports","settings","counting"]},{"name":"skill","lines":4572,"parts":["skill-codeplan"]},{"name":"scripts","lines":85,"parts":["scripts"]},{"name":"","lines":9,"parts":["test-config"]}]}</script>
 <script>
 (() => {
   const pen = document.createElement("canvas").getContext("2d");
@@ -251,6 +251,7 @@ aside .row + .row { margin-top: 1px; }
   const BREAKS = /[^\s\-./_]*[\-./_]+|[^\s\-./_]+\s*|\s+/g;
   const WORDS = /[^\s-]*-+|[^\s-]+\s*|\s+/g;
   const DIGIT_WIDTHS = [60, 41, 60, 60, 63, 60, 60, 57, 60, 60];
+  let held = false;
   const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
   const count = (n, one) => `${String(n).replace(/\B(?=(\d{3})+$)/g, ",")} ${one}${n === 1 ? "" : "s"}`;
   const numberWidth = (n, height) => {
@@ -292,7 +293,7 @@ aside .row + .row { margin-top: 1px; }
     let start = names[0];
     for (const name of names) while (!name.startsWith(start)) start = start.slice(0, -1);
     start = start.slice(0, Math.max(...["-", "/", ".", "_", " "].map((c) => start.lastIndexOf(c))) + 1);
-    return start.length >= 6 ? start : "";
+    return start.length >= 6 && !names.includes(start) ? start : "";
   }
   function needOf(part, start) {
     const rest = part.name.slice(start.length);
@@ -304,7 +305,7 @@ aside .row + .row { margin-top: 1px; }
     const known = /* @__PURE__ */ new Map();
     return {
       rows: (width) => {
-        if (unbroken) return width < three ? 99 : Math.min(4, Math.ceil(all * 1.05 / Math.max(1, width)));
+        if (unbroken) return held && width < three ? 99 : Math.min(4, Math.ceil(all * 1.05 / Math.max(1, width)));
         const w = Math.floor(width);
         const at = widths.findIndex((x) => x > w);
         if (!known.has(at)) known.set(at, wrap(rest, 12, 700, w)?.length ?? 0);
@@ -394,17 +395,17 @@ aside .row + .row { margin-top: 1px; }
   const headOf = (input) => input.zones.filter((z) => z.name).length > 5 ? 29 : 40;
   function shares(length, weights, leasts) {
     const low = sum(leasts, (x) => x) > length ? [] : leasts;
-    const held = [];
+    const held2 = [];
     for (; ; ) {
-      const rest = length - sum(held, (i) => low[i]);
-      const weight = sum(weights, (w) => w) - sum(held, (i) => weights[i]);
-      const out = weights.map((w, i) => held.includes(i) ? low[i] : rest * w / weight);
+      const rest = length - sum(held2, (i) => low[i]);
+      const weight = sum(weights, (w) => w) - sum(held2, (i) => weights[i]);
+      const out = weights.map((w, i) => held2.includes(i) ? low[i] : rest * w / weight);
       const more = out.flatMap((x, i) => x < low[i] ? [i] : []);
       if (more.length === 0) return out;
-      held.push(...more);
+      held2.push(...more);
     }
   }
-  function layOut(input, items, H, held = false) {
+  function layOut(input, items, H) {
     const { W, wide } = input;
     const head = headOf(input);
     const zones = input.zones.map((z) => {
@@ -450,12 +451,8 @@ aside .row + .row { margin-top: 1px; }
       consider(true, k2);
       if (wide && k2 > 1) consider(false, k2);
     }
-    const { cost, cuts, rows, k, boxes } = best;
-    if (cost >= 1e6 && !held) {
-      const other = layOut(input, items, H, true);
-      if (other.cost < cost) return other;
-    }
-    const places = { zones: [], parts: /* @__PURE__ */ new Map(), H, rows, cost };
+    const { cuts, rows, k, boxes } = best;
+    const places = { zones: [], parts: /* @__PURE__ */ new Map(), H, rows };
     const whole = (r) => {
       const x = Math.round(r.x + NOISE);
       const y = Math.round(r.y + NOISE);
@@ -504,16 +501,31 @@ aside .row + .row { margin-top: 1px; }
         items.set(p.id, { ...p, start, need: needOf(p, start), weight: weightOf(p.lines) });
       }
     }
-    let H = input.H0;
-    let places = null;
-    for (let i = 0; i < TRIES && !places; i++) {
-      places = layOut(input, items, H);
-      if (places.parts.size < items.size || [...places.zones, ...places.parts.values()].some((r) => r.w <= 0 || r.h <= 0)) places = null;
-      H = Math.ceil(H * 1.1);
-    }
-    places ??= stack(input);
-    if (raised) raise(input, items, places);
-    return places;
+    const tried = () => {
+      let H = input.H0;
+      let places = null;
+      for (let i = 0; i < TRIES && !places; i++) {
+        places = layOut(input, items, H);
+        if (places.parts.size < items.size || [...places.zones, ...places.parts.values()].some((r) => r.w <= 0 || r.h <= 0)) places = null;
+        H = Math.ceil(H * 1.1);
+      }
+      places ??= stack(input);
+      if (raised) raise(input, items, places);
+      return places;
+    };
+    const thin = (places) => [...places.parts].filter(([id, { w, h }]) => {
+      const p = items.get(id);
+      const least = input.wide ? 21 : 18;
+      const { name, numberHeight, pad } = face(p, p.start, w, h, numbersOf(input, p), false, least);
+      return p.tasks && numberHeight < least || name.lines.slice(0, -1).some((line) => [...line].length < 3) && !wrap(p.name, name.size, 700, w - 2 * pad);
+    }).length;
+    const first = tried();
+    const many = thin(first);
+    if (!many) return first;
+    held = true;
+    const other = tried();
+    held = false;
+    return thin(other) < many ? other : first;
   }
   function face(part, start, w, h, shown, done, least, say, small = false) {
     const n = shown.length;
@@ -554,7 +566,7 @@ aside .row + .row { margin-top: 1px; }
       const room = (below) => Math.max(1, Math.floor((h - top - startSize * 1.2 - 15 - under - below) / 12.54));
       const most = room(n > 0 ? 14 : done ? 12 : 0);
       lines = wrapped && wrapped.length <= most ? wrapped : clip(wrapped ?? wrapAnywhere(rest, 11, 700, inner), room(n > 0 ? 22 : done ? 12 : 0), 11, 700, inner);
-      if (lines[lines.length - 1].endsWith("\u2026")) cut = wrapped ? "words" : "letters";
+      if (lines[lines.length - 1]?.endsWith("\u2026")) cut = wrapped ? "words" : "letters";
     }
     const nameHeight = startSize * 1.2 + lines.length * size * 1.14;
     const countSize = Math.min(13, Math.max(11, size * 0.62));
@@ -675,14 +687,14 @@ aside .row + .row { margin-top: 1px; }
       about
     };
   }
+  const numbersOf = (input, p) => Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100)).slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
   function raise(input, items, places) {
     const { zones, parts: at, rows } = places;
     const least = input.wide ? 21 : 18;
-    const widest = Array.from({ length: input.tasks }, (_, i) => i + 1).sort((a, b) => numberWidth(b, 100) - numberWidth(a, 100));
     const lacks = (id) => {
       const p = items.get(id);
       const { w, h } = at.get(id);
-      const shown = widest.slice(0, p.tasks).map((number, i) => ({ number, doing: i % 2 === 0 }));
+      const shown = numbersOf(input, p);
       for (let H = h; H <= h + 240; H += 2) {
         const all = face(p, p.start, w, H, shown, false, least);
         if (all.cut === "words" || all.end > H) continue;
@@ -736,13 +748,16 @@ aside .row + .row { margin-top: 1px; }
     const lead = all === 1 || stacked ? 0 : Math.round(textWidth(String(all), 54, 700) + 76);
     const most = room - (stacked ? 28 : 0);
     const W = Math.max(width, 120);
-    const long = tasks.map((t) => [...t.name].length > 60 || !wrap(t.name, 14, 700, W - lead - 41, WORDS));
+    const long = (t) => [...t.name].length > 60 || !wrap(t.name, 14, 700, W - lead - 41, WORDS);
     const fit = (n, size, columns, parts, lines, cutting) => {
       const badge = Math.round(Math.min(70, Math.max(24, size * (all === 1 ? 1.75 : 1.4))));
       const gap = Math.round(size * 0.45);
       const whereSize = Math.max(12, Math.min(18, size * 0.46));
       const side = Math.round(badge * 1.3) + gap + 4;
       const free = W - lead - (columns - 1) * 18;
+      const below = under && under + size * 0.11;
+      const deep = Math.ceil(n / columns);
+      if (columns * (side + 1) > free || deep * badge + 5 * (deep - 1) + below > most) return null;
       const shown = tasks.slice(0, n);
       const own = Array(columns).fill(0);
       shown.forEach((t, i) => {
@@ -759,7 +774,7 @@ aside .row + .row { margin-top: 1px; }
         let name = wrap(t.name, size, 700, to, WORDS);
         if (cutting) name ??= wrapAnywhere(t.name, size, 700, to);
         const full = name?.length;
-        if (cutting && (n === 1 || long[i])) name = clip(name, lines, size, 700, to);
+        if (cutting && (n === 1 || long(t))) name = clip(name, lines, size, 700, to);
         const where = parts ? wrap(t.where, whereSize, 500, to, WORDS) : [];
         if (!name || !where || name.length > lines) return null;
         items.push({ name, where, cut: name.length !== full && name[name.length - 1].endsWith("\u2026") });
@@ -767,26 +782,28 @@ aside .row + .row { margin-top: 1px; }
         rows[row] = Math.max(rows[row] ?? 0, badge, name.length * size * 1.15 + where.length * whereSize * 1.25);
       }
       const high = sum(rows, (x) => x) + 5 * (rows.length - 1);
-      return high + (under && under + size * 0.11) <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
+      return high + below <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
     };
-    for (let n = all; ; n--) {
+    const across = Math.max(1, Math.floor((W - lead + 18) / 60));
+    for (let n = Math.min(all, across * Math.floor((most + 5) / 29)); n > 0; n--) {
       const ways = [[true, 2, 14], [false, 2, 14], [false, 9, 14]];
       if (n > 2) ways.unshift([true, 1, 16], [false, 1, 14]);
       for (const [parts, lines, smallest] of ways) {
         for (let size = 40; size >= smallest; size--) {
-          for (let columns = 1; columns <= n; columns++) {
+          for (let columns = 1; columns <= Math.min(n, across); columns++) {
             const found = fit(n, size, columns, parts, lines, false);
             if (found) return found;
           }
         }
       }
       for (let lines = 9; lines >= (n > 1 ? 2 : 1); lines--) {
-        for (let columns = 1; columns <= n; columns++) {
+        for (let columns = 1; columns <= Math.min(n, across); columns++) {
           const found = fit(n, 14, columns, false, lines, true);
           if (found) return found;
         }
       }
     }
+    return { stacked, lead, size: 14, whereSize: 12, badge: 24, gap: 6, widths: [W - lead], items: [] };
   }
   return { place, face, headline, count, numberWidth, checkHeight, sharedStart, weightOf, headOf };
 })(textWidth);
@@ -923,7 +940,7 @@ aside .row + .row { margin-top: 1px; }
     for (const name of t.doing ? ["a"] : ["a", "b"]) {
       let x = 0;
       for (const d of String(t.number)) {
-        paths.push(el("path", { class: name, "stroke-width": (name === "a" ? 17.5 : 17.5 - 2 * line).toFixed(1), transform: "translate(" + x + " 0)", d: DIGITS[d] }));
+        paths.push(el("path", { class: name, "stroke-width": (name === "a" ? 17.5 : Math.max(0, 17.5 - 2 * line)).toFixed(1), transform: "translate(" + x + " 0)", d: DIGITS[d] }));
         x += numberWidth(d, 100) + 5;
       }
     }
@@ -1097,7 +1114,7 @@ aside .row + .row { margin-top: 1px; }
       rest = doing.slice(h.items.length);
       if (narrow) {
         const used = first.getBoundingClientRect().top - top.getBoundingClientRect().top;
-        first.setAttribute("style", "-webkit-line-clamp:" + Math.min(2, Math.floor((72 - used) / 18.9)));
+        first.setAttribute("style", "-webkit-line-clamp:" + Math.max(1, Math.min(2, Math.floor((72 - used) / 18.9))));
       }
     }
     const heading = (text) => el("h3", null, text);
@@ -1344,7 +1361,9 @@ aside .row + .row { margin-top: 1px; }
     }, 150);
   });
   window.addEventListener("hashchange", () => {
+    const { kind, id, step } = chosen;
     readFragment();
+    if (chosen.kind === kind && chosen.id === id && chosen.step === step) return;
     kept(show);
     toStep();
   });

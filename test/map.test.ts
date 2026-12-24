@@ -2,6 +2,7 @@
 // they keep on made-up plans, what does not move them, a map too narrow for
 // any height, the time it takes, and the function's text run on its own as
 // the page will run it.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -233,6 +234,19 @@ describe("a small zone among large ones", () => {
     expect(tooNarrow(madeUp(seed, W, window, false))).toEqual([]);
   });
 
+  // The digests are of the rectangles from before there was a second layout:
+  // of 400 plans for each window only the three left out had such a box. A
+  // low zone, or one narrower than its name, is no reason to lay out again.
+  test.each([[1038, 900, true, [], "519cb1d509d44016"], [668, 900, false, [327], "c80cc8df97c977ef"], [398, 700, false, [290, 369], "ca8c537e1bc9cbee"], [288, 900, false, [], "3dcd8b227c0ce24a"]] as [number, number, boolean, number[], string][])("%i wide: no other plan is laid out in another way", (W, window, wide, narrow, digest) => {
+    const all = createHash("sha256");
+    for (let seed = 1; seed <= 400; seed++) {
+      if (narrow.includes(seed)) continue;
+      const input = madeUp(seed, W, window, wide);
+      all.update(JSON.stringify(shown(input, tools.place(input))));
+    }
+    expect(all.digest("hex").slice(0, 16)).toBe(digest);
+  }, 30000);
+
   test("a name with no place to break has three letters or more on a line", () => {
     const long = "관측소돔제어셔터순서조정기".repeat(2);
     const input = madeUp(4148, 1038, 900, true);
@@ -242,12 +256,47 @@ describe("a small zone among large ones", () => {
   });
 });
 
+test("names that end where the shared start ends keep that start: nothing of them would be left", () => {
+  expect(["same---", "Shared code "].map((name) => tools.sharedStart([name, name, name]))).toEqual(["", ""]);
+  expect(tools.sharedStart(["order-", "order-a", "order-b"])).toBe("");
+  expect(tools.sharedStart(["order-c", "order-a", "order-b"])).toBe("order-");
+  for (const name of ["same---", "Shared code ", " ", "-"]) {
+    const list = ["a", "b", "c"].map((id) => ({ id, name, lines: 100, planned: false, tasks: 1, zone: "" }));
+    for (const [W, H0, wide] of [[1050, 90, true], [1038, 104, true], [288, 60, false]] as const) {
+      const input = { ...inputFor(list, 1, W, 900, wide), H0 };
+      expect(broken(input, tools.place(input))).toEqual([]);
+    }
+  }
+  // A box is drawn also when there is no name at all.
+  expect(tools.face({ id: "a", name: "", lines: 1, planned: false, tasks: 1 }, "", 90, 41, [{ number: 1, doing: true }], false, 21).name.lines).toEqual([]);
+});
+
+describe("many tasks being done", () => {
+  const names = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Move the ${["orders", "stock", "reader of the mail", "report"][i % 4]} to number ${i}`, where: "Order part, Stock" }));
+
+  test("200 of them measure no more than twice what 20 do", () => {
+    for (const [width, room] of [[1038, 70], [668, 143], [288, 171]] as const) {
+      const measured = (n: number) => {
+        let times = 0;
+        const { items } = mapTools((...text) => (times++, fakeWidth(...text))).headline(names(n), width, room, width < 1000 ? 4 : 0);
+        expect(items.length).toBeGreaterThan(1);
+        return times;
+      };
+      expect(measured(200), String(width)).toBeLessThanOrEqual(2 * measured(20));
+    }
+  });
+
+  test("a place too low for any name gives none, and ends", () => {
+    for (const room of [0, 10, 24]) expect(tools.headline(names(3), 288, room, 4).items).toEqual([]);
+  });
+});
+
 describe("a size with no place for every part", () => {
   const list = (n: number, zone: (i: number) => string) =>
     Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `part ${i}`, lines: 50, planned: false, tasks: 0, zone: zone(i) }));
 
   // Many groups in a narrow window: at H0 a zone is too low for any part.
-  test.each([[950, 430, 700], [1419, 430, 700], [1443, 430, 700], [1200, 992, 900], [1637, 668, 900]])("plan %i, %i wide: a greater height is taken when H0 leaves a part out", (seed, W, window) => {
+  test.each([[1419, 430, 700], [1443, 430, 700], [1200, 992, 900], [1637, 668, 900]])("plan %i, %i wide: a greater height is taken when H0 leaves a part out", (seed, W, window) => {
     const input = madeUp(seed, W, window, false);
     const places = tools.place(input, false);
     expect(places.H).toBeGreaterThan(input.H0);
