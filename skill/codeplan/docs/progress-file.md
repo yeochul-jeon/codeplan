@@ -248,6 +248,9 @@ node tools/progress.mjs > docs/codeplan/progress.json && node docs/codeplan/code
 
   `S3.1` becomes `s3-1`. Two ids that become the same are reported as
   `progress-repeated-id`.
+- When the original holds work back by a rule, such as an approval, and does
+  not say so at each item, let the script write a `waits` for each of them.
+  Without it they are in `Can start`.
 - When the script fails, `update` does not run, and the progress file is cut
   short. Run the script again before you commit.
 
@@ -281,6 +284,9 @@ chmod +x .git/hooks/pre-commit
   have not added is in the page too, and the page then does not match the
   commit. Add all of your changes to the plan file, the progress file and
   the code, or none.
+- Use `git add` and then `git commit`, not `git commit <path>`. With a path
+  the commit gets the new page, but the old one stays staged, and the next
+  commit puts it back.
 - When `update` fails, git makes no commit. `git commit --no-verify` skips
   the hook.
 - The file is in `.git`, so it is not committed and works in your clone
