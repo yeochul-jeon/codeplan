@@ -3,12 +3,12 @@
 English · [한국어](README.ko.md)
 
 codeplan keeps a plan of a repository beside its code and writes a page that
-shows the tasks being done and a map of the parts they are on. Choose a part
-on the page to see which parts it uses and which use it, a task to see how
-many of the files it is to make are there, or a scenario to follow it through
-the parts. Once the plan file is out of date, the
-`check` command exits non-zero. `check` can run in CI, where it stops a pull
-request, or without CI, from a pre-push hook or on a schedule.
+shows the tasks being done and a map of the parts, with the ones they are on
+marked. Choose a part on the page to see which parts it uses and which use
+it, a task to see how many of the files it is to make are there, or a
+scenario to follow it through the parts. Once the plan file is out of date,
+the `check` command exits non-zero. `check` can run in CI, where it stops a
+pull request, or without CI, from a pre-push hook or on a schedule.
 
 The plan has two kinds of content. Written by people: the repository split
 into parts, with a name and a description for each, which parts use which,

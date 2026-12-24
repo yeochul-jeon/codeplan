@@ -2,14 +2,15 @@
 
 [English](README.md) · 한국어
 
-codeplan은 저장소의 계획을 코드 옆에 두고, 지금 하는 task와 그
-task가 걸린 part의 지도를 보여 주는 page를 씁니다. page에서
-part를 고르면 그 part가 쓰는 part와 그 part를 쓰는 part를,
-task를 고르면 만들 파일 가운데 있는 파일 수를 볼 수 있고,
-scenario를 고르면 part를 거쳐 따라갈 수 있습니다. 계획 파일이 최신
-상태가 아니면 `check` 명령이 0이 아닌 코드로 끝납니다. `check`는
-CI에서 돌려 pull request를 막을 수도 있고, CI 없이
-pre-push 훅에서나 정해진 주기로 돌릴 수도 있습니다.
+codeplan은 저장소의 계획을 코드 옆에 두고, 지금 하는 task와
+part의 지도를 보여 주는 page를 씁니다. 지도에는 그 task가 걸린
+part가 표시됩니다. page에서 part를 고르면 그 part가 쓰는
+part와 그 part를 쓰는 part를, task를 고르면 만들 파일 가운데
+있는 파일 수를 볼 수 있고, scenario를 고르면 part를 거쳐 따라갈
+수 있습니다. 계획 파일이 최신 상태가 아니면 `check` 명령이 0이 아닌
+코드로 끝납니다. `check`는 CI에서 돌려 pull request를 막을
+수도 있고, CI 없이 pre-push 훅에서나 정해진 주기로 돌릴 수도
+있습니다.
 
 계획에는 두 가지 내용이 있습니다. 사람이 쓰는 것: 저장소를 part로 나눈
 것과 각 part의 이름과 설명, 어느 part가 어느 part를 쓰는지, part가 쓰는

@@ -14,27 +14,28 @@ and `check` refuse to touch it.
 The page is a map with a list beside it. In a window narrower than 1366
 pixels the list is under the map.
 
-- Over the map: the names of the tasks that are `doing`, in the largest
-  letters on the page. When there is no such task, the name of the plan and
-  the first sentence of its `about` are there. The line below has the number
-  of tasks with each status and of parts in each state.
+- Over the map: the names of the tasks that are `doing`, in large letters.
+  When there is no such task, the name of the plan and the first sentence of
+  its `about` are there. The line below has the number of tasks with each
+  status and of parts in each state.
 - On the map: an area for each `zone`, with its name and line count, and in
   it a box for each part. The zones with the most lines come first.
-- Under the map: the total line and file counts, the number of orphan and
-  of unwatched files when there are any, and the numbers of the open tasks
-  with no place on the map.
+- Under the map: the total line and file counts (in a plan without tasks
+  they are over the map), the number of orphan and of unwatched files when
+  there are any, and the numbers of the open tasks with no place on the map.
 - In the list: the tasks, the scenarios, and the whole `about` of the plan
   when it is longer than its first sentence. What you choose is shown there
   too, in the info pane.
 
 A box has the name of the part, or the id when the name is empty, and its
-line and file counts. Where there is room it also has sentences from `about`
-and the names of the parts that use it and that it uses. When all parts of a
-zone, three or more, have names that start with the same words, a box can
-show those words on a small line above the rest of the name. A planned part
-has a dashed border and the word `planned` in place of the counts. A name
-that does not fit ends in `…`; the info pane has all of it. Text from the
-plan file is always shown as text, never as HTML.
+line and file counts; a narrow box has the line count alone. Where there is
+room it also has sentences from `about` and the names of the parts that use
+it and that it uses. When all parts of a zone, three or more, have names
+that start with the same words, a box can show those words on a small line
+above the rest of the name. A planned part has a dashed border and the word
+`planned` in place of the counts. A name that does not fit ends in `…`; the
+info pane has all of it. Text from the plan file is always shown as text,
+never as HTML.
 
 An external has no box. Its name is shown where a part uses it, where a step
 of a scenario is at it, and where a text names it. An external that none of
@@ -47,16 +48,20 @@ of every scenario.
 ## Where the boxes are
 
 The page places the boxes when it opens and again when the window changes
-size. A part with more lines has a larger box, but only roughly: a small
-part still gets room for its name, and a part with many open tasks gets room
-for their numbers. Compare the line counts, not the boxes.
+size. In a window narrower than 1366 pixels only a change of its width does
+that. A part with more lines has a larger box, but only roughly: a small
+part gets more room than its lines alone would give it, and a part with many
+open tasks gets room for their numbers. Compare the line counts, not the
+boxes.
 
 The places come from the parts with their zones, names and line counts, from
 which parts are planned, from the number of tasks, in all and on each part,
-and from the window. The status and the name of a task move no box, and
-neither do `uses`, externals and scenarios. The widths of the letters count
-too, so two computers with different fonts can show the boxes in slightly
-different places.
+and from the window. In a plan without tasks the name of the plan and the
+first sentence of its `about` count too in a wide window: when they take
+more lines, the map can get less height. The status and the name of a task
+move no box, and neither do `uses`, externals and scenarios. The widths of
+the letters count too, so two computers with different fonts can show the
+boxes in slightly different places.
 
 ## Tasks
 
@@ -108,9 +113,10 @@ choice.
   `makes`, the files that are not there yet, and its parts.
 - A scenario: see the next section.
 
-The names of parts and tasks in the pane are buttons that choose them. A
-list of seven or more starts closed. In a narrow window the pane is at the
-foot of the window.
+The names of parts and tasks in the pane are buttons that choose them. The
+lists of what a part uses, of what uses it and of the files that are not
+there start closed when they have seven entries or more. In a narrow window
+the pane is at the foot of the window.
 
 While nothing is chosen, the pointer on a box marks the rows of its open
 tasks, and the pointer on a task marks its boxes. The keyboard does the same:
@@ -180,8 +186,8 @@ Every colour on the page is one of these tokens:
 | `--cp-task-none` | numbers of tasks with no place on the map |
 | `--cp-pale-none` | their background |
 
-These are defined too, for the file that `history` writes, and the page
-does not use them:
+These are defined too, and the page does not use them. The file that
+`history` writes has them all and uses some:
 
 | Token | Used for |
 |---|---|
@@ -190,22 +196,24 @@ does not use them:
 | `--cp-text-dim` | the history file |
 | `--cp-part-fill` | the history file |
 | `--cp-part-line` | the history file |
-| `--cp-ext-fill` | the history file |
-| `--cp-ext-line` | the history file |
-| `--cp-zone-fill` | the history file |
-| `--cp-zone-line` | the history file |
-| `--cp-zone-title` | the history file |
-| `--cp-part-side` | the history file |
-| `--cp-edge` | the history file |
-| `--cp-connector` | the history file |
+| `--cp-ext-fill` | nothing now |
+| `--cp-ext-line` | nothing now |
+| `--cp-zone-fill` | nothing now |
+| `--cp-zone-line` | nothing now |
+| `--cp-zone-title` | nothing now |
+| `--cp-part-side` | nothing now |
+| `--cp-edge` | nothing now |
+| `--cp-connector` | nothing now |
 | `--cp-active` | the history file |
 | `--cp-control-fill` | the history file |
 | `--cp-control-line` | the history file |
 | `--cp-control-text` | the history file |
 
-In both themes, text has a contrast of at least 4.5:1 with its background
-and lines at least 3:1. A state is never told by colour alone: the fill, the
-border, the check mark and the number say it too.
+In both themes, text has a contrast of at least 4.5:1 with its background,
+and lines that carry a meaning, such as borders, rings and check marks, at
+least 3:1. The thin lines between the entries of a list have less. A state
+is never told by colour alone: the fill, the border, the check mark and the
+number say it too.
 
 ## When the page is out of date
 
