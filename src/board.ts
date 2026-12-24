@@ -108,6 +108,7 @@ export const BOARD = `
     last && el("span", null, "Planned end ", el("b", null, dated(last)))];
   const bar = el("div", { id: "bar" }, apart(
     el("div", { class: "views", role: "group", "aria-label": "View" }, ["Map", "Board"].map((name) => el("button", { type: "button", "data-view": name.toLowerCase() }, name))),
+    helpButton,
     el("div", "glance", apart(["doing", "blocked"].map((k) => total[k] > 0 && el("span", null, figure(k))), rest()))));
   app.before(bar);
   const go = (to) => {
@@ -140,12 +141,12 @@ export const BOARD = `
     aside.style.marginTop = narrow ? "" : high;
     page.style.scrollPaddingTop = narrow ? high : "";
   }
-  const shown = (e) => e.getClientRects().length > 0;
+  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
   function dress() {
     quiet = seen === view;
     seen = view;
     for (const e of [app, bar]) e.classList.toggle("boarded", view === "board");
-    for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
+    for (const b of bar.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
     keepFree();
     if (view === "board" && fresh) lift();
   }
@@ -158,6 +159,7 @@ export const BOARD = `
     if (view === "board") like = app.contains(had) ? keys((opener = had)) : "";
     const news = due === view;
     dress();
+    sortHelp();
     if (news && view === "map") show(new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list"))));
     const [down, ...tops] = downs[view] || [0];
     if (news) tops[1] = 0;
@@ -195,10 +197,11 @@ export const BOARD = `
   const from = Math.min(...timed.map((s) => days(s.start)), now ?? Infinity);
   const to = Math.max(...timed.map((s) => days(s.end) + 1), now === null ? 0 : now + 1);
   const share = (n) => ((n / (to - from)) * 100).toFixed(2) + "%";
-  const span = (name, a, b) => el("i", { class: name, style: "left:" + share(a - from) + ";width:" + share(b - a) });
-  const line = () => now !== null && el("i", { class: "today", style: "left:" + share(now - from) });
-  const track = (s) => el("span", "track", !s.end ? [line(), el("span", "none", "No dates")]
-    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : ""), days(s.start), days(s.end) + 1), line()]);
+  const strip = (name, left, width) => el("i", { class: name, style: "left:" + left + (width ? ";width:" + width : "") });
+  const span = (name, a, b) => strip(name, share(a - from), share(b - a));
+  const nowLine = () => now !== null && strip("today", share(now - from));
+  const track = (s) => el("span", "track", !s.end ? [nowLine(), el("span", "none", "No dates")]
+    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : ""), days(s.start), days(s.end) + 1), nowLine()]);
   // The months from the last to the first, without those too near the next.
   function months(room) {
     const names = [];
@@ -212,7 +215,7 @@ export const BOARD = `
       }
       if (at === from) break;
     }
-    return el("span", { class: "track months", "aria-hidden": "true" }, line(), names, now !== null && el("b", { style: "left:clamp(42px," + share(now - from) + ",100% - 42px)" }, "Today, " + dated(today)));
+    return el("span", { class: "track months", "aria-hidden": "true" }, nowLine(), names, now !== null && el("b", { style: "left:clamp(42px," + share(now - from) + ",100% - 42px)" }, "Today, " + dated(today)));
   }
 
   function stageRow(s, fits) {
@@ -274,6 +277,7 @@ export const BOARD = `
     const bars = stages.filter((s) => !fits(s.n.all)).map(({ n }) => KINDS.reduce((sum, k) => sum + (n[k] ? (k === "done" || k === "blocked" ? 28 : 13) + 8 * number(n[k]).length : 0), -3));
     const cells = Math.min(room, Math.max(bars.length ? 169 : 120, ...bars, most * (cellWidth + 3)));
     fresh = true;
+    flag(barLine, "hidden", !bars.length);
     return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
         groups.map(([k, , list]) => (k === "doing" || k === "blocked") && el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true))))))),
@@ -341,6 +345,54 @@ export const BOARD = `
   ]);
 `;
 
+// The help of the board, and what puts the help of the view that is seen over
+// the other. barLine is there while a stage has a bar in place of its cells,
+// which the width of the window decides.
+export const BOARD_HELP = `
+  const linked = stages.find((s) => s.t.number);
+  const loose = stages.find((s) => !s.task && !s.ended);
+  const barLine = line("In a long stage, a bar has the numbers instead.");
+  const samples = (...strips) => el("span", "track", strips);
+  const boardHelp = [
+    topic("Items",
+      line("The board counts items, the smaller pieces of work. The map counts tasks and parts."),
+      line("Each row is a stage, and each small square in it is one item."),
+      barLine,
+      line("done: finished.", cell("done")),
+      line("doing: being done now.", cell("doing")),
+      line("blocked: cannot go on now.", cell("blocked")),
+      line("to do: not begun.", cell("todo")),
+      linked && line("Number: the task of this stage, as on the map.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
+      loose && line("Dot: a stage that is not linked to a task.", mark(loose))),
+    timed.length > 0 && topic("Dates",
+      line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
+      line("Line: today.", samples(strip("today", "50%"))),
+      line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
+      line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
+      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.")),
+    topic("Now",
+      line("Doing: being done now.", cell("doing")),
+      line("Blocked: somebody wrote that it cannot go on.", cell("blocked")),
+      line("Waiting: not begun, and waits for a reply or an answer.", cell("todo")),
+      line("Can start: not begun, and nothing holds it up.", cell("todo")),
+      line("An item that only has to come after another one is not here. Click its stage to see it."),
+      line("Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.")),
+    asked.length > 0 && topic("To decide",
+      line("Questions that somebody has to answer, the earliest date first. “Holds up” names the items that wait for the answer. Overdue: the date has passed.")),
+  ];
+  const [aboutMap, aboutBoard] = [["The map", mapHelp], ["The board", boardHelp]].map(([name, topics]) => el("details", null, apart(el("summary", null, name), topics)));
+  bar.append(help);
+  function sortHelp() {
+    const had = document.activeElement;
+    const [first, second] = view === "board" ? [aboutBoard, aboutMap] : [aboutMap, aboutBoard];
+    help.append(first, second);
+    flag(first, "open", true);
+    flag(second, "open", false);
+    help.scrollTop = 0;
+    if (help.contains(had)) focusOn(shown(had) ? had : help);
+  }
+`;
+
 export const BOARD_STYLE = `
 #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 6px 16px; position: sticky; top: 0; z-index: 4; background: var(--cp-page); }
 #bar.right { position: fixed; right: 0; width: 368px; background: var(--cp-panel); }
@@ -355,6 +407,16 @@ export const BOARD_STYLE = `
 .views button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
 .views button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .views [aria-pressed="true"] { background: var(--cp-ink); border-color: var(--cp-ink); color: var(--cp-panel); }
+#bar .help-button { margin-left: -12px; border-radius: 4px; }
+#bar #help { position: absolute; top: 100%; height: calc(100vh - 100%); --own: var(--cp-ink); --pale: var(--cp-panel); }
+#bar.boarded #help { width: 368px; border-left: 1px solid var(--cp-line); }
+@media (max-width: 1365px) { #bar #help, #bar.boarded #help { position: fixed; top: auto; width: 100%; height: auto; border-left: 0; } }
+#help summary { margin: 8px 0 4px; }
+#help details + details { margin-top: 16px; border-top: 1px solid var(--cp-line); }
+#help .mark { width: 40px; }
+#help .track { width: 46px; }
+#help .today { top: 0; bottom: 0; }
+#help .tag { white-space: normal; text-align: center; }
 .glance, .figures, .rest, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; font-size: 13px; }
 .cell { flex: none; display: inline-block; position: relative; width: 14px; height: 14px; border-radius: 2px; background: var(--own, var(--cp-ink)); }
 :is(.glance, .figures, .legend, h3, .key) .cell { margin-right: 6px; vertical-align: -2px; }

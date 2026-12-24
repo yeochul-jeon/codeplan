@@ -35,10 +35,15 @@
 //   - apart puts a space between elements, and rows between lines where the
 //     text has one: a copy of the page and what a screen reader says need it,
 //     and the layout does not show it.
+//   - The help says only what can be on this page: the data tells which lines
+//     it has. Its shapes come from the functions that draw them elsewhere.
+//     helping is whether it is open; the class on the root hides what it lies
+//     over, so that the focus cannot go there. It is made once, outside of
+//     app, and stays when the page is drawn again. Esc closes it first.
 //   - With a progress file the page has a second view: board.ts has its
 //     code, and also puts in the calls of it. Without one nothing of it is
 //     in the page.
-import { BOARD } from "./board.js";
+import { BOARD, BOARD_HELP } from "./board.js";
 import MAP_TOOLS from "./map.js?text";
 
 export const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
@@ -286,6 +291,8 @@ ${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[dat
     }
     return e.parentNode && e.parentNode.tagName === "DETAILS" ? 'details[data-list="' + e.parentNode.getAttribute("data-list") + '"] > summary' : "";
   };
+  const helpButton = el("button", { type: "button", class: "help-button", "data-role": "help", title: "Help", "aria-label": "Help", "aria-expanded": "false", "aria-controls": "help" }, "?");
+  let helping = false;
   function focusOn(e) {
     if (e) e.focus({ preventScroll: true });
   }
@@ -298,8 +305,66 @@ ${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[dat
     const now = app.querySelectorAll(key);
     const next = now[nth] || now[0];
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
+    if (helping && document.activeElement === document.body) focusOn(help);
   }
 ${also(BOARD)}
+  const around = (r, kind, id) => box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": id });
+  const picture = (kind) => {
+    const planned = kind === "planned" ? " planned" : "";
+    return el("svg", { class: "picture", viewBox: "0 0 69 45" }, box("o outside" + planned, 9, 9, 51, 27, 4), box("i outside", 10, 10, 49, 25, 3),
+      planned ? box("dash outside", 10, 10, 49, 25, 3) : kind && around({ x: 9, y: 9, w: 51, h: 27 }, kind));
+  };
+  const line = (text, shape) => {
+    const name = shape ? text.split(":")[0] : "";
+    return el("li", shape ? "shaped" : null, shape && [el("span", { class: "shape", "aria-hidden": "true" }, shape), " "], shape ? el("span", null, el("b", null, name + ":"), text.slice(name.length + 1)) : text);
+  };
+  const topic = (name, ...lines) => [el("h3", null, name), el("ul", null, apart(lines))];
+  const tasked = tasks.length > 0;
+  const numbered = tasks.find((t) => t.number);
+  const later = parts.some((p) => p.planned);
+  const related = parts.some((p) => p.usedBy.length);
+  const mapHelp = [
+    tasked && topic("The numbers over the map",
+      line("The first group (to do, done) counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
+      line("Items are the smaller pieces of work on the board, so their numbers are not the same.")`)}),
+    topic("A box is a part of the code",
+      line("A part with more lines has a larger box, but only roughly. Compare the line counts."),
+      tasked && [
+        line("now: a task on this part is being done. The box has the colour of the task.", sample("now")),
+        line("next: at least one task on this part is still to do, and none is being done.", sample("next")),
+        line("done: all tasks on this part are done.", sample("done")),
+        line("outside: no task is on this part.", sample("outside")),
+      ],
+      later && line("planned: the code of this part is not there yet.", picture("planned")),
+      numbered && line("Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.", badge({ ...numbered${also(', stuck: ""')} }, 40, 28, 19))${also(`,
+      tasks.some((t) => t.stuck) && line("stuck: none of the work that is left in this task can go on. Click the task to see why.", cell("blocked"))`)}),
+    topic("When you click a box",
+      line("Thick ring: the part you clicked.", picture("chosen")),
+      related && [
+        line("Uses: a solid ring is around each part it uses.", picture("uses")),
+        line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", picture("used-by")),
+      ],
+      line("Faded: the part has nothing to do with what you clicked.", picture()),
+      later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by."),
+      tasked && line("Click a task to see its parts."),
+      scenarios.length > 0 && line("Click a scenario to go through its steps."),
+      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.")),
+  ];
+  const help = el("section", { id: "help", "aria-label": "Help", tabindex: "-1" },
+    el("div", "head", apart(el("h2", null, "Help"), el("button", { type: "button", "data-role": "close-help" }, "Close")))${board ? "" : ", apart(mapHelp)"});
+${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
+  app.before(help);
+`}  function turnHelp(yes) {
+    helping = yes;
+    page.classList.toggle("helped", yes);
+    helpButton.setAttribute("aria-expanded", yes);
+${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
+    keepFree();
+    focusOn(yes ? help : helpButton);
+  }
+  helpButton.addEventListener("click", () => turnHelp(!helping));
+  help.querySelector("button").addEventListener("click", () => turnHelp(false));
+
   function draw() {
     const narrow = innerWidth < 1366;
     const tiny = innerWidth < 482;
@@ -515,10 +580,7 @@ ${also('    if (chosen.kind !== "scenario") body.push(list("", "Stages", stagesO
       for (const n of e.querySelectorAll("[data-by]")) flag(n, "data-off", !on(p.id, n.getAttribute("data-by")));
     }
     stamps(steps.map((s) => s.at));
-    const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => {
-      const r = at.get(x);
-      return box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": x });
-    });
+    const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => around(at.get(x), kind, x));
     app.querySelector(".rings").replaceChildren(...ring("uses", uses), ...ring("used-by", kind === "part" ? thing.usedBy.filter((x) => !uses.includes(x)) : []),
       ...ring("chosen", kind === "part" ? [id] : []), ...ring("task", kind === "task" ? thing.marks : []), ...ring("step", now ? [now] : []));
     for (const e of app.querySelectorAll("[data-task]")) {
@@ -534,7 +596,7 @@ ${also("    light();\n")}    keepFree();
   }
   function keepFree() {
     const pane = app.querySelector(".info");
-    const low = innerWidth < 1366 && pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
+    const low = innerWidth >= 1366 ? "" : helping ? "46vh" : pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
     app.style.paddingBottom = low;
     page.style.scrollPaddingBottom = low;
   }
@@ -589,7 +651,7 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
   app.addEventListener("focusout", () => hot());
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "Escape") end();
+    if (event.key === "Escape") helping ? turnHelp(false) : end();
     else if (${also(`view === "map" && `)}chosen.kind === "scenario" && /^Arrow(Left|Right)$/.test(event.key)) {
       event.preventDefault();
       step(event.key === "ArrowLeft" ? -1 : 1);

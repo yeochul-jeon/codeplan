@@ -146,6 +146,10 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .wide .pane { margin: 0 -16px; }
 .wide.tasked aside > :is(h3, details) { margin-top: 16px; }
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
+.help-button { flex: none; min-width: 30px; padding: 3px 0; border: 1px solid var(--cp-line); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+#tools { white-space: nowrap; }
+#tools .help-button { margin-right: 3px; padding: 3px 0; line-height: inherit; }
+.help-button[aria-expanded="true"] { background: var(--cp-ink); color: var(--cp-panel); }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
 .slot :is(h1, .goal) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -298,6 +302,21 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
 .info [aria-current] { background: var(--cp-done); font-weight: 700; }
 .narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; padding: 14px 16px; background: var(--cp-panel); border-top: 3px solid var(--cp-ink); }
+
+#help { display: none; position: fixed; z-index: 5; right: 0; bottom: 0; width: 368px; height: 100vh; overflow: auto; padding: 0 16px 16px; border-top: 1px solid var(--cp-line); background: var(--cp-panel); font-size: 13px; overflow-wrap: anywhere; }
+.helped #help { display: block; }
+.helped .wide aside, .helped .narrow .info { visibility: hidden; }
+@media (max-width: 1439px) { #help { width: 294px; } }
+@media (max-width: 1365px) { #help { width: 100%; height: auto; max-height: 46vh; border-top: 3px solid var(--cp-ink); } }
+#help:focus-visible { outline-offset: -3px; }
+#help .head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; background: var(--cp-panel); }
+#help h2 { font-size: 20px; line-height: 1.2; }
+#help h3 { margin: 14px 0 4px; font-size: 14px; }
+#help li { margin: 6px 0; }
+#help .shaped { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: start; }
+.shape { display: grid; justify-items: center; }
+.shape .sample { width: 30px; height: 22px; margin: 0; }
+.picture { width: 46px; height: 30px; }
 `;
 
 // Applies a stored theme before the body is drawn.

@@ -1747,6 +1747,7 @@ var BOARD = `
     last && el("span", null, "Planned end ", el("b", null, dated(last)))];
   const bar = el("div", { id: "bar" }, apart(
     el("div", { class: "views", role: "group", "aria-label": "View" }, ["Map", "Board"].map((name) => el("button", { type: "button", "data-view": name.toLowerCase() }, name))),
+    helpButton,
     el("div", "glance", apart(["doing", "blocked"].map((k) => total[k] > 0 && el("span", null, figure(k))), rest()))));
   app.before(bar);
   const go = (to) => {
@@ -1779,12 +1780,12 @@ var BOARD = `
     aside.style.marginTop = narrow ? "" : high;
     page.style.scrollPaddingTop = narrow ? high : "";
   }
-  const shown = (e) => e.getClientRects().length > 0;
+  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
   function dress() {
     quiet = seen === view;
     seen = view;
     for (const e of [app, bar]) e.classList.toggle("boarded", view === "board");
-    for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
+    for (const b of bar.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
     keepFree();
     if (view === "board" && fresh) lift();
   }
@@ -1797,6 +1798,7 @@ var BOARD = `
     if (view === "board") like = app.contains(had) ? keys((opener = had)) : "";
     const news = due === view;
     dress();
+    sortHelp();
     if (news && view === "map") show(new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list"))));
     const [down, ...tops] = downs[view] || [0];
     if (news) tops[1] = 0;
@@ -1834,10 +1836,11 @@ var BOARD = `
   const from = Math.min(...timed.map((s) => days(s.start)), now ?? Infinity);
   const to = Math.max(...timed.map((s) => days(s.end) + 1), now === null ? 0 : now + 1);
   const share = (n) => ((n / (to - from)) * 100).toFixed(2) + "%";
-  const span = (name, a, b) => el("i", { class: name, style: "left:" + share(a - from) + ";width:" + share(b - a) });
-  const line = () => now !== null && el("i", { class: "today", style: "left:" + share(now - from) });
-  const track = (s) => el("span", "track", !s.end ? [line(), el("span", "none", "No dates")]
-    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : ""), days(s.start), days(s.end) + 1), line()]);
+  const strip = (name, left, width) => el("i", { class: name, style: "left:" + left + (width ? ";width:" + width : "") });
+  const span = (name, a, b) => strip(name, share(a - from), share(b - a));
+  const nowLine = () => now !== null && strip("today", share(now - from));
+  const track = (s) => el("span", "track", !s.end ? [nowLine(), el("span", "none", "No dates")]
+    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : ""), days(s.start), days(s.end) + 1), nowLine()]);
   // The months from the last to the first, without those too near the next.
   function months(room) {
     const names = [];
@@ -1851,7 +1854,7 @@ var BOARD = `
       }
       if (at === from) break;
     }
-    return el("span", { class: "track months", "aria-hidden": "true" }, line(), names, now !== null && el("b", { style: "left:clamp(42px," + share(now - from) + ",100% - 42px)" }, "Today, " + dated(today)));
+    return el("span", { class: "track months", "aria-hidden": "true" }, nowLine(), names, now !== null && el("b", { style: "left:clamp(42px," + share(now - from) + ",100% - 42px)" }, "Today, " + dated(today)));
   }
 
   function stageRow(s, fits) {
@@ -1913,6 +1916,7 @@ var BOARD = `
     const bars = stages.filter((s) => !fits(s.n.all)).map(({ n }) => KINDS.reduce((sum, k) => sum + (n[k] ? (k === "done" || k === "blocked" ? 28 : 13) + 8 * number(n[k]).length : 0), -3));
     const cells = Math.min(room, Math.max(bars.length ? 169 : 120, ...bars, most * (cellWidth + 3)));
     fresh = true;
+    flag(barLine, "hidden", !bars.length);
     return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
         groups.map(([k, , list]) => (k === "doing" || k === "blocked") && el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true))))))),
@@ -1979,6 +1983,50 @@ var BOARD = `
     el("small", null, !n.all ? "No items yet" : ended ? "done" : [of(n.all - n.done, n) + " left", ...some(n, "blocked", "waiting")].join(", ")),
   ]);
 `;
+var BOARD_HELP = `
+  const linked = stages.find((s) => s.t.number);
+  const loose = stages.find((s) => !s.task && !s.ended);
+  const barLine = line("In a long stage, a bar has the numbers instead.");
+  const samples = (...strips) => el("span", "track", strips);
+  const boardHelp = [
+    topic("Items",
+      line("The board counts items, the smaller pieces of work. The map counts tasks and parts."),
+      line("Each row is a stage, and each small square in it is one item."),
+      barLine,
+      line("done: finished.", cell("done")),
+      line("doing: being done now.", cell("doing")),
+      line("blocked: cannot go on now.", cell("blocked")),
+      line("to do: not begun.", cell("todo")),
+      linked && line("Number: the task of this stage, as on the map.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
+      loose && line("Dot: a stage that is not linked to a task.", mark(loose))),
+    timed.length > 0 && topic("Dates",
+      line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
+      line("Line: today.", samples(strip("today", "50%"))),
+      line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
+      line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
+      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.")),
+    topic("Now",
+      line("Doing: being done now.", cell("doing")),
+      line("Blocked: somebody wrote that it cannot go on.", cell("blocked")),
+      line("Waiting: not begun, and waits for a reply or an answer.", cell("todo")),
+      line("Can start: not begun, and nothing holds it up.", cell("todo")),
+      line("An item that only has to come after another one is not here. Click its stage to see it."),
+      line("Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.")),
+    asked.length > 0 && topic("To decide",
+      line("Questions that somebody has to answer, the earliest date first. \u201CHolds up\u201D names the items that wait for the answer. Overdue: the date has passed.")),
+  ];
+  const [aboutMap, aboutBoard] = [["The map", mapHelp], ["The board", boardHelp]].map(([name, topics]) => el("details", null, apart(el("summary", null, name), topics)));
+  bar.append(help);
+  function sortHelp() {
+    const had = document.activeElement;
+    const [first, second] = view === "board" ? [aboutBoard, aboutMap] : [aboutMap, aboutBoard];
+    help.append(first, second);
+    flag(first, "open", true);
+    flag(second, "open", false);
+    help.scrollTop = 0;
+    if (help.contains(had)) focusOn(shown(had) ? had : help);
+  }
+`;
 var BOARD_STYLE = `
 #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 6px 16px; position: sticky; top: 0; z-index: 4; background: var(--cp-page); }
 #bar.right { position: fixed; right: 0; width: 368px; background: var(--cp-panel); }
@@ -1993,6 +2041,16 @@ var BOARD_STYLE = `
 .views button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
 .views button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .views [aria-pressed="true"] { background: var(--cp-ink); border-color: var(--cp-ink); color: var(--cp-panel); }
+#bar .help-button { margin-left: -12px; border-radius: 4px; }
+#bar #help { position: absolute; top: 100%; height: calc(100vh - 100%); --own: var(--cp-ink); --pale: var(--cp-panel); }
+#bar.boarded #help { width: 368px; border-left: 1px solid var(--cp-line); }
+@media (max-width: 1365px) { #bar #help, #bar.boarded #help { position: fixed; top: auto; width: 100%; height: auto; border-left: 0; } }
+#help summary { margin: 8px 0 4px; }
+#help details + details { margin-top: 16px; border-top: 1px solid var(--cp-line); }
+#help .mark { width: 40px; }
+#help .track { width: 46px; }
+#help .today { top: 0; bottom: 0; }
+#help .tag { white-space: normal; text-align: center; }
 .glance, .figures, .rest, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; font-size: 13px; }
 .cell { flex: none; display: inline-block; position: relative; width: 14px; height: 14px; border-radius: 2px; background: var(--own, var(--cp-ink)); }
 :is(.glance, .figures, .legend, h3, .key) .cell { margin-right: 6px; vertical-align: -2px; }
@@ -2395,6 +2453,8 @@ ${also(`    const row = e.closest("[data-of-stage]");
     }
     return e.parentNode && e.parentNode.tagName === "DETAILS" ? 'details[data-list="' + e.parentNode.getAttribute("data-list") + '"] > summary' : "";
   };
+  const helpButton = el("button", { type: "button", class: "help-button", "data-role": "help", title: "Help", "aria-label": "Help", "aria-expanded": "false", "aria-controls": "help" }, "?");
+  let helping = false;
   function focusOn(e) {
     if (e) e.focus({ preventScroll: true });
   }
@@ -2407,8 +2467,66 @@ ${also(`    const row = e.closest("[data-of-stage]");
     const now = app.querySelectorAll(key);
     const next = now[nth] || now[0];
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
+    if (helping && document.activeElement === document.body) focusOn(help);
   }
 ${also(BOARD)}
+  const around = (r, kind, id) => box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": id });
+  const picture = (kind) => {
+    const planned = kind === "planned" ? " planned" : "";
+    return el("svg", { class: "picture", viewBox: "0 0 69 45" }, box("o outside" + planned, 9, 9, 51, 27, 4), box("i outside", 10, 10, 49, 25, 3),
+      planned ? box("dash outside", 10, 10, 49, 25, 3) : kind && around({ x: 9, y: 9, w: 51, h: 27 }, kind));
+  };
+  const line = (text, shape) => {
+    const name = shape ? text.split(":")[0] : "";
+    return el("li", shape ? "shaped" : null, shape && [el("span", { class: "shape", "aria-hidden": "true" }, shape), " "], shape ? el("span", null, el("b", null, name + ":"), text.slice(name.length + 1)) : text);
+  };
+  const topic = (name, ...lines) => [el("h3", null, name), el("ul", null, apart(lines))];
+  const tasked = tasks.length > 0;
+  const numbered = tasks.find((t) => t.number);
+  const later = parts.some((p) => p.planned);
+  const related = parts.some((p) => p.usedBy.length);
+  const mapHelp = [
+    tasked && topic("The numbers over the map",
+      line("The first group (to do, done) counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
+      line("Items are the smaller pieces of work on the board, so their numbers are not the same.")`)}),
+    topic("A box is a part of the code",
+      line("A part with more lines has a larger box, but only roughly. Compare the line counts."),
+      tasked && [
+        line("now: a task on this part is being done. The box has the colour of the task.", sample("now")),
+        line("next: at least one task on this part is still to do, and none is being done.", sample("next")),
+        line("done: all tasks on this part are done.", sample("done")),
+        line("outside: no task is on this part.", sample("outside")),
+      ],
+      later && line("planned: the code of this part is not there yet.", picture("planned")),
+      numbered && line("Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.", badge({ ...numbered${also(', stuck: ""')} }, 40, 28, 19))${also(`,
+      tasks.some((t) => t.stuck) && line("stuck: none of the work that is left in this task can go on. Click the task to see why.", cell("blocked"))`)}),
+    topic("When you click a box",
+      line("Thick ring: the part you clicked.", picture("chosen")),
+      related && [
+        line("Uses: a solid ring is around each part it uses.", picture("uses")),
+        line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", picture("used-by")),
+      ],
+      line("Faded: the part has nothing to do with what you clicked.", picture()),
+      later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by."),
+      tasked && line("Click a task to see its parts."),
+      scenarios.length > 0 && line("Click a scenario to go through its steps."),
+      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.")),
+  ];
+  const help = el("section", { id: "help", "aria-label": "Help", tabindex: "-1" },
+    el("div", "head", apart(el("h2", null, "Help"), el("button", { type: "button", "data-role": "close-help" }, "Close")))${board ? "" : ", apart(mapHelp)"});
+${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
+  app.before(help);
+`}  function turnHelp(yes) {
+    helping = yes;
+    page.classList.toggle("helped", yes);
+    helpButton.setAttribute("aria-expanded", yes);
+${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
+    keepFree();
+    focusOn(yes ? help : helpButton);
+  }
+  helpButton.addEventListener("click", () => turnHelp(!helping));
+  help.querySelector("button").addEventListener("click", () => turnHelp(false));
+
   function draw() {
     const narrow = innerWidth < 1366;
     const tiny = innerWidth < 482;
@@ -2624,10 +2742,7 @@ ${also('    if (chosen.kind !== "scenario") body.push(list("", "Stages", stagesO
       for (const n of e.querySelectorAll("[data-by]")) flag(n, "data-off", !on(p.id, n.getAttribute("data-by")));
     }
     stamps(steps.map((s) => s.at));
-    const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => {
-      const r = at.get(x);
-      return box("ring", r.x - 3, r.y - 3, r.w + 6, r.h + 6, 6, { "data-ring": kind, "data-for": x });
-    });
+    const ring = (kind, ids) => ids.filter((x) => part[x]).map((x) => around(at.get(x), kind, x));
     app.querySelector(".rings").replaceChildren(...ring("uses", uses), ...ring("used-by", kind === "part" ? thing.usedBy.filter((x) => !uses.includes(x)) : []),
       ...ring("chosen", kind === "part" ? [id] : []), ...ring("task", kind === "task" ? thing.marks : []), ...ring("step", now ? [now] : []));
     for (const e of app.querySelectorAll("[data-task]")) {
@@ -2643,7 +2758,7 @@ ${also("    light();\n")}    keepFree();
   }
   function keepFree() {
     const pane = app.querySelector(".info");
-    const low = innerWidth < 1366 && pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
+    const low = innerWidth >= 1366 ? "" : helping ? "46vh" : pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
     app.style.paddingBottom = low;
     page.style.scrollPaddingBottom = low;
   }
@@ -2698,7 +2813,7 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
   app.addEventListener("focusout", () => hot());
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "Escape") end();
+    if (event.key === "Escape") helping ? turnHelp(false) : end();
     else if (${also(`view === "map" && `)}chosen.kind === "scenario" && /^Arrow(Left|Right)$/.test(event.key)) {
       event.preventDefault();
       step(event.key === "ArrowLeft" ? -1 : 1);
@@ -2828,6 +2943,10 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .wide .pane { margin: 0 -16px; }
 .wide.tasked aside > :is(h3, details) { margin-top: 16px; }
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
+.help-button { flex: none; min-width: 30px; padding: 3px 0; border: 1px solid var(--cp-line); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+#tools { white-space: nowrap; }
+#tools .help-button { margin-right: 3px; padding: 3px 0; line-height: inherit; }
+.help-button[aria-expanded="true"] { background: var(--cp-ink); color: var(--cp-panel); }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
 .slot :is(h1, .goal) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -2980,6 +3099,21 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
 .info [aria-current] { background: var(--cp-done); font-weight: 700; }
 .narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; padding: 14px 16px; background: var(--cp-panel); border-top: 3px solid var(--cp-ink); }
+
+#help { display: none; position: fixed; z-index: 5; right: 0; bottom: 0; width: 368px; height: 100vh; overflow: auto; padding: 0 16px 16px; border-top: 1px solid var(--cp-line); background: var(--cp-panel); font-size: 13px; overflow-wrap: anywhere; }
+.helped #help { display: block; }
+.helped .wide aside, .helped .narrow .info { visibility: hidden; }
+@media (max-width: 1439px) { #help { width: 294px; } }
+@media (max-width: 1365px) { #help { width: 100%; height: auto; max-height: 46vh; border-top: 3px solid var(--cp-ink); } }
+#help:focus-visible { outline-offset: -3px; }
+#help .head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; background: var(--cp-panel); }
+#help h2 { font-size: 20px; line-height: 1.2; }
+#help h3 { margin: 14px 0 4px; font-size: 14px; }
+#help li { margin: 6px 0; }
+#help .shaped { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: start; }
+.shape { display: grid; justify-items: center; }
+.shape .sample { width: 30px; height: 22px; margin: 0; }
+.picture { width: 46px; height: 30px; }
 `;
 var EARLY = `try { var t = localStorage.getItem("codeplan-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}`;
 var THEME_BUTTON = `  var root = document.documentElement;

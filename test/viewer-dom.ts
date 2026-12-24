@@ -255,6 +255,7 @@ export class El {
   }
   // Whether the style sheet leaves it and all around it a place.
   get shown(): boolean {
+    if (this.hasAttribute("hidden")) return false;
     // Few rules hide something, so those are asked first.
     const hides = this.doc.rules.some((r) => r.value === "none" && this.matches(r.selector));
     return !(hides && won(this.doc.rules, this, "display") === "none") && (this.parentNode ? this.parentNode.shown : this === this.doc.documentElement);
@@ -269,7 +270,7 @@ export class El {
   }
   // As in a browser, what is not shown does not take the focus.
   focus(options?: { preventScroll?: boolean }) {
-    if (this.disabled || !this.shown) return;
+    if (this.disabled || !this.shown || visibility(this) === "hidden") return;
     const before = this.doc.activeElement;
     this.doc.activeElement = this;
     if (this.doc.activeElement !== before) {
@@ -293,7 +294,7 @@ export class El {
   // buttons: 88 with the short summary in it, 40 without.
   get offsetHeight() {
     if (!this.shown) return 0;
-    if (this.getAttribute("id") === "bar") return this.children.filter((e) => e.shown).length > 1 ? 88 : 40;
+    if (this.getAttribute("id") === "bar") return this.querySelector(".glance")!.shown ? 88 : 40;
     return 200;
   }
   get clientHeight() {
@@ -448,7 +449,7 @@ export function openViewer(
   // The early theme script in the head, then the viewer at the end.
   if (scripts.length !== 2) throw new Error(`expected two scripts, found ${scripts.length}`);
   const doc = new FakeDocument(width);
-  doc.rules = rulesOf(page).filter((r) => r.name === "display");
+  doc.rules = rulesOf(page).filter((r) => r.name === "display" || r.name === "visibility");
   for (const id of ["tools", "app", "codeplan-data"]) {
     const el = new El(id === "codeplan-data" ? "script" : "div", doc);
     if (id !== "codeplan-data" && !page.includes(`<div id="${id}"></div>`)) throw new Error(`no ${id}`);
@@ -492,6 +493,7 @@ export function openViewer(
   doc.scrolled = () => scroll.y;
   const context = {
     document: doc, window, location, history, localStorage,
+    getComputedStyle: (el: El) => ({ visibility: visibility(el) }),
     innerWidth: size.width, innerHeight: size.height,
     get scrollY() {
       return scroll.y;
@@ -593,6 +595,8 @@ export function inherited(rules: Rules, el: El | null, name: string): string | u
   const own = el ? won(rules, el, name) : undefined;
   return el && (own === undefined || own === "inherit") ? inherited(rules, el.parentNode, name) : own;
 }
+
+const visibility = (el: El) => inherited(el.doc.rules, el, "visibility") ?? "visible";
 
 // The place of an element on the page, for those that the viewer asks for: a
 // part's button, what is in it, a zone's name and the map itself.
