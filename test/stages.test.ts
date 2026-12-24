@@ -118,6 +118,8 @@ describe("a row", () => {
     // A finished task has no number, and a finished stage has a check.
     expect(look("o")).toEqual(["mark ended", "Old", "A", "done", "1 of 1", null]);
     expect(look("seeds")[0]).toBe("mark ended");
+    // The style sheet gives a finished stage one line.
+    expect(rows(v).filter((r) => r.className === "ended").map((r) => r.getAttribute("data-of-stage"))).toEqual(["r2", "o", "seeds"]);
   });
 
   test("says all of it to a screen reader, and its cells say what they are", () => {
@@ -250,6 +252,8 @@ describe("choosing on the board", () => {
     const look = (w: Viewer) => JSON.stringify(w.one("main").all().map((e) => [e.name, [...e.attrs]]));
     expect([look(v), v.all(".info"), v.state().active, v.location.hash]).toEqual([look(plain), [], [], "#stage=talks"]);
     // What is under the pointer is marked as when nothing is chosen.
+    v.press("Escape");
+    expect(v.location.hash).toBe("#stage=talks");
     v.card("c").dispatch("pointerover");
     expect(v.all(".row[data-hot]").map((e) => e.getAttribute("data-task"))).toEqual(["pump"]);
     go(v, "board");

@@ -552,7 +552,7 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
   }
   function end() {
     const { kind, id } = chosen;
-    if (!kind) return;
+    if (!kind${also(' || (kind === "stage" && view === "map")')}) return;
     choose("");
     focusOn(app.querySelector(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
   }

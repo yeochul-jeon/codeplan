@@ -270,6 +270,8 @@ describe("now", () => {
     v.doc.scrolls.length = 0;
     v.click('[data-jump="decide"]');
     expect([v.doc.scrolls.map((s) => s.group), v.doc.activeElement]).toEqual([["decide"], v.one(".decide")]);
+    // The three small ones are together, so they can have a line of their own.
+    expect(v.one(".figures .rest").children.map((e) => clean(e.textContent))).toEqual(["3 items waiting", "1 of 7 items done"]);
     // The rest of the figures leads nowhere, and so does the short summary.
     expect(v.all("[data-jump]").map((e) => e.getAttribute("data-jump"))).toEqual(["doing", "blocked", "waiting", "decide"]);
     expect(v.doc.body.querySelectorAll("#bar button")).toHaveLength(2);

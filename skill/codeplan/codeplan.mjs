@@ -1838,9 +1838,9 @@ var BOARD = `
     const more = some(n, "doing", "blocked", "waiting").join(", ");
     const cells = fits(n.all);
     const dates = s.end ? dated(s.start) + " \u2013 " + dated(s.end) : "";
-    return el("li", { "data-of-stage": s.id, "data-colour": hue(s) },
+    return el("li", { "data-of-stage": s.id, "data-colour": hue(s), class: s.ended ? "ended" : null },
       el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates"), s.late].filter((x) => x).join(". ") }, apart(
-        mark(s, 40, 28, 19),
+        mark(s, 40, s.ended ? 20 : 28, 19),
         el("span", "name", apart(el("b", null, s.name), el("small", null, place))),
         !n.all ? el("span", "none", "No items yet")
           : el("span", { class: cells ? "cells" : "ratio", "aria-hidden": "true" }, KINDS.filter((k) => n[k]).map((k) => (cells
@@ -1892,8 +1892,8 @@ var BOARD = `
     fresh = true;
     return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
-        groups.map(([k, , list]) => k !== "todo" && (k === "waiting" ? jump(k, figure(k)) : el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true)))))))),
-        rest(),
+        groups.map(([k, , list]) => (k === "doing" || k === "blocked") && el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true))))))),
+        el("div", "rest", apart(total.waiting > 0 && jump("waiting", figure("waiting")), rest())),
         asked.length > 0 && el("div", "ask", apart(jump("decide", pair(number(asked.length), "to decide")), el("p", null, apart(el("b", null, asked[0].name), whose(asked[0]))))))),
       el("section", { "aria-label": "Stages" }, apart(
         el("div", "scale", apart(el("h2", null, count(stages.length, "stage")), el("span", "legend", apart(KINDS.filter((k) => total[k]).map((k) => el("span", null, cell(k), WORDS[k])))),
@@ -1957,13 +1957,14 @@ var BOARD_STYLE = `
 .views button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
 .views button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .views [aria-pressed="true"] { background: var(--cp-ink); border-color: var(--cp-ink); color: var(--cp-panel); }
-.glance, .figures, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; font-size: 13px; }
+.glance, .figures, .rest, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; font-size: 13px; }
 .cell { flex: none; display: inline-block; position: relative; width: 14px; height: 14px; border-radius: 2px; background: var(--own, var(--cp-ink)); }
-:is(.glance, .figures, .legend) .cell { margin-right: 6px; vertical-align: -2px; }
+:is(.glance, .figures, .legend, h3) .cell { margin-right: 6px; vertical-align: -2px; }
 .cell.todo { background: var(--pale, var(--cp-panel)); box-shadow: inset 0 0 0 1.5px var(--own, var(--cp-ink)); }
 .cell.blocked { background: linear-gradient(var(--cp-panel), var(--cp-panel)) 50% / calc(100% - 4px) 25% no-repeat var(--cp-ink); }
 .cell.done { background: var(--cp-done); }
-.cell.done::after, .mark.ended::after { content: ""; position: absolute; left: calc(50% - 3px); top: calc(50% - 6px); width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
+.cell.done::after, .mark.ended::after { content: ""; position: absolute; inset: 0 0 3px; margin: auto; width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
+.cells .cell::after { width: min(6px, calc(var(--cell) * .42)); height: min(9px, calc(var(--cell) * .7)); }
 .mark { position: relative; height: 20px; }
 .mark::after { content: ""; position: absolute; left: 16px; top: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--cp-line); }
 .mark.ended::after { border-radius: 0; background: none; transform: rotate(42deg) scale(1.5); }
@@ -1974,19 +1975,23 @@ var BOARD_STYLE = `
 .board { padding: 12px 18px 20px; background: var(--cp-panel); overflow-wrap: anywhere; --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
 .wide > .board { grid-column: 1 / -1; overflow: auto; }
 ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${c}); --pale: var(--cp-pale-${c}); }`).join("\n")}
-.board small { display: block; font-size: 12px; color: var(--cp-dim); }
-.board h2 { font-size: 17px; }
+.board small { display: block; font-size: 12px; line-height: 1.25; color: var(--cp-dim); }
+.board h2 { font-size: 17px; line-height: 1.2; }
 .board h3 { margin: 9px 0 4px; font-size: 15px; }
 .tag { display: inline-block; padding: 0 6px; border-radius: 3px; background: var(--cp-ink); color: var(--cp-panel); font-size: 12px; font-style: normal; font-weight: 700; line-height: 16px; white-space: nowrap; }
-.figures { gap: 4px 34px; margin-bottom: 12px; font-size: 16px; }
+.figures, .rest { gap: 2px 34px; font-size: 16px; }
+.figures { margin-bottom: 8px; }
 :is(.figures, .legend, h3) .cell { --own: var(--cp-ink); --pale: var(--cp-panel); }
-.figures > :not(.lead, .ask) b, .figures button[data-jump] b { font-size: 24px; line-height: 1; }
+.rest b, .figures button[data-jump] b { font-size: 24px; line-height: 1; }
 .figures button[data-jump] { flex: none; border-radius: 4px; white-space: nowrap; }
 .lead > button { font-size: 19px; font-weight: 600; }
 .figures .lead > button b { font-size: 48px; }
 .figures .cell { width: 26px; height: 26px; margin-right: 9px; vertical-align: 2px; }
 .board:not(.far) .lead ul, .board:not(.asks) .ask { display: none; }
 .far .lead { flex: 1 1 340px; display: flex; align-items: center; gap: 16px; min-width: 0; }
+.wide .far .rest, .wide .far .rest > * { display: block; }
+.narrow .far :is(.lead, .rest) { flex-basis: 100%; }
+.narrow .far .lead > button { min-width: 190px; }
 .lead ul { flex: 1; min-width: 0; }
 .asks .ask { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 16px; min-width: 0; }
 .ask p { display: flex; align-items: baseline; gap: 4px 12px; min-width: 0; }
@@ -2012,20 +2017,24 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .bar.ended { background: var(--cp-done); box-shadow: inset 0 0 0 1.5px var(--cp-line); }
 .over { top: calc(50% - 1.5px); height: 0; border-top: 3px dashed var(--cp-ink); box-shadow: none; }
 .today { top: -6px; bottom: -6px; border-left: 2px solid var(--cp-ink); }
-.months { min-height: 38px; font-size: 12px; color: var(--cp-dim); }
+.months { align-self: end; height: 20px; font-size: 12px; color: var(--cp-dim); }
 .months i { bottom: 0; }
 .months .today { top: 18px; }
-.months b { top: 0; transform: translateX(-50%); color: var(--cp-ink); white-space: nowrap; }
-.board section ul { margin: 0 -6px; }
-.stage { min-height: 40px; padding: 5px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+.months b { bottom: 17px; transform: translateX(-50%); color: var(--cp-ink); white-space: nowrap; }
+.stage { min-height: 40px; width: calc(100% + 12px); margin: 0 -6px; padding: 3px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+.ended .stage { min-height: 28px; padding: 1px 6px; }
+.narrow .stage { padding: 7px 6px; }
 [data-of-stage] + li { border-top: 1px solid var(--cp-done); }
 .stage[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--cp-ink); }
 .board [data-off] b { font-weight: 500; color: var(--cp-dim); }
 .stage b { font-size: 15px; font-weight: 600; }
+.stage .name b { line-height: 1.2; }
+.ended .name b { font-weight: 500; }
+.ended .name small { display: inline; margin-left: 5px; }
 .cells, .ratio { display: flex; flex-wrap: wrap; gap: 3px; }
 .cells .cell { width: var(--cell); height: 16px; }
 .ratio .cell { flex: 1 1 0; min-width: 40px; height: 20px; padding-left: 20px; font-size: 12px; font-weight: 700; line-height: 20px; }
-.ratio .cell::after { left: 7px; }
+.ratio .cell::after { left: 7px; right: auto; }
 .ratio .doing { color: var(--cp-on-task); }
 .ratio .blocked { color: var(--cp-panel); background-size: 11px 25%; background-position: 5px 50%; }
 .none { color: var(--cp-dim); }
@@ -2033,24 +2042,25 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .dated :is(.cells, .ratio, .none) { grid-column-end: 3; }
 .narrow .stage .track { grid-area: 2 / 3 / 3 / -1; }
 .now > p { margin-top: 8px; font-size: 19px; font-weight: 600; }
-.below { display: grid; gap: 0 26px; margin-top: 18px; }
+.below { display: grid; gap: 0 26px; margin-top: 16px; }
 .below h2 { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
-.wide .below { grid-template-columns: minmax(0, 1fr) 306px; }
+.wide .below { grid-template-columns: minmax(0, 3.5fr) minmax(0, 1fr); }
 .wide .now:last-child { grid-column: 1 / -1; }
 .groups { display: grid; gap: 0 26px; }
 .wide .groups { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .narrow .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .narrow .broad { grid-column: 1 / -1; }
 .narrow .broad ul { columns: 2; column-gap: 26px; }
-.narrow .decide { margin-top: 18px; }
-.entry, .brief { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; align-items: start; width: 100%; padding: 4px 6px; border-radius: 4px; }
+.narrow .decide { margin-top: 16px; }
+.entry, .brief { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; align-items: start; width: 100%; padding: 4px 0; border-radius: 4px; }
 .brief { align-items: center; padding: 2px 0; }
-.groups li { break-inside: avoid; }
-.entry b { font-size: 15px; line-height: 1.25; font-weight: 400; }
+:is(.groups, .detail) li { break-inside: avoid; }
+.entry b { font-size: 15px; line-height: 1.2; font-weight: 500; }
+.question b { line-height: 1.25; }
 :is([data-group="doing"], [data-group="blocked"]) .entry:not([data-off]) b { font-weight: 700; }
 .entry b, .why, .question > * { display: block; }
 [data-item] .mark::after { left: 11px; }
-.question { padding: 7px 6px; border-bottom: 1px solid var(--cp-done); }
+.question { padding: 7px 0; border-bottom: 1px solid var(--cp-done); }
 .board details summary { margin: 5px 0; font-size: 13px; }
 @media (max-width: 619px) {
   .stage { grid-template-columns: 40px minmax(0, 1fr); }
@@ -2060,19 +2070,22 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
   .dated .stage .dates { grid-area: 3 / 3; }
   .narrow .dated .stage .track { grid-area: 4 / 1 / 5 / -1; }
   .dated .scale { display: block; }
+  .narrow .months { height: 38px; }
+  .far .lead, .asks .ask { display: block; }
+  .figures .lead > button b { font-size: 36px; }
   .narrow .groups { grid-template-columns: minmax(0, 1fr); }
   .narrow .broad ul { columns: auto; }
   .ask, .ask p { flex-wrap: wrap; }
   .narrow .ask p b { flex: 1 1 100%; }
 }
-.detail { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; padding: 8px 6px 14px 58px; }
+.detail { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; padding: 8px 0 14px 52px; }
 .detail button { width: 200px; border-radius: 4px; }
 .detail .map svg { position: static; display: block; width: 100%; max-height: 220px; }
 .detail .ring { stroke-width: 14; }
 .detail .map, .detail button b { display: block; margin-top: 4px; }
 .detail button b { text-decoration: underline; text-underline-offset: 3px; }
-.board .detail ul { flex: 1 1 200px; margin: 0; }
-.detail li { display: flex; gap: 9px; padding: 3px 0; }
+.detail ul { flex: 1 1 200px; columns: 3 260px; column-gap: 24px; }
+.detail li { display: flex; gap: 9px; padding: 2px 0; font-size: 13px; }
 .detail li .cell { margin-top: 2px; }
 .detail li b { font-weight: 500; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -2594,7 +2607,7 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
   }
   function end() {
     const { kind, id } = chosen;
-    if (!kind) return;
+    if (!kind${also(' || (kind === "stage" && view === "map")')}) return;
     choose("");
     focusOn(app.querySelector(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
   }
