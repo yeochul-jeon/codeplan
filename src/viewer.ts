@@ -138,7 +138,7 @@ ${themeButton}
         if (i > 0) said[decodeURIComponent(piece.slice(0, i))] = decodeURIComponent(piece.slice(i + 1));
       } catch (e) {}
     }
-    const kind = ["scenario", "task", "part"].find((k) => k in said);
+    const kind = ["scenario", "task", "part"${also(', "stage"')}].find((k) => k in said);
     const thing = kind && things[kind][said[kind]];
     if (location.hash.length < 2) chosen = NOTHING;
     else if (thing) {
@@ -280,7 +280,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
       state === "done" && el("path", { class: "check", d: "M6.5 8.3l3 3 6-6.5" }));
 
   const keys = (e) => {
-    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"]) {
+${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[data-of-stage="' + row.getAttribute("data-of-stage") + '"] button';\n`)}    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"${also(', "open"')}]) {
       const value = e.getAttribute("data-" + k);
       if (value) return "button[data-" + k + '="' + value + '"]';
     }
@@ -345,7 +345,7 @@ ${also(BOARD)}
     const main = el("main", null, apart(slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, apart(counts))));
     const aside = el("aside");
     app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
-    app.replaceChildren(...apart(${also("...board(), ")}main, aside));
+    app.replaceChildren(...apart(main, aside${also(", ...board()")}));
 ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow ? 32 : 34);
 
     let rest = [];
@@ -448,12 +448,12 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
         el("ol", null, apart(steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, apart(el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))))),
       ];
     }
-    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
+${also('    if (chosen.kind !== "scenario") body.push(list("", "Stages", stagesOf(thing)));\n')}    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
   }
 
   const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
   function hot(e) {
-    const button = !chosen.kind && e && e.closest("[data-part], [data-task]");
+    const button = ${also("(")}!chosen.kind${also(' || chosen.kind === "stage")')} && e && e.closest("[data-part], [data-task]");
     const p = button && part[button.getAttribute("data-part")];
     const t = button && things.task[button.getAttribute("data-task")];
     for (const row of app.querySelectorAll("[data-task]")) flag(row, "data-hot", p && p.open.some((x) => x.id === row.getAttribute("data-task")));
@@ -497,7 +497,7 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
   }
 
   function show(open) {
-    const { kind, id } = chosen;
+    const { kind, id } = ${also('chosen.kind === "stage" ? NOTHING : ')}chosen;
     const thing = kind && things[kind][id];
     const steps = kind === "scenario" ? thing.steps : [];
     const now = steps.length ? steps[chosen.step - 1].at : "";
@@ -529,7 +529,7 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
     if (kind === "task" && thing.status === "done") app.querySelector('[data-list="done"]').setAttribute("open", "");
     const pane = app.querySelector(".pane");
     pane.replaceChildren(...(kind ? [info(open)] : []));
-    keepFree();
+${also("    mark();\n")}    keepFree();
   }
   function keepFree() {
     const pane = app.querySelector(".info");
@@ -538,7 +538,7 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
     page.style.scrollPaddingBottom = low;
   }
   function toStep() {
-${also(`    if ((due = view === "board")) return;\n`)}    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
+${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
     const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
     if (now) now.scrollIntoView({ block: "nearest" });
   }
@@ -547,14 +547,14 @@ ${also(`    if ((due = view === "board")) return;\n`)}    const steps = chosen.k
     chosen = kind ? { kind, id, step } : NOTHING;
     writeFragment();
     kept(show);
-    if (other && kind && innerWidth >= 1366) app.lastChild.scrollTop = 0;
+    if (other && kind && innerWidth >= 1366) app.${board ? 'querySelector("aside")' : "lastChild"}.scrollTop = 0;
     toStep();
   }
   function end() {
     const { kind, id } = chosen;
     if (!kind) return;
     choose("");
-    focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+    focusOn(app.querySelector(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
   }
   function step(by) {
     const to = chosen.step + by;
@@ -565,7 +565,7 @@ ${also(`    if ((due = view === "board")) return;\n`)}    const steps = chosen.k
     const button = event.target.closest("button");
     if (!button) return;
     const said = (k) => button.getAttribute("data-" + k);
-    for (const kind of ["part", "task", "scenario"]) {
+    for (const kind of ["part", "task", "scenario"${also(', "stage"')}]) {
       const id = said(kind);
       if (id) return chosen.kind === kind && chosen.id === id ? choose("") : choose(kind, id);
     }

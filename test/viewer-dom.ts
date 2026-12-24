@@ -168,6 +168,9 @@ export class El {
   hasAttribute(k: string) {
     return this.attrs.has(k);
   }
+  remove() {
+    this.leave();
+  }
   private leave() {
     if (!this.parentNode) return;
     // The focus does not stay on an element that is taken out.
@@ -218,6 +221,12 @@ export class El {
     const list = this.parentNode!.childNodes;
     list.splice(list.indexOf(this), 0, list.pop()!);
   }
+  cloneNode(_deep: true): El {
+    const copy = Object.assign(new El(this.name, this.doc), { made: this.made, own: this.own });
+    copy.attrs = new Map(this.attrs);
+    copy.append(...this.childNodes.map((c) => c.cloneNode(true)));
+    return copy;
+  }
   prepend(...items: (El | string)[]) {
     const before = this.childNodes;
     this.childNodes = [];
@@ -265,7 +274,7 @@ export class El {
     this.doc.focused.push({ el: this, preventScroll: options?.preventScroll === true });
   }
   scrollIntoView(options: unknown) {
-    this.doc.scrolls.push({ part: this.getAttribute("data-part"), options });
+    this.doc.scrolls.push({ part: this.getAttribute("data-part"), stage: this.closest("[data-of-stage]")?.getAttribute("data-of-stage") ?? undefined, options });
   }
   getBoundingClientRect() {
     // What is not shown has no size and no place.
@@ -322,7 +331,9 @@ export class FakeDocument {
   byId = new Map<string, El>();
   listeners = new Map<string, ((event: unknown) => void)[]>();
   // Each call of scrollIntoView, and each focus given.
-  scrolls: { part: string | null; options: unknown }[] = [];
+  scrolls: { part: string | null; stage?: string; options: unknown }[] = [];
+  // How far the page is scrolled.
+  scrolled = () => 0;
   // Whether the focus was moved with the keyboard: then it is seen.
   byKeyboard = false;
   focused: { el: El; preventScroll: boolean }[] = [];
@@ -473,6 +484,7 @@ export function openViewer(
   const waiting = new Map<number, { at: number; fn: () => void }>();
   const scroll = { y: 0 };
   doc.emptied = () => void (scroll.y = 0);
+  doc.scrolled = () => scroll.y;
   const context = {
     document: doc, window, location, history, localStorage,
     innerWidth: size.width, innerHeight: size.height,
@@ -542,7 +554,7 @@ export function openViewer(
         step: all('[data-role="step"]')[0]?.textContent ?? "",
         active: all("[data-active]").map((e) => e.getAttribute("data-part")!).sort(),
         rings: all("[data-ring]").map((e) => `${e.getAttribute("data-ring")} ${e.getAttribute("data-for")}`),
-        pressed: [...new Set(all('[aria-pressed="true"]').map((e) => ["part", "task", "scenario"].flatMap((k) => (e.hasAttribute(`data-${k}`) ? [`${k} ${e.getAttribute(`data-${k}`)}`] : []))[0]!))],
+        pressed: [...new Set(all('[aria-pressed="true"]').map((e) => ["part", "task", "scenario", "stage"].flatMap((k) => (e.hasAttribute(`data-${k}`) ? [`${k} ${e.getAttribute(`data-${k}`)}`] : []))[0]!))],
         hash: location.hash,
         history: history.length,
         disabled: buttons[0] && buttons[1] ? [buttons[0].disabled, buttons[1].disabled] : null,
@@ -580,6 +592,14 @@ export function inherited(rules: Rules, el: El | null, name: string): string | u
 // The place of an element on the page, for those that the viewer asks for: a
 // part's button, what is in it, a zone's name and the map itself.
 function boxOf(el: El): { x: number; y: number; w: number; h: number } {
+  // The rows of the board: 40 each, and 20 more for each item when open.
+  const row = el.closest("[data-of-stage]");
+  if (row) {
+    const high = (r: El) => 40 + 20 * r.querySelectorAll("li").length;
+    const before = row.parentNode!.children.slice(0, row.parentNode!.children.indexOf(row));
+    const board = row.closest(".board")!;
+    return { x: 18, y: 200 + before.reduce((sum, r) => sum + high(r), 0) - board.scrollTop - el.doc.scrolled(), w: 1000, h: el === row ? high(row) : 40 };
+  }
   const map = el.closest('[data-role="map"]');
   if (!map || el === map) return { x: 0, y: el.doc.topOf(el), w: 0, h: 0 };
   const card = el.closest(".card");

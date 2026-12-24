@@ -116,7 +116,7 @@ describe("the row of buttons", () => {
 
 describe("the views", () => {
   test("the board has the name of the plan in a wide window, and the source where there is one", () => {
-    const board = (v: Viewer) => v.app.children.filter((e) => e.shown).map((e) => e.textContent);
+    const board = (v: Viewer) => v.app.children.filter((e) => e.shown).map((e) => (e.matches(".board") ? (e.querySelector(".source")?.textContent ?? "") : e.textContent));
     expect(board(open("#view=board"))).toEqual(["Garden", "Progress data: tools/plan.toml"]);
     expect(board(open("#view=board", NARROW))).toEqual(["Progress data: tools/plan.toml"]);
     expect(board(open("#view=board", WIDE, { ...MADE, name: "", progress: progressOf([]) }))).toEqual(["codeplan", ""]);
@@ -251,9 +251,9 @@ describe("the address", () => {
     ["#part=d&view=board", ["board", D], ["board", D], ["board", D]],
     ["#part=d", ["map", D], ["map", D], ["map", D]],
     // No thing with that id, or no key that chooses.
-    ...["view=board", "part=nope&view=board", "scenario=nope&task=one&view=board", "picture=raised&view=board", "stage=s2&view=board", "view=map&view=board", "%76iew=boar%64"].map((h): [string, string[], string[], string[]] => [`#${h}`, ["board"], ["board", D], ["board", D]]),
+    ...["view=board", "part=nope&view=board", "scenario=nope&task=one&view=board", "picture=raised&view=board", "stage=s1&view=board", "view=map&view=board", "%76iew=boar%64"].map((h): [string, string[], string[], string[]] => [`#${h}`, ["board"], ["board", D], ["board", D]]),
     ...["view=map", "view=Board", "part=nope&view=map", "picture=raised&view=x", "view=board&view=map"].map((h): [string, string[], string[], string[]] => [`#${h}`, ["map"], ["map", D], ["map", D]]),
-    ...["part=nope", "task=nope", "scenario=nope", "picture=raised", "view=", "view", "stage=s2", "view=board&view="].map((h): [string, string[], string[], string[]] => [`#${h}`, ["map"], ["map", D], ["board", D]]),
+    ...["part=nope", "task=nope", "scenario=nope", "picture=raised", "view=", "view", "stage=s1", "view=board&view="].map((h): [string, string[], string[], string[]] => [`#${h}`, ["map"], ["map", D], ["board", D]]),
   ];
   test.each(TABLE)("%s", (hash, first, fromMap, fromBoard) => {
     const v = open(hash);
@@ -403,7 +403,8 @@ test("the frame with a board keeps the promises of the one without", () => {
   const outside = page.slice(0, at) + page.slice(page.indexOf("</script>", at));
   expect(outside).not.toMatch(/@keyframes|animation|transition|<animate|requestAnimationFrame|setInterval|scroll-behavior|smooth|innerHTML|outerHTML|insertAdjacentHTML|https?:\/\/(?!www\.w3\.org)|url\(|@import|fetch\(/);
   expect(outside.match(/setTimeout/g)).toHaveLength(1);
-  expect(outside.match(/scrollIntoView/g)).toHaveLength(1);
+  // One for a step, and one for the stages of what is chosen.
+  expect(outside.match(/scrollIntoView/g)).toHaveLength(2);
   expect(outside.match(/localStorage/g)).toHaveLength(readFileSync(pageOfData({ parts: [] }), "utf8").match(/localStorage/g)!.length);
   const { progress: _, ...made } = MADE;
   const plain = readFileSync(pageOfData(made), "utf8");
