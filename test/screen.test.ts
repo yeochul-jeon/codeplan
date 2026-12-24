@@ -1,4 +1,4 @@
-// What the page draws: the boxes of the parts and the plates of the zones,
+// What the page draws: the boxes of the parts and the zone areas,
 // the texts in them, the colours of the four states, the lines over and
 // under the map, and when it is drawn again.
 import { readFileSync } from "node:fs";
@@ -28,7 +28,7 @@ const known = ([, , , , count, zones, parts]: Known): Made => ({
 });
 
 describe("a plan without tasks", () => {
-  test("boxes, plates, counts and title", () => {
+  test("boxes, zone areas, counts and title", () => {
     const v = open({
       name: "mall",
       about: "A small shop. {cart} uses {pay}.",
@@ -40,7 +40,7 @@ describe("a plan without tasks", () => {
     expect([v.texts("h1"), v.texts(".goal")]).toEqual([["mall"], ["A small shop."]]);
     expect(v.texts('[data-role="summary"] > span')).toEqual(["3 parts", "1 zone", "1,066 lines", "6 files"]);
     expect(v.texts('[data-role="counts"] > span')).toEqual(["1 orphan file: no part owns it", "12 unwatched files: code outside the watch set"]);
-    // One plate, for the zone with a name, and the name and lines on it.
+    // One zone area, for the zone with a name, and the name and lines on it.
     expect(v.all("rect[data-zone]").map((e) => [e.getAttribute("data-zone"), e.getAttribute("data-colour")])).toEqual([["store", "1"]]);
     expect(v.all(".zone-name").map((e) => e.children.map((c) => c.textContent))).toEqual([["store", "1,006 lines"]]);
     expect(["cart", "pay", "admin"].map((id) => [textOf(v, id, ".name")[0], textOf(v, id, ".counts")[0]])).toEqual([["Cart", "1,005 lines, 2 files"], ["pay", "1 line, 1 file"], ["Admin", "60 lines, 3 files"]]);
@@ -60,11 +60,11 @@ describe("a plan without tasks", () => {
     const file = pageOfData(made);
     const rules = rulesOf(readFileSync(file, "utf8"));
     for (const hash of ["", "#scenario=s"]) {
-      const plates = openViewer(file, hash).all("rect[data-zone]");
-      expect(plates.map((e) => [e.getAttribute("data-zone"), e.getAttribute("data-colour")])).toEqual(want);
-      expect(plates.map((e) => won(rules, e, "fill"))).toEqual(want.map(([, c]) => `var(--cp-pale-${c})`));
+      const zoneAreas = openViewer(file, hash).all("rect[data-zone]");
+      expect(zoneAreas.map((e) => [e.getAttribute("data-zone"), e.getAttribute("data-colour")])).toEqual(want);
+      expect(zoneAreas.map((e) => won(rules, e, "fill"))).toEqual(want.map(([, c]) => `var(--cp-pale-${c})`));
     }
-    // With tasks every plate has the one colour of a panel.
+    // With tasks every zone area has the one colour of a panel.
     const tasked = open({ ...made, tasks: [task("t", "todo", ["p1"])] }).all("rect[data-zone]");
     expect(tasked.map((e) => [e.hasAttribute("data-colour"), won(rules, e, "fill")])).toEqual(want.map(() => [false, "var(--cp-panel)"]));
   });
@@ -230,7 +230,7 @@ test("the numbers of the steps are over no text of another box in the known maps
 }, 20000);
 
 describe("made-up plans drawn", () => {
-  // Every text in its box; every part, plate, number and check once.
+  // Every text in its box; every part, zone area, number and check once.
   test.each(Array.from({ length: 60 }, (_, i) => i + 1))("seed %i", (seed) => {
     const made = madeUpPlan(seed);
     const file = pageOfData(made);
@@ -445,6 +445,7 @@ describe("over and under the map", () => {
   });
 });
 
+const RULES = rulesOf(readFileSync(pageOfData({ parts: [] }), "utf8"));
 // The headline: what of it leaves its place, as sentences. Each line is as
 // wide as the document measures it.
 function headlineFaults(v: Viewer, width: number): string[] {
@@ -472,8 +473,14 @@ function headlineFaults(v: Viewer, width: number): string[] {
     rows[row] = Math.max(rows[row] ?? 0, styleOf(button.children[0]!, "height"), text.reduce((s, h) => s + h, 0));
   });
   const room = styleOf(slot, "height") - (width >= 1366 ? 0 : 72) - (stacked ? 28 : 0);
-  // A name and its parts may be half a pixel off what the letters say.
-  if (rows.reduce((s, h) => s + h, 0) + 5 * (rows.length - 1) > room + 0.5) out.push("higher than its place");
+  // In a narrow window the name of the plan is right below: 4 stay free, and
+  // the letters reach out of their line by a tenth of their size. A name and
+  // its parts may be half a pixel off what the letters say.
+  const under = width >= 1366 ? 0 : 4 + 0.1 * Math.max(...grid.querySelectorAll("b").map((b) => styleOf(b, "font-size")));
+  if (rows.reduce((s, h) => s + h, 0) + 5 * (rows.length - 1) + under > room + 0.5) out.push("higher than its place");
+  // The rules for the rows of the list add nothing to these.
+  const box = grid.children.map((e) => ["margin", "margin-top", "padding", "min-height"].map((name) => won(RULES, e, name) ?? "0").join(" "));
+  if (box.some((b) => b !== "0 0 0 0") || won(RULES, grid, "gap") !== "5px 18px") out.push(`the rows have ${box.join(", ")}`);
   return out;
 }
 
@@ -571,6 +578,7 @@ describe("the headline", () => {
     const [name, goal] = [v.one("h1"), v.one(".goal")];
     expect(name.getAttribute("title")).toBe("A plan with a name of two lines");
     // The place is 72 high; the name has two lines at most, of 16 by 1.15.
+    expect([won(rules, name, "font-size"), won(rules, goal, "font-size")]).toEqual(["16px", "14px"]);
     expect([won(rules, name, "-webkit-line-clamp"), won(rules, name, "overflow"), won(rules, goal, "overflow"), won(rules, v.one(".top"), "height")]).toEqual(["2", "hidden", "hidden", "72px"]);
     const linesAt = (y: number) => {
       v.doc.topOf = (el) => (el.className === "goal" ? 200 + y : 200);
@@ -579,6 +587,17 @@ describe("the headline", () => {
       return styleOf(v.one(".goal"), "-webkit-line-clamp");
     };
     expect([22.4, 30, 34.2, 34.3, 40.8].map(linesAt)).toEqual([2, 2, 2, 1, 1]);
+  });
+
+  // 25 by 1.15 twice, and 15 by 1.35 three times with the first lines on one
+  // line: both are under the 70 of the place.
+  test("in a wide window a long name of the plan has two lines and leaves the first sentence 260 pixels", () => {
+    for (const tasks of [[], [task("t", "todo", ["a"])]]) {
+      const v = open({ name: "A long name ".repeat(9), about: "A shop.", parts, tasks });
+      const [name, goal] = [v.one("main h1"), v.one("main .goal")];
+      expect(won(RULES, goal, "min-width")).toBe("260px");
+      if (tasks.length) expect([won(RULES, name, "-webkit-line-clamp"), won(RULES, goal, "-webkit-line-clamp"), won(RULES, name, "overflow")]).toEqual(["2", "3", "hidden"]);
+    }
   });
 
   test("with nothing doing the name and the first sentence are there, and in a narrow window always", () => {

@@ -134,6 +134,7 @@ aside { padding: 14px 16px 16px; background: var(--cp-panel); }
 h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .narrow h1, aside h1 { flex: 1; }
 .goal { flex: 1; min-width: 0; font-size: 15px; }
+.wide main .goal { min-width: 260px; }
 .narrow .goal, aside .goal { order: 3; flex-basis: 100%; }
 .plain .goal { font-size: 18px; font-weight: 600; }
 .busy h1 { font-size: 16px; }
@@ -142,14 +143,13 @@ aside .top { margin-bottom: 16px; }
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
-.slot :is(h1, .goal) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.slot :is(h1, .goal) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .slot h1 { -webkit-line-clamp: 2; }
+.slot .goal { -webkit-line-clamp: 3; }
 .narrow .slot .top { height: 100%; align-content: center; }
-.narrow .slot h1 { font-size: 30px; }
-.narrow .slot .goal { font-size: 19px; }
+.narrow:not(.busy) .slot h1 { font-size: 30px; }
+.narrow:not(.busy) .slot .goal { font-size: 19px; }
 .narrow.busy .slot .top { height: 72px; align-content: start; }
-.narrow.busy .slot h1 { font-size: 16px; }
-.narrow.busy .slot .goal { font-size: 14px; -webkit-line-clamp: 2; }
 .heads { flex: 1; display: flex; align-items: center; min-width: 0; }
 .narrow .heads { height: calc(100% - 72px); align-items: start; }
 .heads.stacked { display: block; }
@@ -246,7 +246,7 @@ ${[1, 2, 3, 4].map((c) => taskRules(`[data-colour="${c}"]`, String(c))).join("")
 h3, summary { font-size: 17px; font-weight: 700; margin: 14px 0 5px; }
 summary { cursor: pointer; }
 .row { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; min-height: 36px; padding: 2px 6px 2px 0; border-radius: 4px; line-height: 1.2; overflow-wrap: anywhere; }
-.row + .row { margin-top: 1px; }
+aside .row + .row { margin-top: 1px; }
 .row :is(b, small) { display: block; }
 .row small { font-size: 12px; line-height: 1.25; color: var(--cp-dim); }
 .row.done { grid-template-columns: 1fr; min-height: 0; padding: 3px 6px; }

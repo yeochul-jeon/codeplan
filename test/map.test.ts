@@ -103,6 +103,8 @@ function broken(input: MapInput, p: MapPlaces): string[] {
     if (r.x + r.w > input.W || r.y + r.h > p.H) out.add("inside the map");
   }
   if (p.H < input.H0) out.add("H is H0 or more");
+  // A window of 320 and more has room for a box that is no column.
+  if (input.W >= 288 && parts.some((r) => r.w < 42)) out.add("42 wide");
   parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => apart(a, b, 9) || out.add("9 between parts")));
   p.zones.forEach((a, i) => p.zones.slice(i + 1).forEach((b) => apart(a, b, 13) || out.add("13 between zones")));
   input.zones.forEach((zone, i) => {
@@ -195,12 +197,57 @@ describe("what does not move a part", () => {
   });
 });
 
+describe("a small zone among large ones", () => {
+  const part = (id: string, name: string, lines: number, zone: string) => ({ id, name, lines, planned: false, tasks: 1, zone });
+  // What a box must show: its numbers no lower than the limit, and no name
+  // in pieces of one or two letters.
+  function tooNarrow(input: MapInput): string[] {
+    const places = tools.place(input);
+    const least = input.wide ? 21 : 18;
+    const out = broken(input, places);
+    for (const zone of input.zones) {
+      const list = zone.parts.map((id) => input.parts.find((p) => p.id === id)!);
+      const start = tools.sharedStart(list.map((p) => p.name));
+      for (const p of list) {
+        const { w, h } = places.parts.get(p.id)!;
+        const numbers = Array.from({ length: p.tasks }, (_, i) => ({ number: input.tasks - i, doing: true }));
+        const face = tools.face(p, start, w, h, numbers, false, least, { counts: ["1 line"], sentences: [] });
+        if (p.tasks > 0 && face.numberHeight < least) out.push(`${p.id}: a number ${face.numberHeight} high`);
+        if (face.name.lines.slice(0, -1).some((line) => [...line].length < 3 && !/[\s\-./_]$/.test(line) && !p.name.includes(`${line} `))) out.push(`${p.id}: ${face.name.lines.join("|")}`);
+      }
+    }
+    return out;
+  }
+
+  // By weight the one part alone would get 1/38 of the last row. In a row of
+  // its own it would be too low, and in a column too.
+  test("one part alone in a zone, beside three zones of 19 parts", () => {
+    const big = ["one", "two", "three"].flatMap((zone, z) => Array.from({ length: 19 }, (_, i) => part(`${zone}${i}`, `Order part ${i}`, [40000, 7000, 900, 90][(i + z) % 4]!, zone)));
+    for (const [W, window, wide] of [[1038, 900, true], [668, 900, false], [288, 900, false]] as const) {
+      expect(tooNarrow(inputFor([...big, part("alone", "Import server for mobile", 11, "")], 57, W, window, wide)), String(W)).toEqual([]);
+    }
+  });
+
+  // Plans whose narrowest box had a width of 1 to 33 without held.
+  test.each([[327, 668, 900], [806, 668, 900], [1443, 668, 900], [477, 398, 700], [1021, 398, 700], [1554, 398, 700]])("plan %i, %i wide", (seed, W, window) => {
+    expect(tooNarrow(madeUp(seed, W, window, false))).toEqual([]);
+  });
+
+  test("a name with no place to break has three letters or more on a line", () => {
+    const long = "관측소돔제어셔터순서조정기".repeat(2);
+    const input = madeUp(4148, 1038, 900, true);
+    for (const p of input.parts) if (p.name.startsWith("xxxx") || p.name === "order") p.name = long;
+    expect(input.parts.filter((p) => p.name === long).length).toBeGreaterThan(1);
+    expect(tooNarrow(input)).toEqual([]);
+  });
+});
+
 describe("a size with no place for every part", () => {
   const list = (n: number, zone: (i: number) => string) =>
     Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `part ${i}`, lines: 50, planned: false, tasks: 0, zone: zone(i) }));
 
   // Many groups in a narrow window: at H0 a zone is too low for any part.
-  test.each([[1431, 430, 700], [1443, 430, 700], [1200, 992, 900], [1637, 668, 900]])("plan %i, %i wide: a greater height is taken when H0 leaves a part out", (seed, W, window) => {
+  test.each([[950, 430, 700], [1419, 430, 700], [1443, 430, 700], [1200, 992, 900], [1637, 668, 900]])("plan %i, %i wide: a greater height is taken when H0 leaves a part out", (seed, W, window) => {
     const input = madeUp(seed, W, window, false);
     const places = tools.place(input, false);
     expect(places.H).toBeGreaterThan(input.H0);

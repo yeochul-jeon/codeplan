@@ -10,10 +10,16 @@
 //   follows the weight of its parts and a part's width follows its weight,
 //   so areas follow the weights: 1 below 100 lines, and 0.36 more at 100
 //   and at each four times that. A cost says how far a rectangle is from
-//   holding its name, its counts and a number, and from a good shape.
+//   holding its name, its counts and a number, and from a good shape. It is
+//   200 more when a word of the name does not fit, and 5000 more when a name
+//   with no place to break would have fewer than three letters on a line.
 //   Ways that cost more than the best one so far end early: limit is that
 //   cost, and spent is what the runs before have cost at least. Equal costs
 //   go to the smaller count of rows, whatever the order they are tried in.
+//   In some plans every way gives some zone too little, such as one small
+//   part alone in a zone beside three large ones. Then layOut goes on with
+//   held: a zone gets no less than its name needs and 60 pixels, and the
+//   others share the rest by weight.
 //   When a part has no place or a rectangle has no size, the map is laid
 //   out again 10% higher, at most TRIES times. A map too narrow for any
 //   height then gets every zone and every part in a row of its own.
@@ -33,6 +39,8 @@
 //   the ends of names go that are over 60 characters or have no place to
 //   break, and then the last tasks: what it gives has fewer items than it
 //   got. From three tasks on, names on one line come before their parts.
+//   With under, that much stays free below them, and below what the letters
+//   of the last line reach out of it: a tenth of their size, and a little.
 //
 // Coordinates are whole pixels. NOISE keeps an exact half from going up on
 // one rectangle and down on its neighbour.
@@ -207,10 +215,11 @@ export function mapTools(textWidth: TextWidth) {
       .sort((a, b) => a - b);
     const all = textWidth(rest, 12, 700);
     const unbroken = words.some((word) => textWidth(word.trimEnd(), 12, 700) > 150);
+    const three = 3 * Math.max(...[...rest].map((c) => textWidth(c, 11, 700)));
     const known = new Map<number, number>();
     return {
       rows: (width) => {
-        if (unbroken) return Math.min(4, Math.ceil((all * 1.05) / Math.max(1, width)));
+        if (unbroken) return width < three ? 99 : Math.min(4, Math.ceil((all * 1.05) / Math.max(1, width)));
         const w = Math.floor(width);
         const at = widths.findIndex((x) => x > w);
         if (!known.has(at)) known.set(at, wrap(rest, 12, 700, w)?.length ?? 0);
@@ -223,10 +232,10 @@ export function mapTools(textWidth: TextWidth) {
   function partCost(need: Need, w: number, h: number): number {
     const rows = need.rows(w - 14);
     const short = Math.max(0, need.least + 14 - w);
-    const high = (rows || 5) * 13.7 + need.extra;
+    const high = (rows % 99 || 5) * 13.7 + need.extra;
     const over = Math.max(0, high - h);
     const low = Math.max(0, high + 38 - h);
-    return (rows ? 0 : 200) + short * 20 + over * 20 + low * low * 0.04 + low * 0.5 + Math.log(w / h / 1.45) ** 2;
+    return (rows ? (rows === 99 ? 5000 : 0) : 200) + short * 20 + over * 20 + low * low * 0.04 + low * 0.5 + Math.log(w / h / 1.45) ** 2;
   }
 
   function split(n: number, k: number, cost: (i: number, j: number, spent: number) => number, limit: number) {
@@ -302,13 +311,27 @@ export function mapTools(textWidth: TextWidth) {
 
   const headOf = (input: Pick<MapInput, "zones">) => (input.zones.filter((z) => z.name).length > 5 ? 29 : 40);
 
-  function layOut(input: MapInput, items: Map<string, Item>, H: number): MapPlaces {
+  // The shares of a length by weight, none under its least when there is room.
+  function shares(length: number, weights: number[], leasts: number[]): number[] {
+    const low = sum(leasts, (x) => x) > length ? [] : leasts;
+    const held: number[] = [];
+    for (;;) {
+      const rest = length - sum(held, (i) => low[i]!);
+      const weight = sum(weights, (w) => w) - sum(held, (i) => weights[i]!);
+      const out = weights.map((w, i) => (held.includes(i) ? low[i]! : (rest * w) / weight));
+      const more = out.flatMap((x, i) => (x < low[i]! ? [i] : []));
+      if (more.length === 0) return out;
+      held.push(...more);
+    }
+  }
+
+  function layOut(input: MapInput, items: Map<string, Item>, H: number, held = false): MapPlaces & { cost: number } {
     const { W, wide } = input;
     const head = headOf(input);
     const zones = input.zones.map((z) => {
       const list = z.parts.map((id) => items.get(id)!);
       const title = textWidth(z.name, 11, 600) + z.name.length * 11 * 0.13 + 16 + textWidth(count(z.lines, "line"), 12, 500) + 2 * PAD;
-      return { list, weight: sum(list, (p) => p.weight), top: z.name ? head : PAD, title: z.name ? Math.min(W - 1, title) : 0 };
+      return { list, weight: sum(list, (p) => p.weight), top: z.name ? head : PAD, least: Math.max(60, z.name ? Math.min(W - 1, title) : 0) };
     });
     const total = sum(zones, (z) => z.weight);
     const known = new Map<string, Found>();
@@ -329,27 +352,32 @@ export function mapTools(textWidth: TextWidth) {
         if (rows) {
           const w = W - ZONE_GAP * (run.length - 1);
           const h = H - (ZONE_GAP * (k - 1) + k * (head + PAD));
-          return run.map((z) => ({ w: (w * z.weight) / weight, h: (h * weight) / total + head + PAD }));
+          const high = Math.max((h * weight) / total + head + PAD, ...run.map((z) => (held ? z.top + PAD + 60 : 0)));
+          return shares(w, run.map((z) => z.weight), run.map((z) => (held ? z.least : 0))).map((w) => ({ w, h: high }));
         }
         const w = ((W - ZONE_GAP * (k - 1)) * weight) / total;
         const h = H - ZONE_GAP * (run.length - 1) - sum(run, (z) => z.top + PAD);
-        return run.map((z) => ({ w, h: (h * z.weight) / weight + z.top + PAD }));
+        return shares(h, run.map((z) => z.weight), run.map(() => (held ? 60 : 0))).map((h, n) => ({ w, h: h + run[n]!.top + PAD }));
       };
       const limit = best ? best.cost : Infinity;
       const found = split(zones.length, k, (i, j, spent) => {
         const run = boxes(i, j);
-        const bad = run.map((b, n) => b.w < Math.max(60, zones[i + n]!.title) || b.h < 60);
+        const bad = run.map((b, n) => b.w < zones[i + n]!.least || b.h < 60);
         if (bad.filter(Boolean).length * 1e6 > limit) return Infinity;
         return run.reduce((c, b, n) => c + (bad[n] ? 1e6 : spent + c > limit ? 0 : inside(i + n, b.w, b.h, limit - spent - c + 1e-6).cost), 0);
       }, limit);
       if (found && (!best || found.cost < best.cost)) best = { ...found, rows, k, boxes };
     };
-    for (let k = 1; k <= Math.min(zones.length, wide ? 6 : zones.length); k++) {
+    for (let k = 1; k <= Math.min(zones.length, wide && !held ? 6 : zones.length); k++) {
       consider(true, k);
       if (wide && k > 1) consider(false, k);
     }
-    const { cuts, rows, k, boxes } = best!;
-    const places: MapPlaces = { zones: [], parts: new Map(), H, rows };
+    const { cost, cuts, rows, k, boxes } = best! as Way;
+    if (cost >= 1e6 && !held) {
+      const other = layOut(input, items, H, true);
+      if (other.cost < cost) return other;
+    }
+    const places = { zones: [] as Rect[], parts: new Map<string, Rect>(), H, rows, cost };
     const whole = (r: Rect): Rect => {
       const x = Math.round(r.x + NOISE);
       const y = Math.round(r.y + NOISE);
@@ -371,6 +399,7 @@ export function mapTools(textWidth: TextWidth) {
       });
       across += (rows ? run[0]!.h : run[0]!.w) + ZONE_GAP;
     }
+    if (rows) places.H = Math.max(H, Math.round(across - ZONE_GAP + NOISE));
     return places;
   }
 
@@ -632,7 +661,7 @@ export function mapTools(textWidth: TextWidth) {
     }
   }
 
-  function headline(tasks: { name: string; where: string }[], width: number, room: number): Headline {
+  function headline(tasks: { name: string; where: string }[], width: number, room: number, under = 0): Headline {
     const all = tasks.length;
     const stacked = all > 1 && width < 450;
     const lead = all === 1 || stacked ? 0 : Math.round(textWidth(String(all), 54, 700) + 76);
@@ -673,7 +702,7 @@ export function mapTools(textWidth: TextWidth) {
         rows[row] = Math.max(rows[row] ?? 0, badge, name.length * size * 1.15 + where.length * whereSize * 1.25);
       }
       const high = sum(rows, (x) => x) + 5 * (rows.length - 1);
-      return high <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
+      return high + (under && under + size * 0.11) <= most ? { stacked, lead, size, whereSize, badge, gap, widths, items } : null;
     };
     for (let n = all; ; n--) {
       const ways: [parts: boolean, lines: number, smallest: number][] = [[true, 2, 14], [false, 2, 14], [false, 9, 14]];

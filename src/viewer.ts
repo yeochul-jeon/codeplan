@@ -183,6 +183,7 @@ ${themeButton}
   }
   const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high));
   const where = (t) => t.marks.map((id) => names[id]).join(", ") || "no place on the map";
+  const inside = (t, all) => (all === 1 && t.marks.length ? "in " : "") + where(t);
 
   function faces() {
     const under = [];
@@ -263,7 +264,7 @@ ${themeButton}
         const t = doing[i];
         return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
           badge(t, wide, h.badge, Math.round(h.badge * 0.7)),
-          el("span", null, apart(el("b", { style: letters(h.size, 1.15) }, rows(name, t.name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at, (doing.length === 1 && t.marks.length ? "in " : "") + where(t))))));
+          el("span", null, apart(el("b", { style: letters(h.size, 1.15) }, rows(name, t.name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at, inside(t, doing.length))))));
       })))));
   }
 
@@ -343,12 +344,12 @@ ${themeButton}
 
     let rest = [];
     if (doing.length) {
-      const h = headline(doing.map((t) => ({ name: t.name, where: (doing.length === 1 && t.marks.length ? "in " : "") + where(t) })), W, room);
+      const h = headline(doing.map((t) => ({ name: t.name, where: inside(t, doing.length) })), W, room, narrow ? 4 : 0);
       slot.prepend(heads(doing, h), " ");
       rest = doing.slice(h.items.length);
       if (narrow) {
         const used = first.getBoundingClientRect().top - top.getBoundingClientRect().top;
-        first.setAttribute("style", "-webkit-line-clamp:" + Math.max(1, Math.min(2, Math.floor((72 - used) / 18.9))));
+        first.setAttribute("style", "-webkit-line-clamp:" + Math.min(2, Math.floor((72 - used) / 18.9)));
       }
     }
     const heading = (text) => el("h3", null, text);
@@ -384,13 +385,13 @@ ${themeButton}
         const { w, h } = at.get(p.id);
         p.face = face(p, p.start, w, h, p.open, p.state === "done", narrow ? 18 : 21, p);
       }
-      const plates = data.zones.map((z, i) => ({ z, r: places.zones[i] })).filter(({ z }) => z.name);
+      const zoneAreas = data.zones.map((z, i) => ({ z, r: places.zones[i] })).filter(({ z }) => z.name);
       map.style.height = places.H + "px";
       map.append(
         el("svg", { width: W, height: places.H, "aria-hidden": "true" },
-          plates.map(({ z, r }, i) => box("zone", r.x, r.y, r.w, r.h, 6, { "data-zone": z.name, "data-colour": plain ? (i % 4) + 1 : null })),
+          zoneAreas.map(({ z, r }, i) => box("zone", r.x, r.y, r.w, r.h, 6, { "data-zone": z.name, "data-colour": plain ? (i % 4) + 1 : null })),
           faces(), el("g", "rings")),
-        ...apart(plates.map(({ z, r }) => zoneName(z, r, head)), data.zones.map((z) => z.parts.map((id) => card(part[id])))));
+        ...apart(zoneAreas.map(({ z, r }) => zoneName(z, r, head)), data.zones.map((z) => z.parts.map((id) => card(part[id])))));
     }
     show(open);
     [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
@@ -476,20 +477,16 @@ ${themeButton}
       row.replaceChildren(...apart(lines.map((line) => el("span", null, apart(line.map((k) => el("span", { class: "stamp", "data-at": k, "aria-current": k === chosen.step ? "step" : null }, k)))))));
       if (!mine.length) continue;
       const tall = lines.length * 27 - 3;
-      const spot = ({ side, out, y }) => {
-        const left = box.left + (side === "left" ? out : box.width - out - wide);
-        return { left, right: left + wide, top: box.top + y, bottom: box.top + y + tall };
-      };
-      const cost = (place) => {
-        const a = spot(place);
-        const deep = (b) => (a.left < b.right && a.right > b.left ? Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0);
-        return texts.reduce((sum, { e, r }) => sum + deep(r) * (e.parentNode === card ? 1 : 1000), 0);
-      };
       const low = box.height + 13 - tall;
-      const { side, out, y } = ["right", "left"].flatMap((side) => [[6, low + 4], [6, low], [-9, low + 4], [-9, low], [6, -13], [-9, -13]].map(([out, y]) => ({ side, out, y })))
-        .map((place) => ({ place, cost: cost(place) })).sort((a, b) => a.cost - b.cost)[0].place;
-      row.setAttribute("style", side + ":" + out + "px;top:" + px(y) + ";justify-items:" + (side === "left" ? "start" : "end"));
-      texts.push({ e: row, r: spot({ side, out, y }) });
+      const places = ["right", "left"].flatMap((side) => [[6, low + 4], [6, low], [-9, low + 4], [-9, low], [6, -13], [-9, -13]].map(([out, y]) => {
+        const left = box.left + (side === "left" ? out : box.width - out - wide);
+        const a = { left, right: left + wide, top: box.top + y, bottom: box.top + y + tall };
+        const cost = texts.reduce((sum, { e, r }) => sum + (a.left < r.right && a.right > r.left ? Math.max(0, Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top)) : 0) * (e.parentNode === card ? 1 : 1000), 0);
+        return { style: side + ":" + out + "px;top:" + px(y) + ";justify-items:" + (side === "left" ? "start" : "end"), r: a, cost };
+      }));
+      const best = places.sort((a, b) => a.cost - b.cost)[0];
+      row.setAttribute("style", best.style);
+      texts.push({ e: row, r: best.r });
     }
   }
 

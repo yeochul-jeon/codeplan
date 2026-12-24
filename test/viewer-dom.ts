@@ -24,6 +24,21 @@ function splitOutside(text: string, at: RegExp): string[] {
 const PIECE = /^(?:([a-z][a-z0-9]*|\*)|\.([a-z-]+)|#([a-z-]+)|\[([a-z-]+)(?:="([^"]*)")?\]|:(is|not)\(([^)]*)\)|:([a-z-]+))/;
 type Score = [number, number, number];
 const higher = (a: Score, b: Score) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+// The specificity of a compound, whether an element matches it or not.
+function specificity(text: string): Score {
+  const score: Score = [0, 0, 0];
+  while (text) {
+    const m = PIECE.exec(text);
+    if (!m) throw new Error(`selector: ${text}`);
+    text = text.slice(m[0].length);
+    if (m[6]) strongest(m[7]!).forEach((n, i) => (score[i]! += n));
+    else if (m[1] !== "*") score[m[1] ? 2 : m[3] ? 0 : 1]!++;
+  }
+  return score;
+}
+// What :is() and :not() count for: the highest of all in them, also of one
+// that the element does not match.
+const strongest = (inner: string): Score => splitOutside(inner, /,/).map(specificity).sort(higher).at(-1)!;
 // The specificity of a compound that matches, or null.
 function compound(el: El, text: string): Score | null {
   const score: Score = [0, 0, 0];
@@ -45,10 +60,8 @@ function compound(el: El, text: string): Score | null {
       if (!el.hasAttribute(attr) || (value !== undefined && el.getAttribute(attr) !== value)) return null;
       score[1]++;
     } else if (kind) {
-      const scores = splitOutside(inner!, /,/).map((s) => compound(el, s));
-      if (scores.some((s) => s) !== (kind === "is")) return null;
-      const most = scores.filter((s) => s !== null).sort(higher).at(-1) ?? [0, 1, 0];
-      most.forEach((n, i) => (score[i]! += n));
+      if (splitOutside(inner!, /,/).some((s) => compound(el, s)) !== (kind === "is")) return null;
+      strongest(inner!).forEach((n, i) => (score[i]! += n));
     } else {
       if (pseudo === "focus-visible" ? !(el.doc.byKeyboard && el.doc.activeElement === el) : pseudo === "enabled" ? el.disabled : pseudo === "disabled" ? !el.disabled : pseudo === "root" ? el.name !== "html" : true) return null;
       score[1]++;
@@ -60,6 +73,17 @@ export function matchScore(el: El, selector: string): Score | null {
   let best: Score | null = null;
   for (const one of splitOutside(selector, /,/)) {
     if (one.includes("::")) continue;
+    // a + b: b right after a.
+    const next = /^(.*\S)\s*\+\s*(\S+)$/.exec(one);
+    if (next) {
+      const own = compound(el, next[2]!);
+      const beside = el.parentNode?.children;
+      const before = own && beside?.[beside.indexOf(el) - 1];
+      const its = before ? matchScore(before, next[1]!) : null;
+      const both: Score | null = own && its && [own[0] + its[0], own[1] + its[1], own[2] + its[2]];
+      if (both && (!best || higher(both, best) > 0)) best = both;
+      continue;
+    }
     const steps = splitOutside(one.replace(/\s*>\s*/g, " >"), / /).filter((s) => s);
     const last = steps.pop()!;
     let score = compound(el, last.replace(/^>/, ""));
