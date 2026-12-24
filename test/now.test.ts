@@ -315,6 +315,19 @@ describe("rows that are not like the others", () => {
     expect(open({ stages: [long, short] }).all(".ratio")).toHaveLength(1);
   });
 
+  test("the room and the least width of a bar follow the digits of its numbers", () => {
+    const day = { start: "2026-11-02", end: "2026-11-20" };
+    for (const [n, want] of [[100, 175], [999, 175], [1200, 239]] as const) {
+      const v = open({ stages: [stage("long", ["done", "doing", "blocked", "todo"].flatMap((s) => many(n, s)), day), stage("short", many(3, "blocked"), day)] });
+      expect(v.one(".board").getAttribute("style")).toContain(`--cells:${want}px`);
+      expect(texts(row(v, "long"), ".ratio .cell")).toEqual(Array(4).fill(n.toLocaleString("en")));
+    }
+    // A number is not broken, and its cell is never narrower than it.
+    const rule = /\n\.ratio \.cell \{([^}]*)\}/.exec(readFileSync(pageOfData({ parts: [], progress: { format: 1, stages: [] } }), "utf8"))![1]!;
+    expect(rule).toContain("min-width: max-content;");
+    expect(rule).toContain("white-space: nowrap;");
+  });
+
   test("a finished stage of a task that is still open has the whole number", () => {
     const v = open({ stages: [stage("x", [item("x1", "done")], { task: "rota" }), stage("y", [item("y1", "doing")], { task: "rota" })] }, { tasks: [{ id: "rota", name: "Rota", status: "todo", parts: ["a"] }] });
     expect(row(v, "x").className).toBe("ended");

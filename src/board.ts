@@ -271,7 +271,8 @@ export const BOARD = `
     const fits = (n) => 3 * Math.floor((room + 3) / 13) >= n;
     const most = Math.max(1, ...stages.map((s) => s.n.all).filter(fits));
     const cellWidth = Math.max(10, Math.min(24, Math.floor((room + 3) / most) - 3));
-    const cells = Math.min(room, Math.max(stages.every((s) => fits(s.n.all)) ? 120 : 169, most * (cellWidth + 3)));
+    const bars = stages.filter((s) => !fits(s.n.all)).map(({ n }) => KINDS.reduce((sum, k) => sum + (n[k] ? (k === "done" || k === "blocked" ? 28 : 13) + 8 * number(n[k]).length : 0), -3));
+    const cells = Math.min(room, Math.max(bars.length ? 169 : 120, ...bars, most * (cellWidth + 3)));
     fresh = true;
     return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
@@ -439,7 +440,8 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .cells, .ratio { display: flex; gap: 3px; }
 .cells { flex-wrap: wrap; }
 .cells .cell { width: var(--cell); height: 16px; }
-.ratio .cell { flex: 1 1 0; min-width: 40px; height: 20px; padding-left: 20px; font-size: 12px; font-weight: 700; line-height: 20px; }
+.ratio .cell { flex: 1 1 0; min-width: max-content; height: 20px; padding: 0 5px; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 20px; }
+.ratio :is(.done, .blocked) { padding-left: 20px; }
 .ratio .cell::after { left: 7px; right: auto; }
 .ratio .doing { color: var(--cp-on-task); }
 .ratio .blocked { color: var(--cp-panel); background-size: 11px 25%; background-position: 5px 50%; }
