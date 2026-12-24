@@ -2001,7 +2001,7 @@ var BOARD_HELP = `
       loose && line("Dot: a stage that is not linked to an open task.", mark(loose))),
     timed.length > 0 && topic("Dates",
       line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
-      line("Line: today.", samples(strip("today", "50%"))),
+      now !== null && line("Line: today.", samples(strip("today", "50%"))),
       line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
       line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
       last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.")),
@@ -2017,6 +2017,9 @@ var BOARD_HELP = `
   ];
   const [aboutMap, aboutBoard] = [["The map", mapHelp], ["The board", boardHelp]].map(([name, topics]) => el("details", null, apart(el("summary", null, name), topics)));
   bar.append(help);
+  app.addEventListener("focusin", ({ target }) => {
+    if (helping && view === "board" && innerWidth >= 1366 && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
+  });
   function sortHelp() {
     const had = document.activeElement;
     const [first, second] = view === "board" ? [aboutBoard, aboutMap] : [aboutMap, aboutBoard];
@@ -2487,7 +2490,7 @@ ${also(BOARD)}
   const related = parts.some((p) => p.usedBy.length);
   const mapHelp = [
     tasked && topic("The numbers over the map",
-      line("The first group (to do, done) counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
+      line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
       line("Items are the smaller pieces of work on the board, so their numbers are not the same.")`)}),
     topic("A box is a part of the code",
       line("A part with more lines has a larger box, but only roughly. Compare the line counts."),
@@ -2506,7 +2509,7 @@ ${also(BOARD)}
         line("Uses: a solid ring is around each part it uses.", picture("uses")),
         line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", picture("used-by")),
       ],
-      line("Faded: the part has nothing to do with what you clicked.", picture()),
+      line("Faded: a box that has lost its colour has nothing to do with what you clicked.", picture()),
       later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by."),
       tasked && line("Click a task to see its parts."),
       scenarios.length > 0 && line("Click a scenario to go through its steps."),
@@ -2516,13 +2519,13 @@ ${also(BOARD)}
     el("div", "head", apart(el("h2", null, "Help"), el("button", { type: "button", "data-role": "close-help" }, "Close")))${board ? "" : ", apart(mapHelp)"});
 ${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
   app.before(help);
-`}  function turnHelp(yes) {
+`}  function turnHelp(yes, to = yes ? help : helpButton) {
     helping = yes;
     page.classList.toggle("helped", yes);
     helpButton.setAttribute("aria-expanded", yes);
 ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     keepFree();
-    focusOn(yes ? help : helpButton);
+    focusOn(to);
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
   help.querySelector("button").addEventListener("click", () => turnHelp(false));

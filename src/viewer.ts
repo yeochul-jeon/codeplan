@@ -325,7 +325,7 @@ ${also(BOARD)}
   const related = parts.some((p) => p.usedBy.length);
   const mapHelp = [
     tasked && topic("The numbers over the map",
-      line("The first group (to do, done) counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
+      line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
       line("Items are the smaller pieces of work on the board, so their numbers are not the same.")`)}),
     topic("A box is a part of the code",
       line("A part with more lines has a larger box, but only roughly. Compare the line counts."),
@@ -344,7 +344,7 @@ ${also(BOARD)}
         line("Uses: a solid ring is around each part it uses.", picture("uses")),
         line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", picture("used-by")),
       ],
-      line("Faded: the part has nothing to do with what you clicked.", picture()),
+      line("Faded: a box that has lost its colour has nothing to do with what you clicked.", picture()),
       later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by."),
       tasked && line("Click a task to see its parts."),
       scenarios.length > 0 && line("Click a scenario to go through its steps."),
@@ -354,13 +354,13 @@ ${also(BOARD)}
     el("div", "head", apart(el("h2", null, "Help"), el("button", { type: "button", "data-role": "close-help" }, "Close")))${board ? "" : ", apart(mapHelp)"});
 ${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
   app.before(help);
-`}  function turnHelp(yes) {
+`}  function turnHelp(yes, to = yes ? help : helpButton) {
     helping = yes;
     page.classList.toggle("helped", yes);
     helpButton.setAttribute("aria-expanded", yes);
 ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     keepFree();
-    focusOn(yes ? help : helpButton);
+    focusOn(to);
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
   help.querySelector("button").addEventListener("click", () => turnHelp(false));

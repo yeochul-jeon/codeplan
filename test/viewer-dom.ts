@@ -353,6 +353,9 @@ export class FakeDocument {
   // What the viewer asks of the window's layout.
   widthOf: (el: El) => number = () => 0;
   topOf: (el: El) => number = () => 0;
+  // Where the help begins, and what a test puts at a place of its own.
+  helpAt = () => 0;
+  lefts = new Map<El, number>();
   contentHeight = 340;
   emptied = () => {};
   pen = {
@@ -512,6 +515,7 @@ export function openViewer(
   };
   const wide = () => context.innerWidth >= 1366;
   doc.widthOf = (el) => (el.name === "main" ? context.innerWidth - (wide() ? (context.innerWidth >= 1440 ? 368 : 294) : 0) : 0);
+  doc.helpAt = () => (wide() ? context.innerWidth - 368 : 0);
   // The map is under the line of the headline and the summary.
   doc.topOf = (el) => (el.getAttribute("data-role") === "map" ? 108 : 0);
   // The head script runs alone first; what it leaves is kept for tests.
@@ -602,6 +606,8 @@ const visibility = (el: El) => inherited(el.doc.rules, el, "visibility") ?? "vis
 // The place of an element on the page, for those that the viewer asks for: a
 // part's button, what is in it, a zone's name and the map itself.
 function boxOf(el: El): { x: number; y: number; w: number; h: number } {
+  const left = el.matches("#help") ? el.doc.helpAt() : el.doc.lefts.get(el);
+  if (left !== undefined) return { x: left, y: 60, w: 368, h: 40 };
   // The rows of the board: 40 each, and 20 more for each item when open.
   const row = el.closest("[data-of-stage]");
   if (row) {

@@ -347,7 +347,9 @@ export const BOARD = `
 
 // The help of the board, and what puts the help of the view that is seen over
 // the other. barLine is there while a stage has a bar in place of its cells,
-// which the width of the window decides.
+// which the width of the window decides. On the board of a wide window the
+// help closes when the focus goes to what it covers whole. It is as high as
+// the board, so the left sides tell, also before the board has scrolled there.
 export const BOARD_HELP = `
   const linked = stages.find((s) => s.t.number);
   const loose = stages.find((s) => !s.t.number && !s.ended);
@@ -366,7 +368,7 @@ export const BOARD_HELP = `
       loose && line("Dot: a stage that is not linked to an open task.", mark(loose))),
     timed.length > 0 && topic("Dates",
       line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
-      line("Line: today.", samples(strip("today", "50%"))),
+      now !== null && line("Line: today.", samples(strip("today", "50%"))),
       line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
       line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
       last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.")),
@@ -382,6 +384,9 @@ export const BOARD_HELP = `
   ];
   const [aboutMap, aboutBoard] = [["The map", mapHelp], ["The board", boardHelp]].map(([name, topics]) => el("details", null, apart(el("summary", null, name), topics)));
   bar.append(help);
+  app.addEventListener("focusin", ({ target }) => {
+    if (helping && view === "board" && innerWidth >= 1366 && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
+  });
   function sortHelp() {
     const had = document.activeElement;
     const [first, second] = view === "board" ? [aboutBoard, aboutMap] : [aboutMap, aboutBoard];

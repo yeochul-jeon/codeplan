@@ -49,10 +49,10 @@ const said = (from: El) => from.querySelectorAll("h3, li").filter((e) => e.shown
 const halves = (v: Viewer) => Object.fromEntries(help(v).querySelectorAll("details").map((d) => [d.children[0]!.textContent, said(d)]));
 
 // Each line, with what it needs. The words are those of the specification.
-type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "bar" | "linked" | "loose" | "dates" | "end" | "asked";
+type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "bar" | "linked" | "loose" | "dates" | "today" | "end" | "asked";
 const MAP: [Need, string][] = [
   ["tasks", "The numbers over the map"],
-  ["tasks", "The first group (to do, done) counts tasks. The group with the small boxes (now, next, done, outside) counts parts."],
+  ["tasks", "The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts."],
   ["file", "Items are the smaller pieces of work on the board, so their numbers are not the same."],
   ["always", "A box is a part of the code"],
   ["always", "A part with more lines has a larger box, but only roughly. Compare the line counts."],
@@ -67,7 +67,7 @@ const MAP: [Need, string][] = [
   ["always", "Thick ring: the part you clicked."],
   ["related", "Uses: a solid ring is around each part it uses."],
   ["related", "Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid."],
-  ["always", "Faded: the part has nothing to do with what you clicked."],
+  ["always", "Faded: a box that has lost its colour has nothing to do with what you clicked."],
   ["both", "A dashed line inside a box means planned. A dashed ring outside a box means used by."],
   ["tasks", "Click a task to see its parts."],
   ["scenario", "Click a scenario to go through its steps."],
@@ -86,7 +86,7 @@ const BOARD: [Need, string][] = [
   ["loose", "Dot: a stage that is not linked to an open task."],
   ["dates", "Dates"],
   ["dates", "Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done."],
-  ["dates", "Line: today."],
+  ["today", "Line: today."],
   ["dates", "Late: the last day has passed and the stage is not done. The dashed line goes on to today."],
   ["dates", "Late start: the first day has passed and nothing has begun."],
   ["end", "Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast."],
@@ -119,7 +119,7 @@ describe("the lines", () => {
     ["a planned part, nothing related", { parts: [{ ...ALONE[0]!, planned: true }], progress: progress([{ id: "s", name: "S", items: items("s", "todo") }]) }, ["planned"], ["loose"]],
     ["related, nothing planned", { parts: PARTS.map(({ planned: _, ...p }) => p), progress: progress([], { questions: [{ id: "q", text: "?" }] }) }, ["related"], ["asked"]],
     ["an external is no relation of parts", { parts: [{ ...ALONE[0]!, uses: ["db"] }], externals: [{ id: "db", name: "DB" }], progress: progress([]) }, [], []],
-    ["a stuck task and an end", { parts: ALONE, tasks: [task("one", "todo")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "blocked"), ...DATES }]) }, [...TASKS, "stuck"], ["linked", "dates", "end"]],
+    ["a stuck task and an end", { parts: ALONE, tasks: [task("one", "todo")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "blocked"), ...DATES }]) }, [...TASKS, "stuck"], ["linked", "dates", "today", "end"]],
   ])("%s", (_, made, map, board) => {
     expect(halves(opened(made))).toEqual({ "The map": lines(MAP, ...map), "The board": lines(BOARD, ...board) });
   });
@@ -180,6 +180,7 @@ describe("the lines", () => {
 const PAGES: [string, Made][] = [
   ["no progress file", without(FULL, "progress")],
   ["no progress file and no tasks", { parts: PARTS }],
+  ["no progress file and nothing being done", { parts: PARTS, tasks: [task("one", "todo"), task("two", "todo", ["b"])] }],
   ["no tasks", { parts: PARTS, progress: progress([]) }],
   ["a progress file and no item", { ...FULL, progress: progress([]) }],
   ["one task", { ...FULL, tasks: [task("one", "doing")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "doing") }]) }],
@@ -214,7 +215,7 @@ describe.each(PAGES)("the button and the window: %s", (_, made) => {
     for (const size of [WIDE, NARROW]) {
       // Without a progress file the button is beside the theme. With a task
       // being done that is in the list, which the help lies over.
-      const under = !board && size === WIDE && made.tasks !== undefined;
+      const under = !board && size === WIDE && made.tasks?.[0]!.status === "doing";
       const seen = open(made, "", size);
       button(seen).click();
       button(seen).click();
@@ -250,6 +251,7 @@ describe.each(PAGES)("the button and the window: %s", (_, made) => {
       button(v).click();
       v.card("a").click();
       v.card("b").click();
+      expect(v.places()).toEqual(places);
       expect([isOpen(v), v.state().pressed, v.doc.activeElement]).toEqual([true, ["part b"], v.card("b")]);
       close(v).click();
       expect(v.places()).toEqual(places);
@@ -271,6 +273,16 @@ describe.each(PAGES)("the button and the window: %s", (_, made) => {
       inside.focus();
       expect(v.doc.activeElement).toBe(inside);
     }
+    // A box that is chosen while it is open: its pane is there afterwards.
+    const w = open(made, "", NARROW);
+    button(w).click();
+    w.card("b").click();
+    const sheet = () => w.one('.info [data-role="close"]');
+    sheet().focus();
+    expect(w.doc.activeElement).toBe(w.card("b"));
+    close(w).click();
+    sheet().focus();
+    expect(w.doc.activeElement).toBe(sheet());
     // The list under the map in a narrow window is not under the help.
     if (!made.tasks?.[1]) return;
     const v = open(made, "", NARROW);
@@ -352,6 +364,24 @@ describe("the two halves", () => {
     expect(v.doc.activeElement!.closest("aside")).toBe(null);
     expect(v.doc.activeElement).not.toBe(v.doc.body);
   });
+});
+
+test("on the board of a wide window it closes when the focus goes to what it covers whole, and the focus stays there", () => {
+  // The help begins at 1072 of 1440.
+  for (const [left, size, stays] of [[1072, WIDE, false], [1300, WIDE, false], [1071, WIDE, true], [18, WIDE, true], [500, NARROW, true]] as const) {
+    const v = open(FULL, "#view=board", size);
+    button(v).click();
+    const to = v.one('[data-jump="blocked"]');
+    v.doc.lefts.set(to, left);
+    to.focus();
+    expect([help(v).shown, button(v).getAttribute("aria-expanded"), v.doc.activeElement], `${left} of ${size.width}`).toEqual([stays, String(stays), to]);
+  }
+  // On the map it covers no more than the list, which takes no focus then.
+  const v = open(FULL);
+  button(v).click();
+  v.doc.lefts.set(v.card("a"), 1300);
+  v.card("a").focus();
+  expect([help(v).shown, v.doc.activeElement]).toEqual([true, v.card("a")]);
 });
 
 test("one class opens it, no :has() does, and it is a window beside the map, over the board or at the foot", () => {
