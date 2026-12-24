@@ -187,7 +187,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
     }
     return el("svg", { class: "num " + word(t), "data-colour": t.colour, ...more, width: +numberWidth(t.number, high).toFixed(1), height: high, viewBox: "0 0 " + numberWidth(t.number, 100) + " 100", "aria-hidden": "true" }, paths);
   }
-  const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high));
+  const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high)${also(", stop(t)")});
   const where = (t) => t.marks.map((id) => names[id]).join(", ") || "no place on the map";
   const inside = (t, all) => (all === 1 && t.marks.length ? "in " : "") + where(t);
 
@@ -226,7 +226,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
     const { x, y, w, h } = at.get(p.id);
     const f = p.face;
     const check = checkHeight(h);
-    const said = [p.name, p.state === "outside" ? "outside the plan" : p.state, ...p.open.map((t) => "Task " + t.number + ", " + t.name), p.counts[0]];
+    const said = [p.name, p.state === "outside" ? "outside the plan" : p.state, ...p.open.map((t) => "Task " + t.number + ", " + t.name${also(" + t.stuck")}), p.counts[0]];
     return el("button", {
       type: "button", class: "card" + (f.cells.length > 1 ? " several" : ""), title: f.cut ? p.name : null,
       "data-part": p.id, "data-state": p.state || null, "data-planned": p.planned ? "true" : null,
@@ -242,7 +242,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
       return [
         f.words && el("span", { class: "word " + word(t), ...mine, style: put(c.numberX, c.numberY - 15) }, word(t)),
         digits(t, f.numberHeight, { ...mine, "data-number": t.number, "data-for": t.id, style: put(c.numberX, c.numberY) }),
-        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && [el("small", null, word(t)), " "], rows(title.lines, t.name)),
+${also("        stopAt(t, c, f),\n")}        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && [el("small", null, word(t)), " "], rows(title.lines, t.name)),
       ];
     }),
     p.state === "done" && el("svg", { class: "check", "data-role": "check", width: +(check * 1.25).toFixed(1), height: +check.toFixed(1), viewBox: "0 0 25 20", style: "right:" + f.pad + "px;bottom:" + f.pad + "px", "aria-hidden": "true" }, el("path", { d: "M3 11l6 6L22 3" })),
@@ -259,7 +259,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
   }
 
   const taskRow = (t) =>
-    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
+    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status${also(" + t.stuck")} + ": " + t.name + ". " + where(t) },
       t.number && badge(t, 46, 32, 22), el("span", null, apart(el("b", null, t.name), t.number && el("small", null, where(t)))));
 
   function heads(doing, h) {
@@ -268,7 +268,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
       doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
       el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, apart(h.items.map(({ name, where: at, cut }, i) => {
         const t = doing[i];
-        return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
+        return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing${also('" + t.stuck + "')}: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
           badge(t, wide, h.badge, Math.round(h.badge * 0.7)),
           el("span", null, apart(el("b", { style: letters(h.size, 1.15) }, rows(name, t.name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at, inside(t, doing.length))))));
       })))));
@@ -328,7 +328,7 @@ ${also(BOARD)}
       : [
         el("span", "tasks", apart(doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task")))),
         el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
-        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s))))),
+        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))${also(', tasks.some((t) => t.stuck && t.marks.length) && el("span", "key", el("i", "cell blocked"), "stuck")')})),
       ]));
 
     const away = tasks.filter((t) => t.number && !t.marks.length);
@@ -338,7 +338,7 @@ ${also(BOARD)}
       !plain && el("span", null, count(data.measure.lines, "line") + ", " + count(data.measure.files, "file")),
       orphans > 0 && el("span", null, count(orphans, "orphan file") + ": no part owns " + (orphans === 1 ? "it" : "them")),
       data.unwatched > 0 && el("span", null, count(data.unwatched, "unwatched file") + ": code outside the watch set"),
-      few.length > 0 && el("span", "away", apart("Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more")),
+      few.length > 0 && el("span", "away", apart("Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name${also(" + t.stuck")} + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more")),
     ].filter((x) => x);
 
     const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
@@ -426,13 +426,13 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
         thing.about && el("p", null, thing.about),
         list("uses", "Uses " + thing.uses.length, thing.uses.map(link)),
         list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link)),
-        list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status)])),
+        list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status${also(" + t.stuck")})])),
       ];
     } else if (chosen.kind === "task") {
       if (thing.number) head = thing.number + ". " + head;
       body = [
         el("p", null, (thing.status === "todo" ? "to do" : thing.status) + (thing.makes ? ", " + (thing.makes - thing.missing.length) + " of " + count(thing.makes, "file") : "")),
-        list("missing", count(thing.missing.length, "file") + " not there yet", thing.missing.map((path) => el("span", null, path))),
+${also('        list("stuck", "Stuck: nothing left can go on", blame(thing)),\n')}        list("missing", count(thing.missing.length, "file") + " not there yet", thing.missing.map((path) => el("span", null, path))),
         list("", count(thing.marks.length, "part"), thing.marks.map(link)) || el("p", null, "no place on the map"),
       ];
     } else {

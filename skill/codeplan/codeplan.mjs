@@ -1716,6 +1716,24 @@ var BOARD = `
   });
   const items = stages.flatMap((s) => s.items);
   const item = by(items);
+  const next = Object.create(null);
+  for (const x of items) for (const id of x.after || []) (next[id] = next[id] || []).push(x);
+  const held = (x) => x.status === "blocked" || x.waiting;
+  const caught = new Set(items.filter(held));
+  for (const x of caught) for (const y of next[x.id] || []) if (y.status === "todo") caught.add(y);
+  const left = (t) => items.filter((x) => x.stage.task === t.id && x.status !== "done");
+  for (const t of tasks) t.stuck = left(t).length > 0 && left(t).every((x) => caught.has(x)) ? ", stuck" : "";
+  const stop = (t, more) => t.stuck && el("i", { class: "stop", "aria-hidden": "true", ...more });
+  const stopAt = (t, c, { cells }) => {
+    const [size, out, up] = cells.length < 2 ? [14, 4, 4] : [12, 1, c.y === cells[0].y ? 5 : 1];
+    return stop(t, { "data-by": t.id, style: put(c.x + c.w - size + out, c.y - up, "width:" + size + "px;height:" + size + "px") });
+  };
+  const why = (x, name) => (x.waits ? "Waits for: " + x.waits : answer[x.id] ? "Waits for an answer: " + name(answer[x.id]) : "");
+  function blame(t) {
+    const seen = new Set(t.stuck ? left(t) : []);
+    for (const x of seen) if (!held(x)) for (const id of x.after) if (caught.has(item[id])) seen.add(item[id]);
+    return items.filter((x) => seen.has(x) && held(x)).map((x) => [x.name, " ", el("small", "why", (x.stage.task === t.id ? "" : "Comes first, in " + x.stage.name + ". ") + (why(x, (q) => q.name) || "Blocked"))]);
+  }
   things.stage = by(stages.filter((s) => !s.task));
   const total = tally(items);
   const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + " " + +day.slice(8) + (day.slice(0, 4) === today.slice(0, 4) ? "" : ", " + day.slice(0, 4));
@@ -1865,7 +1883,7 @@ var BOARD = `
     mark(x.stage, 30, 20, 14),
     brief ? el("b", null, x.name) : el("span", null, apart(
       el("b", null, x.name),
-      x.status !== "doing" && (x.waits || answer[x.id]) && el("span", "why", x.waits ? "Waits for: " + x.waits : "Waits for an answer: " + (answer[x.id].who || answer[x.id].name)),
+      x.status !== "doing" && why(x, String) && el("span", "why", why(x, (q) => q.who || q.name)),
       el("small", null, x.stage.name))))));
   const five = (key, list, open) => [
     el("ul", null, apart(list.slice(0, 5))),
@@ -1959,9 +1977,16 @@ var BOARD_STYLE = `
 .views [aria-pressed="true"] { background: var(--cp-ink); border-color: var(--cp-ink); color: var(--cp-panel); }
 .glance, .figures, .rest, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; font-size: 13px; }
 .cell { flex: none; display: inline-block; position: relative; width: 14px; height: 14px; border-radius: 2px; background: var(--own, var(--cp-ink)); }
-:is(.glance, .figures, .legend, h3) .cell { margin-right: 6px; vertical-align: -2px; }
+:is(.glance, .figures, .legend, h3, .key) .cell { margin-right: 6px; vertical-align: -2px; }
 .cell.todo { background: var(--pale, var(--cp-panel)); box-shadow: inset 0 0 0 1.5px var(--own, var(--cp-ink)); }
-.cell.blocked { background: linear-gradient(var(--cp-panel), var(--cp-panel)) 50% / calc(100% - 4px) 25% no-repeat var(--cp-ink); }
+.cell.blocked, .stop { background: linear-gradient(var(--cp-panel), var(--cp-panel)) 50% / calc(100% - 4px) 25% no-repeat var(--cp-ink); }
+.stop { position: absolute; border-radius: 2px; box-shadow: 0 0 0 1.5px var(--cp-panel); }
+.map .stop[data-off] { background-color: var(--cp-line); }
+.badge { position: relative; }
+.badge .stop { right: -4px; top: -4px; width: 12px; height: 12px; }
+.head .stop { right: -2px; }
+.states:has(.key) { flex-wrap: wrap; align-items: baseline; max-height: 26px; overflow: hidden; }
+@media (max-width: 481px) { .states:has(.key) { max-height: 50px; } }
 .cell.done { background: var(--cp-done); }
 .cell.done::after, .mark.ended::after { content: ""; position: absolute; inset: 0 0 3px; margin: auto; width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
 .cells .cell::after { width: min(6px, calc(var(--cell) * .42)); height: min(9px, calc(var(--cell) * .7)); }
@@ -2240,7 +2265,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
     }
     return el("svg", { class: "num " + word(t), "data-colour": t.colour, ...more, width: +numberWidth(t.number, high).toFixed(1), height: high, viewBox: "0 0 " + numberWidth(t.number, 100) + " 100", "aria-hidden": "true" }, paths);
   }
-  const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high));
+  const badge = (t, w, h, high) => el("span", { class: "badge " + word(t), "data-colour": t.colour, style: "width:" + w + "px;height:" + h + "px" }, digits(t, high)${also(", stop(t)")});
   const where = (t) => t.marks.map((id) => names[id]).join(", ") || "no place on the map";
   const inside = (t, all) => (all === 1 && t.marks.length ? "in " : "") + where(t);
 
@@ -2279,7 +2304,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
     const { x, y, w, h } = at.get(p.id);
     const f = p.face;
     const check = checkHeight(h);
-    const said = [p.name, p.state === "outside" ? "outside the plan" : p.state, ...p.open.map((t) => "Task " + t.number + ", " + t.name), p.counts[0]];
+    const said = [p.name, p.state === "outside" ? "outside the plan" : p.state, ...p.open.map((t) => "Task " + t.number + ", " + t.name${also(" + t.stuck")}), p.counts[0]];
     return el("button", {
       type: "button", class: "card" + (f.cells.length > 1 ? " several" : ""), title: f.cut ? p.name : null,
       "data-part": p.id, "data-state": p.state || null, "data-planned": p.planned ? "true" : null,
@@ -2295,7 +2320,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
       return [
         f.words && el("span", { class: "word " + word(t), ...mine, style: put(c.numberX, c.numberY - 15) }, word(t)),
         digits(t, f.numberHeight, { ...mine, "data-number": t.number, "data-for": t.id, style: put(c.numberX, c.numberY) }),
-        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && [el("small", null, word(t)), " "], rows(title.lines, t.name)),
+${also("        stopAt(t, c, f),\n")}        title && el("span", { class: "title " + word(t), ...mine, style: put(title.x, title.y, letters(title.size, 1.18)) }, title.word && [el("small", null, word(t)), " "], rows(title.lines, t.name)),
       ];
     }),
     p.state === "done" && el("svg", { class: "check", "data-role": "check", width: +(check * 1.25).toFixed(1), height: +check.toFixed(1), viewBox: "0 0 25 20", style: "right:" + f.pad + "px;bottom:" + f.pad + "px", "aria-hidden": "true" }, el("path", { d: "M3 11l6 6L22 3" })),
@@ -2312,7 +2337,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
   }
 
   const taskRow = (t) =>
-    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status + ": " + t.name + ". " + where(t) },
+    el("button", { type: "button", class: t.number ? "row" : "row done", "data-task": t.id, "aria-label": "Task " + (t.number ? t.number + ", " : "") + t.status${also(" + t.stuck")} + ": " + t.name + ". " + where(t) },
       t.number && badge(t, 46, 32, 22), el("span", null, apart(el("b", null, t.name), t.number && el("small", null, where(t)))));
 
   function heads(doing, h) {
@@ -2321,7 +2346,7 @@ ${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view
       doing.length > 1 && el("p", { style: h.lead ? "width:" + h.lead + "px" : null }, el("b", null, doing.length), " doing"),
       el("div", { style: "grid-template-columns:" + h.widths.map((w) => w + "px").join(" ") }, apart(h.items.map(({ name, where: at, cut }, i) => {
         const t = doing[i];
-        return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
+        return el("button", { type: "button", class: "row head", "data-task": t.id, title: cut ? t.name : null, "aria-label": "Task " + t.number + ", doing${also('" + t.stuck + "')}: " + t.name + ". " + where(t), style: "grid-template-columns:" + wide + "px minmax(0,1fr);gap:" + h.gap + "px" },
           badge(t, wide, h.badge, Math.round(h.badge * 0.7)),
           el("span", null, apart(el("b", { style: letters(h.size, 1.15) }, rows(name, t.name)), at.length > 0 && el("small", { style: letters(h.whereSize, 1.25) }, rows(at, inside(t, doing.length))))));
       })))));
@@ -2383,7 +2408,7 @@ ${also(BOARD)}
       : [
         el("span", "tasks", apart(doing.length < 2 && el("span", null, pair(doing.length, "doing")), el("span", null, pair(todo.length, "to do")), el("span", null, pair(done.length, "done")), !tiny && el("i", null, count(tasks.length, "task")))),
         el("span", null, pair(held + " of " + parts.length, count(parts.length, "part").split(" ")[1] + " in the plan")),
-        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s))))),
+        el("span", "states", apart(["now", "next", "done", "outside"].map((s) => el("span", null, sample(s), pair(parts.filter((p) => p.state === s).length, s)))${also(', tasks.some((t) => t.stuck && t.marks.length) && el("span", "key", el("i", "cell blocked"), "stuck")')})),
       ]));
 
     const away = tasks.filter((t) => t.number && !t.marks.length);
@@ -2393,7 +2418,7 @@ ${also(BOARD)}
       !plain && el("span", null, count(data.measure.lines, "line") + ", " + count(data.measure.files, "file")),
       orphans > 0 && el("span", null, count(orphans, "orphan file") + ": no part owns " + (orphans === 1 ? "it" : "them")),
       data.unwatched > 0 && el("span", null, count(data.unwatched, "unwatched file") + ": code outside the watch set"),
-      few.length > 0 && el("span", "away", apart("Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more")),
+      few.length > 0 && el("span", "away", apart("Not on the map", few.map((t) => el("button", { type: "button", "data-task": t.id, title: t.name, "aria-label": "Task " + t.number + ": " + t.name${also(" + t.stuck")} + ", no place on the map" }, badge(t, 30, 20, 14))), away.length > few.length && "and " + (away.length - few.length) + " more")),
     ].filter((x) => x);
 
     const map = el("div", { class: "map", role: "group", "aria-label": "Map", "data-role": "map" });
@@ -2481,13 +2506,13 @@ ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop =
         thing.about && el("p", null, thing.about),
         list("uses", "Uses " + thing.uses.length, thing.uses.map(link)),
         list("used-by", "Used by " + thing.usedBy.length, thing.usedBy.map(link)),
-        list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status)])),
+        list("", count(thing.tasks.length, "task"), thing.tasks.map((t) => [button({ class: "link", "data-go-task": t.id }, (t.number ? t.number + ". " : "") + t.name), " ", el("small", null, t.status${also(" + t.stuck")})])),
       ];
     } else if (chosen.kind === "task") {
       if (thing.number) head = thing.number + ". " + head;
       body = [
         el("p", null, (thing.status === "todo" ? "to do" : thing.status) + (thing.makes ? ", " + (thing.makes - thing.missing.length) + " of " + count(thing.makes, "file") : "")),
-        list("missing", count(thing.missing.length, "file") + " not there yet", thing.missing.map((path) => el("span", null, path))),
+${also('        list("stuck", "Stuck: nothing left can go on", blame(thing)),\n')}        list("missing", count(thing.missing.length, "file") + " not there yet", thing.missing.map((path) => el("span", null, path))),
         list("", count(thing.marks.length, "part"), thing.marks.map(link)) || el("p", null, "no place on the map"),
       ];
     } else {

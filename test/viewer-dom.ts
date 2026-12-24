@@ -657,6 +657,8 @@ function shownOf(card: El, el: El): Shown[] {
     const kind = (el.getAttribute("class") ?? "").split(" ")[0]!;
     const by = el.getAttribute("data-by") ?? "";
     if (kind === "steps") return [];
+    // The mark of a task that is stuck, over the corner of its rectangle.
+    if (kind === "stop") return [{ what: "stop", by, x: styleOf(el, "left"), y: styleOf(el, "top"), w: styleOf(el, "width"), h: styleOf(el, "height") }];
     if (el.name === "svg") {
       const size = { w: Number(el.getAttribute("width")), h: Number(el.getAttribute("height")) };
       const at = kind === "check" ? { x: w - styleOf(el, "right") - size.w, y: h - styleOf(el, "bottom") - size.h } : { x: styleOf(el, "left"), y: styleOf(el, "top") };

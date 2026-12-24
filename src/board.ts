@@ -23,6 +23,12 @@
 //   - lift says the names of the first items beside the figures, and the first
 //     question, when the groups or the questions are out of the window. It
 //     asks once after the page was drawn, for the board at its top.
+//   - caught has the items that cannot go on: blocked, waiting, or not begun
+//     and after one of these. The stuck of a task, all of whose items that
+//     are left are caught, is the word for the texts. stop makes the mark; in
+//     a box it goes over the corner of the rectangle of the task, further
+//     over the name of the part than over the rectangles beside and above it,
+//     which are 3px away. blame goes back to the items with a reason.
 //   - A time is a number of days, and at its place in the scale in per cent.
 //     The scale has every bar, and today while a stage with dates is open.
 //   - The width of a cell comes from the room for the cells, which the style
@@ -67,6 +73,24 @@ export const BOARD = `
   });
   const items = stages.flatMap((s) => s.items);
   const item = by(items);
+  const next = Object.create(null);
+  for (const x of items) for (const id of x.after || []) (next[id] = next[id] || []).push(x);
+  const held = (x) => x.status === "blocked" || x.waiting;
+  const caught = new Set(items.filter(held));
+  for (const x of caught) for (const y of next[x.id] || []) if (y.status === "todo") caught.add(y);
+  const left = (t) => items.filter((x) => x.stage.task === t.id && x.status !== "done");
+  for (const t of tasks) t.stuck = left(t).length > 0 && left(t).every((x) => caught.has(x)) ? ", stuck" : "";
+  const stop = (t, more) => t.stuck && el("i", { class: "stop", "aria-hidden": "true", ...more });
+  const stopAt = (t, c, { cells }) => {
+    const [size, out, up] = cells.length < 2 ? [14, 4, 4] : [12, 1, c.y === cells[0].y ? 5 : 1];
+    return stop(t, { "data-by": t.id, style: put(c.x + c.w - size + out, c.y - up, "width:" + size + "px;height:" + size + "px") });
+  };
+  const why = (x, name) => (x.waits ? "Waits for: " + x.waits : answer[x.id] ? "Waits for an answer: " + name(answer[x.id]) : "");
+  function blame(t) {
+    const seen = new Set(t.stuck ? left(t) : []);
+    for (const x of seen) if (!held(x)) for (const id of x.after) if (caught.has(item[id])) seen.add(item[id]);
+    return items.filter((x) => seen.has(x) && held(x)).map((x) => [x.name, " ", el("small", "why", (x.stage.task === t.id ? "" : "Comes first, in " + x.stage.name + ". ") + (why(x, (q) => q.name) || "Blocked"))]);
+  }
   things.stage = by(stages.filter((s) => !s.task));
   const total = tally(items);
   const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + " " + +day.slice(8) + (day.slice(0, 4) === today.slice(0, 4) ? "" : ", " + day.slice(0, 4));
@@ -216,7 +240,7 @@ export const BOARD = `
     mark(x.stage, 30, 20, 14),
     brief ? el("b", null, x.name) : el("span", null, apart(
       el("b", null, x.name),
-      x.status !== "doing" && (x.waits || answer[x.id]) && el("span", "why", x.waits ? "Waits for: " + x.waits : "Waits for an answer: " + (answer[x.id].who || answer[x.id].name)),
+      x.status !== "doing" && why(x, String) && el("span", "why", why(x, (q) => q.who || q.name)),
       el("small", null, x.stage.name))))));
   const five = (key, list, open) => [
     el("ul", null, apart(list.slice(0, 5))),
@@ -311,9 +335,16 @@ export const BOARD_STYLE = `
 .views [aria-pressed="true"] { background: var(--cp-ink); border-color: var(--cp-ink); color: var(--cp-panel); }
 .glance, .figures, .rest, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 16px; font-size: 13px; }
 .cell { flex: none; display: inline-block; position: relative; width: 14px; height: 14px; border-radius: 2px; background: var(--own, var(--cp-ink)); }
-:is(.glance, .figures, .legend, h3) .cell { margin-right: 6px; vertical-align: -2px; }
+:is(.glance, .figures, .legend, h3, .key) .cell { margin-right: 6px; vertical-align: -2px; }
 .cell.todo { background: var(--pale, var(--cp-panel)); box-shadow: inset 0 0 0 1.5px var(--own, var(--cp-ink)); }
-.cell.blocked { background: linear-gradient(var(--cp-panel), var(--cp-panel)) 50% / calc(100% - 4px) 25% no-repeat var(--cp-ink); }
+.cell.blocked, .stop { background: linear-gradient(var(--cp-panel), var(--cp-panel)) 50% / calc(100% - 4px) 25% no-repeat var(--cp-ink); }
+.stop { position: absolute; border-radius: 2px; box-shadow: 0 0 0 1.5px var(--cp-panel); }
+.map .stop[data-off] { background-color: var(--cp-line); }
+.badge { position: relative; }
+.badge .stop { right: -4px; top: -4px; width: 12px; height: 12px; }
+.head .stop { right: -2px; }
+.states:has(.key) { flex-wrap: wrap; align-items: baseline; max-height: 26px; overflow: hidden; }
+@media (max-width: 481px) { .states:has(.key) { max-height: 50px; } }
 .cell.done { background: var(--cp-done); }
 .cell.done::after, .mark.ended::after { content: ""; position: absolute; inset: 0 0 3px; margin: auto; width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
 .cells .cell::after { width: min(6px, calc(var(--cell) * .42)); height: min(9px, calc(var(--cell) * .7)); }
