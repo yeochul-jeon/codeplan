@@ -35,6 +35,10 @@
 //   - apart puts a space between elements, and rows between lines where the
 //     text has one: a copy of the page and what a screen reader says need it,
 //     and the layout does not show it.
+//   - With a progress file the page has a second view: board.ts has its
+//     code, and also puts in the calls of it. Without one nothing of it is
+//     in the page.
+import { BOARD } from "./board.js";
 import MAP_TOOLS from "./map.js?text";
 
 export const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
@@ -53,7 +57,9 @@ const DIGITS = [
   "M21 91L46 51C49 46 51 40 51 34C51 19 42 9 30 9C18 9 9 19 9 34C9 48 18 57 30 57C37 57 43 54 47 49",
 ];
 
-export const viewer = (themeButton: string) => `
+export const viewer = (themeButton: string, board: boolean) => {
+  const also = (text: string) => (board ? text : "");
+  return `
 (() => {
   const pen = document.createElement("canvas").getContext("2d");
   const textWidth = (text, size, weight) => {
@@ -139,11 +145,11 @@ ${themeButton}
       const step = /^[0-9]+$/.test(said.step) ? parseInt(said.step, 10) : 0;
       chosen = { kind, id: thing.id, step: thing.steps && step >= 1 && step <= thing.steps.length ? step : 1 };
     }
-  }
+${also(`    if (location.hash.length < 2 || thing || said.view) view = said.view === "board" ? "board" : "map";\n`)}  }
   function writeFragment() {
     const { kind, id, step } = chosen;
     const steps = kind === "scenario" && things.scenario[id].steps.length ? "&step=" + step : "";
-    history.replaceState(null, "", kind ? "#" + kind + "=" + id + steps : location.pathname + location.search);
+    history.replaceState(null, "", kind ? "#" + kind + "=" + id + steps${also(` + (view === "board" ? "&view=board" : "")`)} : ${also(`view === "board" ? "#view=board" : `)}location.pathname + location.search);
   }
 
   const el = (tag, attrs, ...kids) => {
@@ -293,7 +299,7 @@ ${themeButton}
     const next = now[nth] || now[0];
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
   }
-
+${also(BOARD)}
   function draw() {
     const narrow = innerWidth < 1366;
     const tiny = innerWidth < 482;
@@ -339,8 +345,8 @@ ${themeButton}
     const main = el("main", null, apart(slot, summary, map, counts.length > 0 && el("div", { class: "under", "data-role": "counts" }, apart(counts))));
     const aside = el("aside");
     app.className = (narrow ? "narrow" : "wide") + (plain ? " plain" : " tasked") + (doing.length ? " busy" : "");
-    app.replaceChildren(...apart(main, aside));
-    const W = main.clientWidth - (narrow ? 32 : 34);
+    app.replaceChildren(...apart(${also("...board(), ")}main, aside));
+${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow ? 32 : 34);
 
     let rest = [];
     if (doing.length) {
@@ -394,7 +400,7 @@ ${themeButton}
         ...apart(zoneAreas.map(({ z, r }) => zoneName(z, r, head)), data.zones.map((z) => z.parts.map((id) => card(part[id])))));
     }
     show(open);
-    [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
+${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
     scrollTo(0, down);
     toStep();
   }
@@ -532,7 +538,7 @@ ${themeButton}
     page.style.scrollPaddingBottom = low;
   }
   function toStep() {
-    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
+${also(`    if ((due = view === "board")) return;\n`)}    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
     const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
     if (now) now.scrollIntoView({ block: "nearest" });
   }
@@ -583,7 +589,7 @@ ${themeButton}
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape") end();
-    else if (chosen.kind === "scenario" && /^Arrow(Left|Right)$/.test(event.key)) {
+    else if (${also(`view === "map" && `)}chosen.kind === "scenario" && /^Arrow(Left|Right)$/.test(event.key)) {
       event.preventDefault();
       step(event.key === "ArrowLeft" ? -1 : 1);
     }
@@ -598,7 +604,7 @@ ${themeButton}
   window.addEventListener("hashchange", () => {
     const { kind, id, step } = chosen;
     readFragment();
-    if (chosen.kind === kind && chosen.id === id && chosen.step === step) return;
+${also("    turn();\n")}    if (chosen.kind === kind && chosen.id === id && chosen.step === step) return;
     kept(show);
     toStep();
   });
@@ -606,3 +612,4 @@ ${themeButton}
   draw();
 })();
 `;
+};

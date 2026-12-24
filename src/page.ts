@@ -1,6 +1,7 @@
 // The viewer page: the whole file is made here. The frame (HTML, CSS and
 // viewer code) is part of codeplan.mjs, so a new frame makes old pages
 // outdated.
+import { BOARD_STYLE } from "./board.js";
 import type { MapData } from "./mapdata.js";
 import { FONT, viewer } from "./viewer.js";
 
@@ -317,15 +318,17 @@ export const THEME_BUTTON = `  var root = document.documentElement;
     } catch (e) {}
   });`;
 
-export const FRAME = {
+// With a progress file the page has the board too.
+const frameOf = (board: boolean) => ({
   head:
     `${PAGE_MARK}\n<html lang="en">\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
-    `<title>codeplan</title>\n<style>${STYLE}</style>\n<script>${EARLY}</script>\n</head>\n<body>\n` +
+    `<title>codeplan</title>\n<style>${STYLE}${board ? BOARD_STYLE : ""}</style>\n<script>${EARLY}</script>\n</head>\n<body>\n` +
     `<div id="tools"></div>\n<div id="app"></div>\n`,
-  tail: `\n<script>${viewer(THEME_BUTTON)}</script>\n</body>\n</html>\n`,
-};
+  tail: `\n<script>${viewer(THEME_BUTTON, board)}</script>\n</body>\n</html>\n`,
+});
+export const FRAME = frameOf(false);
 
-export function pageHtml(data: PageData, frame: { head: string; tail: string } = FRAME): string {
+export function pageHtml(data: PageData, frame = data.progress === undefined ? FRAME : frameOf(true)): string {
   return frame.head + BLOCK_OPEN + blockJson(data) + "</script>" + frame.tail;
 }

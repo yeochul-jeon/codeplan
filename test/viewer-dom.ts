@@ -246,7 +246,9 @@ export class El {
   }
   // Whether the style sheet leaves it and all around it a place.
   get shown(): boolean {
-    return won(this.doc.rules, this, "display") !== "none" && (this.parentNode ? this.parentNode.shown : this === this.doc.documentElement);
+    // Few rules hide something, so those are asked first.
+    const hides = this.doc.rules.some((r) => r.value === "none" && this.matches(r.selector));
+    return !(hides && won(this.doc.rules, this, "display") === "none") && (this.parentNode ? this.parentNode.shown : this === this.doc.documentElement);
   }
   getClientRects() {
     return this.shown ? [this.getBoundingClientRect()] : [];
