@@ -173,6 +173,10 @@ describe("a row", () => {
     expect(over.w).toBe(cellOf(5).w);
   });
 
+  test("a line breaks between the counts of a row, not between a number and its word", () => {
+    expect(row(open("#view=board"), "r1").querySelector(".count small")!.textContent).toBe("1\u00a0doing, 1\u00a0blocked, 2\u00a0waiting");
+  });
+
   test("numbers have a comma at every third digit", () => {
     const v = open("#task=pump&view=board", WIDE, withStages([{ id: "s", name: "S", task: "pump", items: items("s", ...Array.from({ length: 2300 }, (_, i) => (i < 1100 ? "done" : "blocked"))) }]));
     expect([texts(row(v, "s"), ".count"), texts(row(v, "s"), ".ratio .cell"), head(v, "s").getAttribute("aria-label")]).toEqual([["1,100 of 2,300 1,200 blocked"], ["1,100", "1,200"], "S. C. 1,100 of 2,300 done. 1,200 blocked"]);

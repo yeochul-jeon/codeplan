@@ -197,7 +197,7 @@ export const BOARD = `
           : el("span", { class: cells ? "cells" : "ratio", "aria-hidden": "true" }, KINDS.filter((k) => n[k]).map((k) => (cells
             ? s.items.filter((x) => x.status === k).map((x) => cell(k, { title: x.name + " (" + WORDS[k] + ")" }))
             : cell(k, { style: "flex-grow:" + n[k], title: number(n[k]) + " " + WORDS[k] }, number(n[k]))))),
-        el("span", "count", n.all > 0 && apart(el("b", null, of(n.done, n)), el("small", null, more.replace(/(\d) /g, "$1\u00a0")))),
+        el("span", "count", n.all > 0 && apart(el("b", null, of(n.done, n)), el("small", null, more.replace(/(\\d) /g, "$1\\u00a0")))),
         timed.length > 0 && [el("span", "dates", apart(dates, tag(s.late))), track(s)])));
   }
   function detail(s, first) {
