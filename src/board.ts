@@ -9,15 +9,17 @@
 //     size. So draw draws and measures with the map and the summary in sight,
 //     and dress hides them after that. What was chosen since then is shown again when the map is back:
 //     toStep leaves word of it in due.
-//   - downs has the places where each view was scrolled, opener a selector
-//     for what had the focus when the board opened.
+//   - downs has the places where each view was scrolled. opener is what had
+//     the focus when the board opened, and like a selector for it, for when
+//     the page was drawn again since then.
 //   - The short summary does not depend on what is chosen, so it is made once.
 
 export const BOARD = `
   let view = "map";
   let seen = view;
   let due = false;
-  let opener = "";
+  let opener;
+  let like = "";
   const downs = {};
   const { stages, source } = data.progress;
   const year = new Date().getFullYear();
@@ -58,14 +60,14 @@ export const BOARD = `
     if (view === seen) return;
     const had = document.activeElement;
     downs[seen] = [scrollY, ...[...app.children].map((e) => e.scrollTop)];
-    if (view === "board") opener = keys(had);
+    if (view === "board") like = keys((opener = had));
     dress();
     if (due) show(new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list"))));
     const [down, ...tops] = downs[view] || [0];
     [...app.children].forEach((e, i) => { e.scrollTop = tops[i] || 0; });
     scrollTo(0, down);
     if (due) toStep();
-    if (had !== document.body && !shown(had)) focusOn([...(opener ? app.querySelectorAll(opener) : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
+    if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
   }
   const board = () => [el("h1", { title }, title), el("div", "board", source && el("p", "source", "Progress data: " + source))];
 `;

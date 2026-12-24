@@ -308,6 +308,27 @@ describe("the focus", () => {
     }
   });
 
+  test("of two buttons for one task it goes back to the one that had it, also when the page was drawn again", () => {
+    const made = { ...MADE, tasks: [...MADE.tasks!, { id: "far", name: "Far", status: "todo" as const, parts: [] }] };
+    const v = open("", WIDE, made);
+    const row = v.one('aside [data-task="far"]');
+    expect(v.all('[data-task="far"]').indexOf(row)).toBe(1);
+    for (const again of [false, true]) {
+      v.one('aside [data-task="far"]').focus();
+      v.navigate("#view=board");
+      if (again) {
+        v.resize(1500, 900);
+        v.wait(150);
+      }
+      const inside = v.doc.createElement("button");
+      v.one(".board").append(inside);
+      inside.focus();
+      v.navigate("");
+      expect(focused(v)!.getAttribute("data-task")).toBe("far");
+      if (!again) expect(focused(v)).toBe(row);
+    }
+  });
+
   test("when what had it is not there any more, it goes to the button of the view", () => {
     const v = open("#part=a");
     v.one('[data-go="b"]').focus();

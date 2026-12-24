@@ -1681,7 +1681,8 @@ var BOARD = `
   let view = "map";
   let seen = view;
   let due = false;
-  let opener = "";
+  let opener;
+  let like = "";
   const downs = {};
   const { stages, source } = data.progress;
   const year = new Date().getFullYear();
@@ -1722,14 +1723,14 @@ var BOARD = `
     if (view === seen) return;
     const had = document.activeElement;
     downs[seen] = [scrollY, ...[...app.children].map((e) => e.scrollTop)];
-    if (view === "board") opener = keys(had);
+    if (view === "board") like = keys((opener = had));
     dress();
     if (due) show(new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list"))));
     const [down, ...tops] = downs[view] || [0];
     [...app.children].forEach((e, i) => { e.scrollTop = tops[i] || 0; });
     scrollTo(0, down);
     if (due) toStep();
-    if (had !== document.body && !shown(had)) focusOn([...(opener ? app.querySelectorAll(opener) : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
+    if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
   }
   const board = () => [el("h1", { title }, title), el("div", "board", source && el("p", "source", "Progress data: " + source))];
 `;
