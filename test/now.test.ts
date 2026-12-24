@@ -304,6 +304,25 @@ describe("now", () => {
   });
 });
 
+describe("rows that are not like the others", () => {
+  const many = (n: number, status: string) => Array.from({ length: n }, (_, i) => item(`${status}${i}`, status));
+
+  test("a bar of numbers has room for its four in one line", () => {
+    const long = stage("long", ["done", "doing", "blocked", "todo"].flatMap((s) => many(25, s)), { start: "2026-11-02", end: "2026-11-20" });
+    const short = stage("short", [item("a"), item("b"), item("c")], { start: "2026-11-02", end: "2026-11-20" });
+    const room = (stages: Any[], width: number) => Number(/--cells:(\d+)px/.exec(open({ stages }, { size: { width, height: 900 } }).one(".board").getAttribute("style")!)![1]);
+    for (const width of [1440, 1366]) expect([room([long, short], width), room([short], width)]).toEqual([169, 120]);
+    expect(open({ stages: [long, short] }).all(".ratio")).toHaveLength(1);
+  });
+
+  test("a finished stage of a task that is still open has the whole number", () => {
+    const v = open({ stages: [stage("x", [item("x1", "done")], { task: "rota" }), stage("y", [item("y1", "doing")], { task: "rota" })] }, { tasks: [{ id: "rota", name: "Rota", status: "todo", parts: ["a"] }] });
+    expect(row(v, "x").className).toBe("ended");
+    const size = (id: string) => row(v, id).querySelector(".badge")!.getAttribute("style");
+    expect([size("x"), size("y")]).toEqual(["width:40px;height:28px", "width:40px;height:28px"]);
+  });
+});
+
 describe("the names beside the figures", () => {
   const FILE = {
     stages: [stage("s", [...Array.from({ length: 4 }, (_, i) => item(`d${i}`, "doing")), item("b", "blocked", { waits: "Rain" }), item("w", "todo", { waits: "Sun" })])],
@@ -360,6 +379,28 @@ describe("the names beside the figures", () => {
       v.doc.body.querySelector('[data-view="board"]')!.click();
       expect([lifted(v).length, asked(v).length]).toEqual([4, 1]);
     }
+  });
+
+  test("leave the rows where they are in the window when they come or go while the map is seen", () => {
+    const v = open(FILE, { size: { width: 700, height: 320 } });
+    const press = (view: string) => v.doc.body.querySelector(`[data-view="${view}"]`)!.click();
+    const top = () => v.one(".scale").getBoundingClientRect().top;
+    for (const height of [3000, 320]) {
+      v.scroll.y = 400;
+      const before = top();
+      press("map");
+      v.resize(700, height);
+      v.wait(150);
+      press("board");
+      expect([lifted(v).length, top()]).toEqual([height === 320 ? 4 : 0, before]);
+    }
+    // At the top of the board it opens at the top.
+    v.scroll.y = 0;
+    press("map");
+    v.resize(700, 3000);
+    v.wait(150);
+    press("board");
+    expect(v.scroll.y).toBe(0);
   });
 
   test("have the whole name in the title, say no reason, and choose as the group does", () => {

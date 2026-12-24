@@ -386,6 +386,33 @@ describe("the focus on the board", () => {
     expect(v.one("aside").scrollTop).toBe(0);
   });
 
+  test("the list stays where it was when only the size of the window changed on the board", () => {
+    const v = open("#task=pump");
+    v.one("aside").scrollTop = 140;
+    go(v, "board");
+    v.resize(1600, 900);
+    v.wait(150);
+    go(v, "map");
+    expect(v.one("aside").scrollTop).toBe(140);
+    // A choice before the change of size is still new to the map.
+    go(v, "board");
+    head(v, "r1").click();
+    v.resize(1500, 900);
+    v.wait(150);
+    go(v, "map");
+    expect(v.one("aside").scrollTop).toBe(0);
+  });
+
+  test("the board stays where it was when only the size of the window changed on the map", () => {
+    const v = open("#task=pump&view=board", { width: 700, height: 900 });
+    go(v, "map");
+    v.resize(720, 900);
+    v.wait(150);
+    v.doc.scrolls.length = 0;
+    go(v, "board");
+    expect(v.doc.scrolls).toEqual([]);
+  });
+
   test("on the map Esc and Close still give it to what was chosen there", () => {
     const v = open();
     v.click('aside .row[data-task="pump"]');

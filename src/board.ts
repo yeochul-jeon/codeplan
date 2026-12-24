@@ -11,9 +11,11 @@
 //   - due is the view that has not shown the present choice yet: the map
 //     shows it again when it is back, and the board goes to its first stage,
 //     or to the one of aim. settled does this for a choice made on the board.
+//     A page that is only drawn again has no new choice.
 //   - downs has the places where each view was scrolled. opener is what had
 //     the focus when the board opened, and like a selector for it, for when
-//     the page was drawn again since then.
+//     the page was drawn again since then. stood is where the heading of the
+//     stages was: names that came or went over it do not move the rows.
 //   - A stage that is not linked to a task is a fourth thing that can be
 //     chosen. The functions of the map take it for nothing chosen.
 //     After such a choice the list beside the map starts at the info pane.
@@ -46,6 +48,7 @@ export const BOARD = `
   let opener;
   let like = "";
   let tall = 0;
+  let stood = 0;
   const downs = {};
   const { source, questions = [] } = data.progress;
   const clock = new Date();
@@ -146,8 +149,10 @@ export const BOARD = `
     keepFree();
     if (view === "board" && fresh) lift();
   }
+  const stands = () => app.querySelector(".scale").getBoundingClientRect().top + scrollY;
   function turn() {
     if (view === seen) return;
+    if (seen === "board") stood = stands();
     const had = document.activeElement;
     downs[seen] = [scrollY, ...[...app.children].map((e) => e.scrollTop)];
     if (view === "board") like = app.contains(had) ? keys((opener = had)) : "";
@@ -157,7 +162,7 @@ export const BOARD = `
     const [down, ...tops] = downs[view] || [0];
     if (news) tops[1] = 0;
     [...app.children].forEach((e, i) => { e.scrollTop = tops[i] || 0; });
-    scrollTo(0, down);
+    scrollTo(0, view === "board" && down ? down + stands() - stood : down);
     if (news) toStep();
     due = "";
     if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
@@ -165,7 +170,7 @@ export const BOARD = `
   function settled() {
     const still = quiet;
     quiet = null;
-    due = view === "map" ? "board" : "map";
+    if (still !== true) due = view === "map" ? "board" : "map";
     if (view === "map") return false;
     const rows = [...app.querySelectorAll('.stage[aria-pressed="true"]')].map((e) => e.parentNode);
     const row = rows.find((e) => e.getAttribute("data-of-stage") === aim) || rows[0];
@@ -218,7 +223,7 @@ export const BOARD = `
     const dates = s.end ? dated(s.start) + "\\u00a0\u2013 " + dated(s.end) : "";
     return el("li", { "data-of-stage": s.id, "data-colour": hue(s), class: s.ended ? "ended" : null },
       el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates"), s.late].filter((x) => x).join(". ") }, apart(
-        mark(s, 40, s.ended ? 20 : 28, 19),
+        mark(s, 40, 28, 19),
         el("span", "name", apart(el("b", null, s.name), el("small", null, place))),
         !n.all ? el("span", "none", "No items yet")
           : el("span", { class: cells ? "cells" : "ratio", "aria-hidden": "true" }, KINDS.filter((k) => n[k]).map((k) => (cells
@@ -266,7 +271,7 @@ export const BOARD = `
     const fits = (n) => 3 * Math.floor((room + 3) / 13) >= n;
     const most = Math.max(1, ...stages.map((s) => s.n.all).filter(fits));
     const cellWidth = Math.max(10, Math.min(24, Math.floor((room + 3) / most) - 3));
-    const cells = Math.min(room, Math.max(120, most * (cellWidth + 3)));
+    const cells = Math.min(room, Math.max(stages.every((s) => fits(s.n.all)) ? 120 : 169, most * (cellWidth + 3)));
     fresh = true;
     return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
@@ -394,7 +399,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .lead ul { flex: 1; min-width: 0; }
 .asks .ask { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 16px; min-width: 0; }
 .ask p { display: flex; align-items: baseline; gap: 4px 12px; min-width: 0; }
-.asked { flex: none; }
+.asked { flex: none; max-width: 100%; }
 .asked, .dates, .why, .none { font-size: 13px; }
 .stage, .scale { display: grid; grid-template-columns: 40px minmax(0, 1fr) 170px; gap: 4px 12px; align-items: center; width: 100%; }
 .wide :is(.stage, .scale) { grid-template-columns: 40px minmax(0, 1fr) var(--cells) 170px; }
@@ -431,7 +436,8 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .stage .name b { line-height: 1.2; }
 .ended .name b { font-weight: 500; }
 .ended .name small { display: inline; margin-left: 5px; }
-.cells, .ratio { display: flex; flex-wrap: wrap; gap: 3px; }
+.cells, .ratio { display: flex; gap: 3px; }
+.cells { flex-wrap: wrap; }
 .cells .cell { width: var(--cell); height: 16px; }
 .ratio .cell { flex: 1 1 0; min-width: 40px; height: 20px; padding-left: 20px; font-size: 12px; font-weight: 700; line-height: 20px; }
 .ratio .cell::after { left: 7px; right: auto; }

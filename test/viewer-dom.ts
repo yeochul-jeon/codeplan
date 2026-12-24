@@ -605,6 +605,11 @@ function boxOf(el: El): { x: number; y: number; w: number; h: number } {
     const board = row.closest(".board")!;
     return { x: 18, y: 200 + before.reduce((sum, r) => sum + high(r), 0) - board.scrollTop - el.doc.scrolled(), w: 1000, h: el === row ? high(row) : 40 };
   }
+  // Over them the heading, lower by what stands beside the figures.
+  if (el.matches(".scale")) {
+    const board = el.closest(".board")!;
+    return { x: 18, y: 160 + (board.matches(".far") ? 100 : 0) + (board.matches(".asks") ? 40 : 0) - board.scrollTop - el.doc.scrolled(), w: 1000, h: 40 };
+  }
   // Under them the groups, side by side, and what is to be decided: at their
   // right in a wide window, else 400 lower.
   const under = el.closest("[data-group], .decide");
