@@ -244,6 +244,11 @@ for; the person has to keep it true.
   one reports that as an error.
 - When the file has a `source`, it was made from that original. Do not edit
   the progress file: change the original, and run the script that makes it.
+- When you give a stage dates and some of the work that is left in it has no
+  known date, write `"openEnd": true` on the stage too, and take it out when
+  all of it has one. Ask the person when you are not sure that the dates are
+  known. Without it the board shows the planned end as if it were settled,
+  and nothing warns about that.
 - Set an item that you work on yourself to `doing`, or to `blocked` with what
   it waits for, without asking, and say that you did. Ask before you write
   `done`.
