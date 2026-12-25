@@ -62,6 +62,12 @@ or press Esc to close it. The button closes it too, where the help does not
 lie over it. On the board of a wide window it closes too when the keyboard
 goes to a button that is under it.
 
+The button `한국어` or `English` beside `Close` changes the language of the
+help. The first time it is Korean in a browser that is set to Korean, and
+English in any other; after that the browser keeps what you picked. Only the
+help is in Korean: the words on the page, such as `now` or `Late`, stay in
+English, and the Korean help says what they mean.
+
 ## The board
 
 When there is a [progress file](progress-file.md), the page has two views,
