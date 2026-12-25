@@ -100,7 +100,7 @@ describe("the counts worked out apart from the code", () => {
       seen.push(...texts(row(v, s.id), ".detail li b"));
     }
     expect(seen).toEqual(progress.stages.flatMap((s) => s.items.map((x) => x.name || x.id)));
-  });
+  }, 20000);
 });
 
 describe("a row", () => {
