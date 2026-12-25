@@ -111,6 +111,7 @@ only.
 | `task` | no | The id of a task of the plan file. |
 | `start` | no | The first day. A stage has both `start` and `end`, or neither. |
 | `end` | no | The last day. It can be the same day as `start`, and not before it. |
+| `openEnd` | no | `true` when an item that is left in the stage has no date yet, so the stage can end after `end`. `false` is the same as leaving it out. |
 | `items` | yes | The items, in order. Empty for a stage that is not divided yet. |
 | `note` | no | A note for people. |
 
@@ -229,6 +230,16 @@ browser when the page is opened; it is not in the file.
 On the day itself there is no mark. `Planned end` is the latest `end` of the
 stages that are not finished. It is a date somebody wrote, not a forecast.
 
+Set `"openEnd": true` on a stage when some of the work that is left in it has
+no known date, and take it out when all of it has one. The board then has
+`or later` after the dates of the stage, and stripes at the end of its bar.
+On a stage that is finished or has no dates it changes nothing.
+
+`Planned end` has `or later` too while a stage that is not finished has
+`openEnd` or no dates. Do not tell others that day as the day the work is
+done. The board does not work this out from items that are blocked or
+waiting, and the marks above stay as they are.
+
 ## When the work is written down somewhere else
 
 When the work is in another file or program already, make the progress file
@@ -252,6 +263,8 @@ node tools/progress.mjs > docs/codeplan/progress.json && node docs/codeplan/code
 - When the original holds work back by a rule, such as an approval, and does
   not say so at each item, let the script write a `waits` for each of them.
   Without it they are in `Can start`.
+- When the original has a date at each item, let the script set `openEnd` on
+  the stages where an item that is not done has none.
 - When the script fails, `update` does not run, and the progress file is cut
   short. Run the script again before you commit.
 

@@ -67,8 +67,9 @@ goes to a button that is under it.
 When there is a [progress file](progress-file.md), the page has two views,
 and the buttons `Map` and `Board` at the top change between them. Beside the
 buttons, the map view also has the numbers of items that are `doing`,
-`blocked` and `done`, and the planned end. Without a progress file these two
-buttons are not there and the page is the map.
+`blocked` and `done`, and the planned end, with `or later` when some of the
+work has [no date yet](progress-file.md#dates). Without a progress file these
+two buttons are not there and the page is the map.
 
 The board has, from the top:
 
@@ -77,7 +78,8 @@ The board has, from the top:
   first entries are beside the number;
 - a row for each stage: the number and the parts of its task, a cell for
   each item (a bar with numbers when there are too many), how many are done,
-  and with dates a bar in a scale of months;
+  and with dates a bar in a scale of months, with a striped end when the
+  stage can end later;
 - `Now`: the items that are doing, blocked, waiting, or can start. Click one
   to go to its stage;
 - `To decide`: the questions.
