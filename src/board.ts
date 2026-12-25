@@ -356,38 +356,38 @@ export const BOARD = `
 export const BOARD_HELP = `
   const linked = stages.find((s) => s.t.number);
   const loose = stages.find((s) => !s.t.number && !s.ended);
-  const barLine = line("In a long stage, a bar has the numbers instead.");
+  const barLine = line("In a long stage, a bar has the numbers instead.", "일이 많은 단계에는 네모 대신 수가 적힌 막대가 있습니다.");
   const samples = (...strips) => el("span", "track", strips);
   const boardHelp = [
-    topic("Items",
-      line("The board counts items, the smaller pieces of work. The map counts tasks and parts."),
-      line("Each row is a stage, and each small square in it is one item."),
+    topic("Items", "일(item)",
+      line("The board counts items, the smaller pieces of work. The map counts tasks and parts.", "현황판은 더 작은 단위인 일(item)을 셉니다. 지도는 작업(task)과 부분(part)을 셉니다."),
+      line("Each row is a stage, and each small square in it is one item.", "한 줄이 단계(stage) 하나이고, 그 안의 작은 네모 하나가 일 하나입니다."),
       barLine,
-      line("done: finished.", cell("done")),
-      line("doing: being done now.", cell("doing")),
-      line("blocked: cannot go on now.", cell("blocked")),
-      line("to do: not begun.", cell("todo")),
-      linked && line("Number: the task of this stage, as on the map.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
-      loose && line("Dot: a stage that is not linked to an open task.", mark(loose))),
-    timed.length > 0 && topic("Dates",
-      line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
-      now !== null && line("Line: today.", samples(strip("today", "50%"))),
-      line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
-      line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
-      stages.some((s) => s.open) && line("Striped end: some of the work in the stage has no date yet, so it can end later.", samples(strip("bar begun open", 0, "100%"))),
-      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast."),
-      unsure && line("“Or later” means that some of the work that is left has no date yet.")),
-    topic("Now",
-      line("Doing: being done now.", cell("doing")),
-      line("Blocked: somebody wrote that it cannot go on.", cell("blocked")),
-      line("Waiting: not begun, and waits for a reply or an answer.", cell("todo")),
-      line("Can start: not begun, and nothing holds it up.", cell("todo")),
-      line("An item that only has to come after another one is not here. Click its stage to see it."),
-      line("Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.")),
-    asked.length > 0 && topic("To decide",
-      line("Questions that somebody has to answer, the earliest date first. “Holds up” names the items that wait for the answer. Overdue: the date has passed.")),
+      line("done: finished.", "done: 끝났습니다.", cell("done")),
+      line("doing: being done now.", "doing: 지금 하는 중입니다.", cell("doing")),
+      line("blocked: cannot go on now.", "blocked: 지금은 진행할 수 없습니다.", cell("blocked")),
+      line("to do: not begun.", "to do: 아직 시작하지 않았습니다.", cell("todo")),
+      linked && line("Number: the task of this stage, as on the map.", "숫자: 이 단계가 속한 작업의 번호이고 지도의 번호와 같습니다.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
+      loose && line("Dot: a stage that is not linked to an open task.", "점: 끝나지 않은 작업에 연결되어 있지 않은 단계입니다.", mark(loose))),
+    timed.length > 0 && topic("Dates", "날짜",
+      line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", "막대: 단계의 첫날부터 마지막 날까지입니다. 시작했으면 채워져 있고, 시작 전이면 테두리만 있고, 끝났으면 회색입니다.", samples(strip("bar begun", 0, "100%"))),
+      now !== null && line("Line: today.", "세로선: 오늘입니다.", samples(strip("today", "50%"))),
+      line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", "Late: 마지막 날이 지났는데 단계가 끝나지 않았습니다. 점선이 오늘까지 이어집니다.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
+      line("Late start: the first day has passed and nothing has begun.", "Late start: 첫날이 지났는데 아무 일도 시작하지 않았습니다.", tag("Late start")),
+      stages.some((s) => s.open) && line("Striped end: some of the work in the stage has no date yet, so it can end later.", "줄무늬가 있는 끝: 단계에 아직 날짜가 없는 일이 있어, 막대의 끝보다 늦게 끝날 수 있습니다.", samples(strip("bar begun open", 0, "100%"))),
+      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.", "Planned end는 끝나지 않은 단계들의 마지막 날 가운데 가장 늦은 날입니다. 누군가 적어 둔 날짜이고 예측이 아닙니다."),
+      unsure && line("“Or later” means that some of the work that is left has no date yet.", "or later는 남은 일 가운데 아직 날짜가 없는 것이 있다는 뜻입니다.")),
+    topic("Now", "지금(Now)",
+      line("Doing: being done now.", "Doing: 지금 하는 중입니다.", cell("doing")),
+      line("Blocked: somebody wrote that it cannot go on.", "Blocked: 진행할 수 없다고 적어 둔 일입니다.", cell("blocked")),
+      line("Waiting: not begun, and waits for a reply or an answer.", "Waiting: 시작하지 않았고 회신이나 답을 기다립니다.", cell("todo")),
+      line("Can start: not begun, and nothing holds it up.", "Can start: 아직 시작하지 않았고, 막는 것이 없어 바로 시작할 수 있습니다.", cell("todo")),
+      line("An item that only has to come after another one is not here. Click its stage to see it.", "다른 일이 먼저 끝나기만 하면 되는 일은 여기에 없습니다. 그 일이 속한 단계를 누르면 보입니다."),
+      line("Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.", "Blocked는 일 하나의 상태입니다. stuck은 작업 전체의 상태로, 남은 일 가운데 진행할 수 있는 것이 하나도 없다는 뜻입니다. stuck인 작업은 번호의 모서리에 blocked 표시가 있습니다.")),
+    asked.length > 0 && topic("To decide", "정할 것(To decide)",
+      line("Questions that somebody has to answer, the earliest date first. “Holds up” names the items that wait for the answer. Overdue: the date has passed.", "누군가 답해야 하는 질문을 날짜가 이른 것부터 보여 줍니다. Holds up은 그 답을 기다리는 일입니다. Overdue는 날짜가 지났다는 뜻입니다.")),
   ];
-  const [aboutMap, aboutBoard] = [["The map", mapHelp], ["The board", boardHelp]].map(([name, topics]) => el("details", null, apart(el("summary", null, name), topics)));
+  const [aboutMap, aboutBoard] = [["The map", "지도", mapHelp], ["The board", "현황판", boardHelp]].map(([english, korean, topics]) => el("details", null, apart(told(el("summary"), english, korean), topics)));
   bar.append(help);
   app.addEventListener("focusin", ({ target }) => {
     if (helping && view === "board" && innerWidth >= 1366 && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);

@@ -40,6 +40,10 @@
 //     helping is whether it is open; the class on the root hides what it lies
 //     over, so that the focus cannot go there. It is made once, outside of
 //     app, and stays when the page is drawn again. Esc closes it first.
+//   - The help is in English or Korean, the rest of the page in English.
+//     told keeps both texts of an element and speak puts one of them in, so
+//     a change of the language leaves the elements, and what is unfolded or
+//     has the focus, as they are.
 //   - With a progress file the page has a second view: board.ts has its
 //     code, and also puts in the calls of it. Without one nothing of it is
 //     in the page.
@@ -314,47 +318,73 @@ ${also(BOARD)}
     return el("svg", { class: "picture", viewBox: "0 0 69 45" }, box("o outside" + planned, 9, 9, 51, 27, 4), box("i outside", 10, 10, 49, 25, 3),
       planned ? box("dash outside", 10, 10, 49, 25, 3) : kind && around({ x: 9, y: 9, w: 51, h: 27 }, kind));
   };
-  const line = (text, shape) => {
-    const name = shape ? text.split(":")[0] : "";
-    return el("li", shape ? "shaped" : null, shape && [el("span", { class: "shape", "aria-hidden": "true" }, shape), " "], shape ? el("span", null, el("b", null, name + ":"), text.slice(name.length + 1)) : text);
+  const words = [];
+  const told = (e, english, korean) => {
+    words.push([e, english, korean]);
+    return e;
   };
-  const topic = (name, ...lines) => [el("h3", null, name), el("ul", null, apart(lines))];
+  const named = (text) => [el("b", null, text.split(":")[0] + ":"), text.slice(text.indexOf(":") + 1)];
+  const line = (english, korean, shape) => (shape
+    ? el("li", "shaped", el("span", { class: "shape", "aria-hidden": "true" }, shape), " ", told(el("span"), named(english), named(korean)))
+    : told(el("li"), english, korean));
+  const topic = (english, korean, ...lines) => [told(el("h3"), english, korean), el("ul", null, apart(lines))];
   const tasked = tasks.length > 0;
   const numbered = tasks.find((t) => t.number);
   const later = parts.some((p) => p.planned);
   const related = parts.some((p) => p.usedBy.length);
   const mapHelp = [
-    tasked && topic("The numbers over the map",
-      line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
-      line("Items are the smaller pieces of work on the board, so their numbers are not the same.")`)}),
-    topic("A box is a part of the code",
-      line("A part with more lines has a larger box, but only roughly. Compare the line counts."),
+    tasked && topic("The numbers over the map", "지도 위의 숫자",
+      line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.", "첫 묶음은 작업(task)의 수입니다. 작은 네모가 붙은 묶음(now, next, done, outside)은 부분(part)의 수입니다.")${also(`,
+      line("Items are the smaller pieces of work on the board, so their numbers are not the same.", "현황판은 더 작은 단위인 일(item)을 세므로 수가 다릅니다.")`)}),
+    topic("A box is a part of the code", "상자 하나는 코드의 한 부분(part)",
+      line("A part with more lines has a larger box, but only roughly. Compare the line counts.", "줄 수가 많은 부분일수록 상자가 대체로 큽니다. 정확히 비교하려면 줄 수를 보세요."),
       tasked && [
-        line("now: a task on this part is being done. The box has the colour of the task.", sample("now")),
-        line("next: at least one task on this part is still to do, and none is being done.", sample("next")),
-        line("done: all tasks on this part are done.", sample("done")),
-        line("outside: no task is on this part.", sample("outside")),
+        line("now: a task on this part is being done. The box has the colour of the task.", "now: 이 부분에 하는 중인 작업이 있습니다. 상자는 그 작업의 색입니다.", sample("now")),
+        line("next: at least one task on this part is still to do, and none is being done.", "next: 이 부분에 아직 할 작업이 하나 이상 있고, 하는 중인 작업은 없습니다.", sample("next")),
+        line("done: all tasks on this part are done.", "done: 이 부분의 작업이 모두 끝났습니다.", sample("done")),
+        line("outside: no task is on this part.", "outside: 이 부분에는 작업이 없습니다.", sample("outside")),
       ],
-      later && line("planned: the code of this part is not there yet.", picture("planned")),
-      numbered && line("Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.", badge({ ...numbered${also(', stuck: ""')} }, 40, 28, 19))${also(`,
-      tasks.some((t) => t.stuck) && line("stuck: none of the work that is left in this task can go on. Click the task to see why.", cell("blocked"))`)}),
-    topic("When you click a box",
-      line("Thick ring: the part you clicked.", picture("chosen")),
+      later && line("planned: the code of this part is not there yet.", "planned: 이 부분의 코드는 아직 없습니다.", picture("planned")),
+      numbered && line("Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.", "큰 숫자: 작업의 번호이고 목록의 번호와 같습니다. 끝나지 않은 작업이 여럿이면 상자가 작업마다 칸으로 나뉩니다. 색이 같은 작업이 있을 수 있으니 번호로 구분하세요.", badge({ ...numbered${also(', stuck: ""')} }, 40, 28, 19))${also(`,
+      tasks.some((t) => t.stuck) && line("stuck: none of the work that is left in this task can go on. Click the task to see why.", "stuck: 이 작업에 남은 일 가운데 진행할 수 있는 것이 하나도 없습니다. 작업을 누르면 까닭이 보입니다.", cell("blocked"))`)}),
+    topic("When you click a box", "상자를 눌렀을 때",
+      line("Thick ring: the part you clicked.", "굵은 테두리: 누른 부분입니다.", picture("chosen")),
       related && [
-        line("Uses: a solid ring is around each part it uses.", picture("uses")),
-        line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", picture("used-by")),
+        line("Uses: a solid ring is around each part it uses.", "Uses: 누른 부분이 쓰는 부분마다 실선 테두리가 있습니다.", picture("uses")),
+        line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", "Used by: 누른 부분을 쓰는 부분마다 점선 테두리가 있습니다. 서로 쓰는 부분이면 실선입니다.", picture("used-by")),
       ],
-      line("Faded: a box that has lost its colour has nothing to do with what you clicked.", picture()),
-      later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by."),
-      tasked && line("Click a task to see its parts."),
-      scenarios.length > 0 && line("Click a scenario to go through its steps."),
-      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.")),
+      line("Faded: a box that has lost its colour has nothing to do with what you clicked.", "흐린 상자: 색이 빠진 상자는 누른 것과 관계가 없습니다.", picture()),
+      later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by.", "상자 안쪽의 점선은 planned이고, 상자 바깥쪽의 점선 테두리는 Used by입니다."),
+      tasked && line("Click a task to see its parts.", "작업을 누르면 그 작업의 부분이 보입니다."),
+      scenarios.length > 0 && line("Click a scenario to go through its steps.", "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다."),
+      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.")),
   ];
-  const help = el("section", { id: "help", "aria-label": "Help", tabindex: "-1" },
-    el("div", "head", apart(el("h2", null, "Help"), el("button", { type: "button", "data-role": "close-help" }, "Close")))${board ? "" : ", apart(mapHelp)"});
+  const closeHelp = told(el("button", { type: "button", "data-role": "close-help" }), "Close", "닫기");
+  const languageButton = told(el("button", { type: "button", "data-role": "help-language" }), "한국어", "English");
+  const help = el("section", { id: "help", tabindex: "-1" },
+    el("div", "head", apart(told(el("h2"), "Help", "도움말"), languageButton, closeHelp))${board ? "" : ", apart(mapHelp)"});
 ${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
   app.before(help);
-`}  function turnHelp(yes, to = yes ? help : helpButton) {
+`}  let inKorean = typeof navigator !== "undefined" && /^ko(-|$)/i.test(navigator.language);
+  try {
+    const picked = localStorage.getItem("codeplan-help-language");
+    if (picked === "ko" || picked === "en") inKorean = picked === "ko";
+  } catch (e) {}
+  function speak() {
+    for (const [e, english, korean] of words) e.replaceChildren(...[inKorean ? korean : english].flat());
+    help.setAttribute("lang", inKorean ? "ko" : "en");
+    help.setAttribute("aria-label", help.querySelector("h2").textContent);
+    languageButton.setAttribute("lang", inKorean ? "en" : "ko");
+  }
+  speak();
+  languageButton.addEventListener("click", () => {
+    inKorean = !inKorean;
+    speak();
+    try {
+      localStorage.setItem("codeplan-help-language", inKorean ? "ko" : "en");
+    } catch (e) {}
+  });
+  function turnHelp(yes, to = yes ? help : helpButton) {
     helping = yes;
     page.classList.toggle("helped", yes);
     helpButton.setAttribute("aria-expanded", yes);
@@ -363,7 +393,7 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     focusOn(to);
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
-  help.querySelector("button").addEventListener("click", () => turnHelp(false));
+  closeHelp.addEventListener("click", () => turnHelp(false));
 
   function draw() {
     const narrow = innerWidth < 1366;

@@ -1865,7 +1865,7 @@ var BOARD = `
     const place = !s.task ? "Not linked to the map" : s.t.marks.length ? where(s.t) : "No place on the map";
     const more = some(n, "doing", "blocked", "waiting").join(", ");
     const cells = fits(n.all);
-    const dates = s.end ? dated(s.start) + "\\u00a0\u2013 " + dated(s.end) : "";
+    const dates = s.end ? dated(s.start) + "\\u00a0– " + dated(s.end) : "";
     return el("li", { "data-of-stage": s.id, "data-colour": hue(s), class: s.ended ? "ended" : null },
       el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates") + (s.open ? " " + orLater : ""), s.late].filter((x) => x).join(". ") }, apart(
         mark(s, 40, 28, 19),
@@ -1989,38 +1989,38 @@ var BOARD = `
 var BOARD_HELP = `
   const linked = stages.find((s) => s.t.number);
   const loose = stages.find((s) => !s.t.number && !s.ended);
-  const barLine = line("In a long stage, a bar has the numbers instead.");
+  const barLine = line("In a long stage, a bar has the numbers instead.", "일이 많은 단계에는 네모 대신 수가 적힌 막대가 있습니다.");
   const samples = (...strips) => el("span", "track", strips);
   const boardHelp = [
-    topic("Items",
-      line("The board counts items, the smaller pieces of work. The map counts tasks and parts."),
-      line("Each row is a stage, and each small square in it is one item."),
+    topic("Items", "일(item)",
+      line("The board counts items, the smaller pieces of work. The map counts tasks and parts.", "현황판은 더 작은 단위인 일(item)을 셉니다. 지도는 작업(task)과 부분(part)을 셉니다."),
+      line("Each row is a stage, and each small square in it is one item.", "한 줄이 단계(stage) 하나이고, 그 안의 작은 네모 하나가 일 하나입니다."),
       barLine,
-      line("done: finished.", cell("done")),
-      line("doing: being done now.", cell("doing")),
-      line("blocked: cannot go on now.", cell("blocked")),
-      line("to do: not begun.", cell("todo")),
-      linked && line("Number: the task of this stage, as on the map.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
-      loose && line("Dot: a stage that is not linked to an open task.", mark(loose))),
-    timed.length > 0 && topic("Dates",
-      line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", samples(strip("bar begun", 0, "100%"))),
-      now !== null && line("Line: today.", samples(strip("today", "50%"))),
-      line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
-      line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
-      stages.some((s) => s.open) && line("Striped end: some of the work in the stage has no date yet, so it can end later.", samples(strip("bar begun open", 0, "100%"))),
-      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast."),
-      unsure && line("\u201COr later\u201D means that some of the work that is left has no date yet.")),
-    topic("Now",
-      line("Doing: being done now.", cell("doing")),
-      line("Blocked: somebody wrote that it cannot go on.", cell("blocked")),
-      line("Waiting: not begun, and waits for a reply or an answer.", cell("todo")),
-      line("Can start: not begun, and nothing holds it up.", cell("todo")),
-      line("An item that only has to come after another one is not here. Click its stage to see it."),
-      line("Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.")),
-    asked.length > 0 && topic("To decide",
-      line("Questions that somebody has to answer, the earliest date first. \u201CHolds up\u201D names the items that wait for the answer. Overdue: the date has passed.")),
+      line("done: finished.", "done: 끝났습니다.", cell("done")),
+      line("doing: being done now.", "doing: 지금 하는 중입니다.", cell("doing")),
+      line("blocked: cannot go on now.", "blocked: 지금은 진행할 수 없습니다.", cell("blocked")),
+      line("to do: not begun.", "to do: 아직 시작하지 않았습니다.", cell("todo")),
+      linked && line("Number: the task of this stage, as on the map.", "숫자: 이 단계가 속한 작업의 번호이고 지도의 번호와 같습니다.", mark({ t: { ...linked.t, stuck: "" } }, 40, 28, 19)),
+      loose && line("Dot: a stage that is not linked to an open task.", "점: 끝나지 않은 작업에 연결되어 있지 않은 단계입니다.", mark(loose))),
+    timed.length > 0 && topic("Dates", "날짜",
+      line("Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.", "막대: 단계의 첫날부터 마지막 날까지입니다. 시작했으면 채워져 있고, 시작 전이면 테두리만 있고, 끝났으면 회색입니다.", samples(strip("bar begun", 0, "100%"))),
+      now !== null && line("Line: today.", "세로선: 오늘입니다.", samples(strip("today", "50%"))),
+      line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", "Late: 마지막 날이 지났는데 단계가 끝나지 않았습니다. 점선이 오늘까지 이어집니다.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
+      line("Late start: the first day has passed and nothing has begun.", "Late start: 첫날이 지났는데 아무 일도 시작하지 않았습니다.", tag("Late start")),
+      stages.some((s) => s.open) && line("Striped end: some of the work in the stage has no date yet, so it can end later.", "줄무늬가 있는 끝: 단계에 아직 날짜가 없는 일이 있어, 막대의 끝보다 늦게 끝날 수 있습니다.", samples(strip("bar begun open", 0, "100%"))),
+      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.", "Planned end는 끝나지 않은 단계들의 마지막 날 가운데 가장 늦은 날입니다. 누군가 적어 둔 날짜이고 예측이 아닙니다."),
+      unsure && line("“Or later” means that some of the work that is left has no date yet.", "or later는 남은 일 가운데 아직 날짜가 없는 것이 있다는 뜻입니다.")),
+    topic("Now", "지금(Now)",
+      line("Doing: being done now.", "Doing: 지금 하는 중입니다.", cell("doing")),
+      line("Blocked: somebody wrote that it cannot go on.", "Blocked: 진행할 수 없다고 적어 둔 일입니다.", cell("blocked")),
+      line("Waiting: not begun, and waits for a reply or an answer.", "Waiting: 시작하지 않았고 회신이나 답을 기다립니다.", cell("todo")),
+      line("Can start: not begun, and nothing holds it up.", "Can start: 아직 시작하지 않았고, 막는 것이 없어 바로 시작할 수 있습니다.", cell("todo")),
+      line("An item that only has to come after another one is not here. Click its stage to see it.", "다른 일이 먼저 끝나기만 하면 되는 일은 여기에 없습니다. 그 일이 속한 단계를 누르면 보입니다."),
+      line("Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.", "Blocked는 일 하나의 상태입니다. stuck은 작업 전체의 상태로, 남은 일 가운데 진행할 수 있는 것이 하나도 없다는 뜻입니다. stuck인 작업은 번호의 모서리에 blocked 표시가 있습니다.")),
+    asked.length > 0 && topic("To decide", "정할 것(To decide)",
+      line("Questions that somebody has to answer, the earliest date first. “Holds up” names the items that wait for the answer. Overdue: the date has passed.", "누군가 답해야 하는 질문을 날짜가 이른 것부터 보여 줍니다. Holds up은 그 답을 기다리는 일입니다. Overdue는 날짜가 지났다는 뜻입니다.")),
   ];
-  const [aboutMap, aboutBoard] = [["The map", mapHelp], ["The board", boardHelp]].map(([name, topics]) => el("details", null, apart(el("summary", null, name), topics)));
+  const [aboutMap, aboutBoard] = [["The map", "지도", mapHelp], ["The board", "현황판", boardHelp]].map(([english, korean, topics]) => el("details", null, apart(told(el("summary"), english, korean), topics)));
   bar.append(help);
   app.addEventListener("focusin", ({ target }) => {
     if (helping && view === "board" && innerWidth >= 1366 && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
@@ -2485,47 +2485,73 @@ ${also(BOARD)}
     return el("svg", { class: "picture", viewBox: "0 0 69 45" }, box("o outside" + planned, 9, 9, 51, 27, 4), box("i outside", 10, 10, 49, 25, 3),
       planned ? box("dash outside", 10, 10, 49, 25, 3) : kind && around({ x: 9, y: 9, w: 51, h: 27 }, kind));
   };
-  const line = (text, shape) => {
-    const name = shape ? text.split(":")[0] : "";
-    return el("li", shape ? "shaped" : null, shape && [el("span", { class: "shape", "aria-hidden": "true" }, shape), " "], shape ? el("span", null, el("b", null, name + ":"), text.slice(name.length + 1)) : text);
+  const words = [];
+  const told = (e, english, korean) => {
+    words.push([e, english, korean]);
+    return e;
   };
-  const topic = (name, ...lines) => [el("h3", null, name), el("ul", null, apart(lines))];
+  const named = (text) => [el("b", null, text.split(":")[0] + ":"), text.slice(text.indexOf(":") + 1)];
+  const line = (english, korean, shape) => (shape
+    ? el("li", "shaped", el("span", { class: "shape", "aria-hidden": "true" }, shape), " ", told(el("span"), named(english), named(korean)))
+    : told(el("li"), english, korean));
+  const topic = (english, korean, ...lines) => [told(el("h3"), english, korean), el("ul", null, apart(lines))];
   const tasked = tasks.length > 0;
   const numbered = tasks.find((t) => t.number);
   const later = parts.some((p) => p.planned);
   const related = parts.some((p) => p.usedBy.length);
   const mapHelp = [
-    tasked && topic("The numbers over the map",
-      line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.")${also(`,
-      line("Items are the smaller pieces of work on the board, so their numbers are not the same.")`)}),
-    topic("A box is a part of the code",
-      line("A part with more lines has a larger box, but only roughly. Compare the line counts."),
+    tasked && topic("The numbers over the map", "지도 위의 숫자",
+      line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.", "첫 묶음은 작업(task)의 수입니다. 작은 네모가 붙은 묶음(now, next, done, outside)은 부분(part)의 수입니다.")${also(`,
+      line("Items are the smaller pieces of work on the board, so their numbers are not the same.", "현황판은 더 작은 단위인 일(item)을 세므로 수가 다릅니다.")`)}),
+    topic("A box is a part of the code", "상자 하나는 코드의 한 부분(part)",
+      line("A part with more lines has a larger box, but only roughly. Compare the line counts.", "줄 수가 많은 부분일수록 상자가 대체로 큽니다. 정확히 비교하려면 줄 수를 보세요."),
       tasked && [
-        line("now: a task on this part is being done. The box has the colour of the task.", sample("now")),
-        line("next: at least one task on this part is still to do, and none is being done.", sample("next")),
-        line("done: all tasks on this part are done.", sample("done")),
-        line("outside: no task is on this part.", sample("outside")),
+        line("now: a task on this part is being done. The box has the colour of the task.", "now: 이 부분에 하는 중인 작업이 있습니다. 상자는 그 작업의 색입니다.", sample("now")),
+        line("next: at least one task on this part is still to do, and none is being done.", "next: 이 부분에 아직 할 작업이 하나 이상 있고, 하는 중인 작업은 없습니다.", sample("next")),
+        line("done: all tasks on this part are done.", "done: 이 부분의 작업이 모두 끝났습니다.", sample("done")),
+        line("outside: no task is on this part.", "outside: 이 부분에는 작업이 없습니다.", sample("outside")),
       ],
-      later && line("planned: the code of this part is not there yet.", picture("planned")),
-      numbered && line("Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.", badge({ ...numbered${also(', stuck: ""')} }, 40, 28, 19))${also(`,
-      tasks.some((t) => t.stuck) && line("stuck: none of the work that is left in this task can go on. Click the task to see why.", cell("blocked"))`)}),
-    topic("When you click a box",
-      line("Thick ring: the part you clicked.", picture("chosen")),
+      later && line("planned: the code of this part is not there yet.", "planned: 이 부분의 코드는 아직 없습니다.", picture("planned")),
+      numbered && line("Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.", "큰 숫자: 작업의 번호이고 목록의 번호와 같습니다. 끝나지 않은 작업이 여럿이면 상자가 작업마다 칸으로 나뉩니다. 색이 같은 작업이 있을 수 있으니 번호로 구분하세요.", badge({ ...numbered${also(', stuck: ""')} }, 40, 28, 19))${also(`,
+      tasks.some((t) => t.stuck) && line("stuck: none of the work that is left in this task can go on. Click the task to see why.", "stuck: 이 작업에 남은 일 가운데 진행할 수 있는 것이 하나도 없습니다. 작업을 누르면 까닭이 보입니다.", cell("blocked"))`)}),
+    topic("When you click a box", "상자를 눌렀을 때",
+      line("Thick ring: the part you clicked.", "굵은 테두리: 누른 부분입니다.", picture("chosen")),
       related && [
-        line("Uses: a solid ring is around each part it uses.", picture("uses")),
-        line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", picture("used-by")),
+        line("Uses: a solid ring is around each part it uses.", "Uses: 누른 부분이 쓰는 부분마다 실선 테두리가 있습니다.", picture("uses")),
+        line("Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.", "Used by: 누른 부분을 쓰는 부분마다 점선 테두리가 있습니다. 서로 쓰는 부분이면 실선입니다.", picture("used-by")),
       ],
-      line("Faded: a box that has lost its colour has nothing to do with what you clicked.", picture()),
-      later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by."),
-      tasked && line("Click a task to see its parts."),
-      scenarios.length > 0 && line("Click a scenario to go through its steps."),
-      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.")),
+      line("Faded: a box that has lost its colour has nothing to do with what you clicked.", "흐린 상자: 색이 빠진 상자는 누른 것과 관계가 없습니다.", picture()),
+      later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by.", "상자 안쪽의 점선은 planned이고, 상자 바깥쪽의 점선 테두리는 Used by입니다."),
+      tasked && line("Click a task to see its parts.", "작업을 누르면 그 작업의 부분이 보입니다."),
+      scenarios.length > 0 && line("Click a scenario to go through its steps.", "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다."),
+      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.")),
   ];
-  const help = el("section", { id: "help", "aria-label": "Help", tabindex: "-1" },
-    el("div", "head", apart(el("h2", null, "Help"), el("button", { type: "button", "data-role": "close-help" }, "Close")))${board ? "" : ", apart(mapHelp)"});
+  const closeHelp = told(el("button", { type: "button", "data-role": "close-help" }), "Close", "닫기");
+  const languageButton = told(el("button", { type: "button", "data-role": "help-language" }), "한국어", "English");
+  const help = el("section", { id: "help", tabindex: "-1" },
+    el("div", "head", apart(told(el("h2"), "Help", "도움말"), languageButton, closeHelp))${board ? "" : ", apart(mapHelp)"});
 ${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
   app.before(help);
-`}  function turnHelp(yes, to = yes ? help : helpButton) {
+`}  let inKorean = typeof navigator !== "undefined" && /^ko(-|$)/i.test(navigator.language);
+  try {
+    const picked = localStorage.getItem("codeplan-help-language");
+    if (picked === "ko" || picked === "en") inKorean = picked === "ko";
+  } catch (e) {}
+  function speak() {
+    for (const [e, english, korean] of words) e.replaceChildren(...[inKorean ? korean : english].flat());
+    help.setAttribute("lang", inKorean ? "ko" : "en");
+    help.setAttribute("aria-label", help.querySelector("h2").textContent);
+    languageButton.setAttribute("lang", inKorean ? "en" : "ko");
+  }
+  speak();
+  languageButton.addEventListener("click", () => {
+    inKorean = !inKorean;
+    speak();
+    try {
+      localStorage.setItem("codeplan-help-language", inKorean ? "ko" : "en");
+    } catch (e) {}
+  });
+  function turnHelp(yes, to = yes ? help : helpButton) {
     helping = yes;
     page.classList.toggle("helped", yes);
     helpButton.setAttribute("aria-expanded", yes);
@@ -2534,7 +2560,7 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     focusOn(to);
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
-  help.querySelector("button").addEventListener("click", () => turnHelp(false));
+  closeHelp.addEventListener("click", () => turnHelp(false));
 
   function draw() {
     const narrow = innerWidth < 1366;
@@ -3115,8 +3141,9 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 @media (max-width: 1439px) { #help { width: 294px; } }
 @media (max-width: 1365px) { #help { width: 100%; height: auto; max-height: 46vh; border-top: 3px solid var(--cp-ink); } }
 #help:focus-visible { outline-offset: -3px; }
-#help .head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; background: var(--cp-panel); }
-#help h2 { font-size: 20px; line-height: 1.2; }
+#help .head { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; white-space: nowrap; background: var(--cp-panel); }
+#help[lang="ko"] { word-break: keep-all; }
+#help h2 { flex: 1; font-size: 20px; line-height: 1.2; }
 #help h3 { margin: 14px 0 4px; font-size: 14px; }
 #help li { margin: 6px 0; }
 #help .shaped { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -3906,7 +3933,7 @@ var LIST_LIMIT = 30;
 var STAMP_CODES = ["stamp-elsewhere", "stamp-differs", "no-line", "no-file"].map((c) => `evidence-${c}`);
 var COUNT_KEYS = ["entries", "elsewhere", "differs", "noLine", "noFile"];
 var shown2 = (text) => {
-  const points = [...text.replace(/\r\n|\n|\r/g, " ").replace(/[\p{Cc}\p{Cf}]/gu, "\uFFFD")];
+  const points = [...text.replace(/\r\n|\n|\r/g, " ").replace(/[\p{Cc}\p{Cf}]/gu, "�")];
   const more = points.length - 300;
   return plain(points.slice(0, 300).join("")) + (more > 0 ? ` (${more} more characters)` : "");
 };
@@ -4074,7 +4101,7 @@ function taskChanges(head, base) {
     if (b === void 0) {
       rows.push([t.id, t.status ?? "", filesCell(t), "new"]);
     } else if (b.status !== t.status || !sameValue(paths(b.makes), paths(t.makes)) || !sameValue(paths(b.missing), paths(t.missing))) {
-      rows.push([t.id, `${b.status ?? ""} \u2192 ${t.status ?? ""}`, `${counts(b)} \u2192 ${counts(t)}`, "changed"]);
+      rows.push([t.id, `${b.status ?? ""} → ${t.status ?? ""}`, `${counts(b)} → ${counts(t)}`, "changed"]);
     }
   }
   for (const b of base.tasks) if (!after.has(b.id)) rows.push([b.id, b.status ?? "", filesCell(b), "removed"]);
@@ -4096,7 +4123,7 @@ function compare(head, base) {
       parts.push({ id: p2.id, files: `${p2.files}`, lines: `${p2.lines}`, change: "new", by: null });
     } else if (b.planned && !p2.planned || b.files !== p2.files || b.lines !== p2.lines) {
       const change = b.planned && p2.files >= 1 ? "planned, has code" : "changed";
-      parts.push({ id: p2.id, files: `${b.files} \u2192 ${p2.files}`, lines: `${b.lines} \u2192 ${p2.lines}`, change, by: p2.lines - b.lines });
+      parts.push({ id: p2.id, files: `${b.files} → ${p2.files}`, lines: `${b.lines} → ${p2.lines}`, change, by: p2.lines - b.lines });
     }
   }
   for (const b of base.parts) {
@@ -4265,7 +4292,7 @@ function readRecords(dir) {
     const name = file.slice(0, -end.length);
     if (end === ".json") candidates.add(name);
     if (!Buffer.from(file, "utf8").equals(bytes) || file.search(CONTROL) >= 0) {
-      skipped.push({ file: file.replace(CONTROL, "\uFFFD"), reason: "unsupported name" });
+      skipped.push({ file: file.replace(CONTROL, "�"), reason: "unsupported name" });
       continue;
     }
     if (end === ".failed") {
@@ -4296,7 +4323,7 @@ function readRecords(dir) {
       continue;
     }
     const first = text.split("\n", 1)[0].replace(/\r$/, "");
-    records.push({ name, snapshot: null, line: [...first].slice(0, 200).join("").replace(CONTROL, "\uFFFD") });
+    records.push({ name, snapshot: null, line: [...first].slice(0, 200).join("").replace(CONTROL, "�") });
   }
   records.sort((a, b) => byCodeUnit2(a.name, b.name));
   skipped.sort((a, b) => byCodeUnit2(a.file, b.file));
@@ -4530,7 +4557,7 @@ function historyHtml(records, skipped) {
   const row = (id) => `<tr data-part="${esc(id)}"><th>${esc(id)}</th>` + columns.map((c) => `${cell(c, id)}${c.same.length === 0 ? "" : "<td></td>"}`).join("") + `</tr>
 `;
   const sized = columns.some((c) => [...c.cells.values()].some((v) => v.size !== null));
-  const sizes = ["0\u20139", "10\u201399", "100 or more"].map((span, i) => `<span data-size="${i + 1}">${span}</span>`).join(", ");
+  const sizes = ["0–9", "10–99", "100 or more"].map((span, i) => `<span data-size="${i + 1}">${span}</span>`).join(", ");
   return `${HISTORY_MARK}
 <html lang="en">
 <head>

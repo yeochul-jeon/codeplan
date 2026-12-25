@@ -446,6 +446,8 @@ export function openViewer(
   width: typeof fakeWidth = fakeWidth,
   // The day on which the page is opened; today when it is left out.
   day?: string,
+  // navigator.language; without it there is no navigator.
+  language?: string | null,
 ): Viewer {
   const page = readFileSync(pageFile, "utf8");
   const { block, raw } = readBlock(page);
@@ -497,6 +499,7 @@ export function openViewer(
   doc.scrolled = () => scroll.y;
   const context = {
     document: doc, window, location, history, localStorage,
+    ...(language !== undefined && { navigator: { language: language ?? undefined } }),
     getComputedStyle: (el: El) => ({ visibility: visibility(el) }),
     innerWidth: size.width, innerHeight: size.height,
     get scrollY() {

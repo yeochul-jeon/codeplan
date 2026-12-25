@@ -24,6 +24,7 @@ const result = await build({
   platform: "node",
   format: "esm",
   target: "node22",
+  charset: "utf8",
   plugins: [forEsbuild],
   logLevel: "warning",
   write: false,

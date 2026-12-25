@@ -309,8 +309,9 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 @media (max-width: 1439px) { #help { width: 294px; } }
 @media (max-width: 1365px) { #help { width: 100%; height: auto; max-height: 46vh; border-top: 3px solid var(--cp-ink); } }
 #help:focus-visible { outline-offset: -3px; }
-#help .head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; background: var(--cp-panel); }
-#help h2 { font-size: 20px; line-height: 1.2; }
+#help .head { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; white-space: nowrap; background: var(--cp-panel); }
+#help[lang="ko"] { word-break: keep-all; }
+#help h2 { flex: 1; font-size: 20px; line-height: 1.2; }
 #help h3 { margin: 14px 0 4px; font-size: 14px; }
 #help li { margin: 6px 0; }
 #help .shaped { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: start; }

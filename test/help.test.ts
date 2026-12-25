@@ -46,7 +46,18 @@ const opened = (made: Made, hash = "", size = WIDE) => {
 const plain = (text: string) => text.replace(/\s+/g, " ").trim();
 // The headings and lines that are there, under the name of their half.
 const said = (from: El) => from.querySelectorAll("h3, li").filter((e) => e.shown).map((e) => plain((e.name === "li" && e.matches(".shaped") ? e.children[1]! : e).textContent));
-const halves = (v: Viewer) => Object.fromEntries(help(v).querySelectorAll("details").map((d) => [d.children[0]!.textContent, said(d)]));
+const halvesNow = (v: Viewer) => help(v).querySelectorAll("details").map((d) => [d.children[0]!.textContent, said(d)] as [string, string[]]);
+const language = (v: Viewer) => help(v).querySelector('[data-role="help-language"]')!;
+const korean = (text: string) => KOREAN[text] ?? `no Korean for: ${text}`;
+// Every page that is read in English here is read in Korean too: the same
+// lines in the same order.
+const halves = (v: Viewer) => {
+  const english = halvesNow(v);
+  language(v).click();
+  expect(halvesNow(v)).toEqual(english.map(([name, lines]) => [korean(name), lines.map(korean)]));
+  language(v).click();
+  return Object.fromEntries(english);
+};
 
 // Each line, with what it needs. The words are those of the specification.
 type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "bar" | "linked" | "loose" | "dates" | "today" | "striped" | "end" | "later" | "asked";
@@ -102,6 +113,61 @@ const BOARD: [Need, string][] = [
   ["asked", "To decide"],
   ["asked", "Questions that somebody has to answer, the earliest date first. “Holds up” names the items that wait for the answer. Overdue: the date has passed."],
 ];
+// The Korean of each text of the help, letter for letter.
+const KOREAN: Record<string, string> = {
+  "Help": "도움말",
+  "Close": "닫기",
+  "The map": "지도",
+  "The board": "현황판",
+  "The numbers over the map": "지도 위의 숫자",
+  "The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.": "첫 묶음은 작업(task)의 수입니다. 작은 네모가 붙은 묶음(now, next, done, outside)은 부분(part)의 수입니다.",
+  "Items are the smaller pieces of work on the board, so their numbers are not the same.": "현황판은 더 작은 단위인 일(item)을 세므로 수가 다릅니다.",
+  "A box is a part of the code": "상자 하나는 코드의 한 부분(part)",
+  "A part with more lines has a larger box, but only roughly. Compare the line counts.": "줄 수가 많은 부분일수록 상자가 대체로 큽니다. 정확히 비교하려면 줄 수를 보세요.",
+  "now: a task on this part is being done. The box has the colour of the task.": "now: 이 부분에 하는 중인 작업이 있습니다. 상자는 그 작업의 색입니다.",
+  "next: at least one task on this part is still to do, and none is being done.": "next: 이 부분에 아직 할 작업이 하나 이상 있고, 하는 중인 작업은 없습니다.",
+  "done: all tasks on this part are done.": "done: 이 부분의 작업이 모두 끝났습니다.",
+  "outside: no task is on this part.": "outside: 이 부분에는 작업이 없습니다.",
+  "planned: the code of this part is not there yet.": "planned: 이 부분의 코드는 아직 없습니다.",
+  "Large number: the task, with the same number as in the list. A box with several open tasks has a tile for each. Two tasks can have the same colour, so go by the number.": "큰 숫자: 작업의 번호이고 목록의 번호와 같습니다. 끝나지 않은 작업이 여럿이면 상자가 작업마다 칸으로 나뉩니다. 색이 같은 작업이 있을 수 있으니 번호로 구분하세요.",
+  "stuck: none of the work that is left in this task can go on. Click the task to see why.": "stuck: 이 작업에 남은 일 가운데 진행할 수 있는 것이 하나도 없습니다. 작업을 누르면 까닭이 보입니다.",
+  "When you click a box": "상자를 눌렀을 때",
+  "Thick ring: the part you clicked.": "굵은 테두리: 누른 부분입니다.",
+  "Uses: a solid ring is around each part it uses.": "Uses: 누른 부분이 쓰는 부분마다 실선 테두리가 있습니다.",
+  "Used by: a dashed ring is around each part that uses it. When both are true, the ring is solid.": "Used by: 누른 부분을 쓰는 부분마다 점선 테두리가 있습니다. 서로 쓰는 부분이면 실선입니다.",
+  "Faded: a box that has lost its colour has nothing to do with what you clicked.": "흐린 상자: 색이 빠진 상자는 누른 것과 관계가 없습니다.",
+  "A dashed line inside a box means planned. A dashed ring outside a box means used by.": "상자 안쪽의 점선은 planned이고, 상자 바깥쪽의 점선 테두리는 Used by입니다.",
+  "Click a task to see its parts.": "작업을 누르면 그 작업의 부분이 보입니다.",
+  "Click a scenario to go through its steps.": "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다.",
+  "Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.": "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.",
+  "Items": "일(item)",
+  "The board counts items, the smaller pieces of work. The map counts tasks and parts.": "현황판은 더 작은 단위인 일(item)을 셉니다. 지도는 작업(task)과 부분(part)을 셉니다.",
+  "Each row is a stage, and each small square in it is one item.": "한 줄이 단계(stage) 하나이고, 그 안의 작은 네모 하나가 일 하나입니다.",
+  "In a long stage, a bar has the numbers instead.": "일이 많은 단계에는 네모 대신 수가 적힌 막대가 있습니다.",
+  "done: finished.": "done: 끝났습니다.",
+  "doing: being done now.": "doing: 지금 하는 중입니다.",
+  "blocked: cannot go on now.": "blocked: 지금은 진행할 수 없습니다.",
+  "to do: not begun.": "to do: 아직 시작하지 않았습니다.",
+  "Number: the task of this stage, as on the map.": "숫자: 이 단계가 속한 작업의 번호이고 지도의 번호와 같습니다.",
+  "Dot: a stage that is not linked to an open task.": "점: 끝나지 않은 작업에 연결되어 있지 않은 단계입니다.",
+  "Dates": "날짜",
+  "Bar: from the first day of the stage to the last. It is filled when the stage has begun, an outline when it has not, and grey when it is done.": "막대: 단계의 첫날부터 마지막 날까지입니다. 시작했으면 채워져 있고, 시작 전이면 테두리만 있고, 끝났으면 회색입니다.",
+  "Line: today.": "세로선: 오늘입니다.",
+  "Late: the last day has passed and the stage is not done. The dashed line goes on to today.": "Late: 마지막 날이 지났는데 단계가 끝나지 않았습니다. 점선이 오늘까지 이어집니다.",
+  "Late start: the first day has passed and nothing has begun.": "Late start: 첫날이 지났는데 아무 일도 시작하지 않았습니다.",
+  "Striped end: some of the work in the stage has no date yet, so it can end later.": "줄무늬가 있는 끝: 단계에 아직 날짜가 없는 일이 있어, 막대의 끝보다 늦게 끝날 수 있습니다.",
+  "Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.": "Planned end는 끝나지 않은 단계들의 마지막 날 가운데 가장 늦은 날입니다. 누군가 적어 둔 날짜이고 예측이 아닙니다.",
+  "“Or later” means that some of the work that is left has no date yet.": "or later는 남은 일 가운데 아직 날짜가 없는 것이 있다는 뜻입니다.",
+  "Now": "지금(Now)",
+  "Doing: being done now.": "Doing: 지금 하는 중입니다.",
+  "Blocked: somebody wrote that it cannot go on.": "Blocked: 진행할 수 없다고 적어 둔 일입니다.",
+  "Waiting: not begun, and waits for a reply or an answer.": "Waiting: 시작하지 않았고 회신이나 답을 기다립니다.",
+  "Can start: not begun, and nothing holds it up.": "Can start: 아직 시작하지 않았고, 막는 것이 없어 바로 시작할 수 있습니다.",
+  "An item that only has to come after another one is not here. Click its stage to see it.": "다른 일이 먼저 끝나기만 하면 되는 일은 여기에 없습니다. 그 일이 속한 단계를 누르면 보입니다.",
+  "Blocked is about one item. Stuck is about a whole task: none of the work that is left in it can go on. A stuck task has the blocked mark at the corner of its number.": "Blocked는 일 하나의 상태입니다. stuck은 작업 전체의 상태로, 남은 일 가운데 진행할 수 있는 것이 하나도 없다는 뜻입니다. stuck인 작업은 번호의 모서리에 blocked 표시가 있습니다.",
+  "To decide": "정할 것(To decide)",
+  "Questions that somebody has to answer, the earliest date first. “Holds up” names the items that wait for the answer. Overdue: the date has passed.": "누군가 답해야 하는 질문을 날짜가 이른 것부터 보여 줍니다. Holds up은 그 답을 기다리는 일입니다. Overdue는 날짜가 지났다는 뜻입니다.",
+};
 const lines = (table: [Need, string][], ...has: Need[]) => table.filter(([need]) => need === "always" || has.includes(need)).map(([, text]) => text);
 
 describe("the lines", () => {
@@ -179,6 +245,115 @@ describe("the lines", () => {
   test("the number in the help has no mark of a stuck task", () => {
     const v = opened({ parts: ALONE, tasks: [task("one", "todo")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "blocked") }]) });
     expect([v.all("aside .badge .stop").length > 0, help(v).querySelectorAll(".stop")]).toEqual([true, []]);
+  });
+});
+
+describe("the language", () => {
+  const KEY = "codeplan-help-language";
+  const at = (made: Made, storage: Map<string, string> | "throws" = new Map(), lang?: string | null, hash = "", size = WIDE) => {
+    const v = openViewer(pageOfData(made), hash, storage, size, fakeWidth, "2026-11-16", lang);
+    button(v).click();
+    return v;
+  };
+  const kept = (v: Viewer) => [...(v.storage as Map<string, string>)];
+  // The language on the screen, asked in each of the places that show it.
+  const spoken = (v: Viewer) => {
+    const ko = help(v).getAttribute("lang") === "ko";
+    expect([help(v).querySelector("h2")!.textContent, close(v).textContent, help(v).getAttribute("aria-label"), help(v).getAttribute("lang")]).toEqual(ko ? ["도움말", "닫기", "도움말", "ko"] : ["Help", "Close", "Help", "en"]);
+    expect([language(v).textContent, language(v).getAttribute("lang"), language(v).hasAttribute("aria-pressed")]).toEqual(ko ? ["English", "en", false] : ["한국어", "ko", false]);
+    const all = said(help(v));
+    const known = Object.entries(KOREAN).map((pair) => pair[ko ? 1 : 0]);
+    expect(all.filter((text) => !known.includes(text))).toEqual([]);
+    expect(button(v).getAttribute("aria-label")).toBe("Help");
+    return ko ? "ko" : "en";
+  };
+
+  test("every line has its Korean, and no Korean is left over", () => {
+    expect(Object.keys(KOREAN).sort()).toEqual([...new Set(["Help", "Close", "The map", "The board", ...[...MAP, ...BOARD].map(([, text]) => text)])].sort());
+    // The name before the colon is bold in both.
+    const v = at(FULL, new Map([[KEY, "ko"]]));
+    const bold = help(v).querySelectorAll(".shaped").map((e) => [e.querySelector("b")!.textContent, plain(e.children[1]!.textContent)]);
+    expect(bold.length).toBeGreaterThan(20);
+    for (const [name, text] of bold) expect(name).toBe(text!.slice(0, text!.indexOf(":") + 1));
+  });
+
+  test.each<[string | undefined, string | null | undefined, string]>([
+    [undefined, "ko", "ko"], [undefined, "ko-KR", "ko"], [undefined, "KO-kr", "ko"],
+    [undefined, "en-US", "en"], [undefined, "kok", "en"], [undefined, "kok-IN", "en"], [undefined, "", "en"], [undefined, null, "en"], [undefined, undefined, "en"],
+    ["ko", "en-US", "ko"], ["ko", undefined, "ko"], ["en", "ko-KR", "en"],
+    ["fr", "ko-KR", "ko"], ["KO", "en-US", "en"], ["", "ko", "ko"],
+  ])("at first: %j kept, a browser in %j: %s", (value, lang, want) => {
+    const storage = new Map(value === undefined ? [] : [[KEY, value]]);
+    const v = at(FULL, storage, lang);
+    expect(spoken(v)).toBe(want);
+    // Only the button writes.
+    expect(kept(v)).toEqual(value === undefined ? [] : [[KEY, value]]);
+  });
+
+  test("the button changes it and keeps what was picked, also for the next page, and not in the address", () => {
+    const v = at(FULL, new Map(), "ko-KR", "#part=a");
+    for (const want of ["en", "ko", "en"]) {
+      language(v).click();
+      expect([spoken(v), kept(v), v.location.hash, v.history.length]).toEqual([want, [[KEY, want]], "#part=a", 1]);
+    }
+    expect(spoken(at(FULL, v.storage as Map<string, string>, "ko-KR"))).toBe("en");
+  });
+
+  test("without a storage it changes on this page", () => {
+    for (const [lang, first, second] of [["ko", "ko", "en"], ["en", "en", "ko"]] as const) {
+      const v = at(FULL, "throws", lang);
+      expect(spoken(v)).toBe(first);
+      language(v).click();
+      expect(spoken(v)).toBe(second);
+    }
+  });
+
+  test("everything else stays: the help open, what is unfolded, chosen and seen, the boxes and the focus", () => {
+    for (const size of [WIDE, NARROW]) for (const hash of ["#part=a", "#task=one&view=board"]) {
+      const v = at(FULL, new Map(), "en", hash, size);
+      const [first, second] = help(v).querySelectorAll("details") as [El, El];
+      first.removeAttribute("open");
+      second.setAttribute("open", "");
+      const look = () => [help(v).shown, first.hasAttribute("open"), second.hasAttribute("open"), help(v).querySelectorAll("details"), v.state().pressed, v.location.hash, v.one(".board").shown, v.places()];
+      const [before, outside] = [look(), v.app.textContent];
+      language(v).focus();
+      language(v).click();
+      expect([look(), v.app.textContent, v.doc.activeElement]).toEqual([before, outside, language(v)]);
+      expect(spoken(v)).toBe("ko");
+    }
+  });
+
+  test("it stays when the page is drawn again, the view changes and the help is opened again", () => {
+    const v = at(FULL);
+    language(v).click();
+    v.resize(700, 900);
+    v.wait(150);
+    expect(spoken(v)).toBe("ko");
+    go(v, "board");
+    expect([spoken(v), halvesNow(v).map(([name]) => name)]).toEqual(["ko", ["현황판", "지도"]]);
+    close(v).click();
+    button(v).click();
+    expect(spoken(v)).toBe("ko");
+  });
+
+  test("without a progress file the lines of the map alone, and no Korean of the board in the page", () => {
+    for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
+      expect(said(help(at(made, new Map(), "ko")))).toEqual(lines(MAP, ...has).map(korean));
+      const page = readFileSync(pageOfData(made), "utf8");
+      const mapOnly = MAP.filter(([need]) => need !== "file" && need !== "stuck").map(([, text]) => text);
+      for (const [english, text] of Object.entries(KOREAN)) expect(page.includes(`"${text}"`), text).toBe(["Help", "Close", ...mapOnly].includes(english));
+    }
+  });
+
+  test("Korean words are not broken, and the title and the two buttons are in one line", () => {
+    const v = at(FULL, new Map(), "ko");
+    const page = readFileSync(pageOfData(FULL), "utf8");
+    expect(won(rulesOf(page), help(v), "word-break")).toBe("keep-all");
+    language(v).click();
+    expect(won(rulesOf(page), help(v), "word-break")).toBeUndefined();
+    const head = help(v).querySelector(".head")!;
+    expect(head.children).toEqual([help(v).querySelector("h2"), language(v), close(v)]);
+    expect(won(rulesOf(page), head, "white-space")).toBe("nowrap");
   });
 });
 

@@ -24,9 +24,9 @@ const sha = (text: string | Buffer) => createHash("sha256").update(text).digest(
 // Each page of this version. A change of the map, of its help or of its
 // styles changes them; a change of the board does not.
 const PAGES: Record<string, string> = {
-  bare: "5b3f721d5738a132d0ba02f1aadcd73aa837a9759fa38ea56de7831da10d043e",
-  quiet: "8fa4ef4020d513d8769288025b83f30ad8012df534a67b8cc76aa03af3bc16d9",
-  noisy: "2214ba909b7924908de6b5addaaa3aaa411adcc5cf1d212d966714821b284574",
+  bare: "080fac45fccc130dd4f8e2d80c6d230f3445da2370e1915ddeffadc852efe205",
+  quiet: "9321ace7d7834557aaa43228080d67c74f9856418da892143ae4e9ab27f38e6a",
+  noisy: "389acd5ff76093a8f80acd91a459ce3bbb642dd985fe3494dab26ae514b26922",
 };
 
 describe("what stays as in e2e37b1 without a progress file", () => {
@@ -48,6 +48,6 @@ describe("what stays as in e2e37b1 without a progress file", () => {
   }
 });
 
-test("the bundle is no larger than 281,000 bytes", () => {
-  expect(statSync(bundle).size).toBeLessThanOrEqual(281_000);
+test("the bundle is no larger than 286,000 bytes", () => {
+  expect(statSync(bundle).size).toBeLessThanOrEqual(286_000);
 });
