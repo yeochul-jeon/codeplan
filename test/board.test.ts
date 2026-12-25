@@ -73,7 +73,7 @@ describe("the row of buttons", () => {
   });
 
   test.each<[string, object, string]>([
-    ["everything", PROGRESS, "2 items doing 1 item blocked 2 of 7 items done Planned end Nov 20"],
+    ["everything", PROGRESS, "2 items doing 1 item blocked 2 of 7 items done Planned end Nov 20 or later"],
     ["one of each", progressOf([stage("s", ["doing", "blocked", "blocked", "done"])]), "1 item doing 2 items blocked 1 of 4 items done"],
     ["one item", progressOf([stage("s", ["done"], { start: "2026-11-02", end: "2026-11-20" })]), "1 of 1 item done"],
     ["no stages", progressOf([]), "0 of 0 items done"],

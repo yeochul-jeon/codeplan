@@ -1713,6 +1713,7 @@ var BOARD = `
     const n = (stage.n = tally(stage.items));
     stage.ended = n.all > 0 && n.done === n.all;
     stage.begun = !stage.ended && n.done + n.doing > 0;
+    stage.open = s.openEnd && s.end && !stage.ended;
     stage.late = stage.ended || !s.end ? "" : s.end < today ? "Late" : !stage.begun && s.start < today ? "Late start" : "";
     return stage;
   });
@@ -1740,11 +1741,13 @@ var BOARD = `
   const total = tally(items);
   const dated = (day) => "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[day.slice(5, 7) - 1] + "\\u00a0" + +day.slice(8) + (day.slice(0, 4) === today.slice(0, 4) ? "" : ",\\u00a0" + day.slice(0, 4));
   const last = stages.filter((s) => s.end && !s.ended).map((s) => s.end).sort().pop();
+  const orLater = "or\\u00a0later";
+  const unsure = last && stages.some((s) => s.open || (!s.end && !s.ended));
   const cell = (status, more, ...kids) => el("i", { class: "cell " + status, ...more }, kids);
   const figure = (k) => [k !== "waiting" && cell(k), counted(total[k], "item"), " " + k];
   const rest = () => [
     el("span", null, counted(total.done, "")[0], " of ", counted(total.all, "item"), " done"),
-    last && el("span", null, "Planned end ", el("b", null, dated(last)))];
+    last && el("span", null, "Planned end ", el("b", null, dated(last)), unsure && " " + orLater)];
   const bar = el("div", { id: "bar" }, apart(
     el("div", { class: "views", role: "group", "aria-label": "View" }, ["Map", "Board"].map((name) => el("button", { type: "button", "data-view": name.toLowerCase() }, name))),
     helpButton,
@@ -1840,7 +1843,7 @@ var BOARD = `
   const span = (name, a, b) => strip(name, share(a - from), share(b - a));
   const nowLine = () => now !== null && strip("today", share(now - from));
   const track = (s) => el("span", "track", !s.end ? [nowLine(), el("span", "none", "No dates")]
-    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : ""), days(s.start), days(s.end) + 1), nowLine()]);
+    : [s.late === "Late" && span("over", days(s.end) + 1, now), span("bar" + (s.ended ? " ended" : s.begun ? " begun" : "") + (s.open ? " open" : ""), days(s.start), days(s.end) + 1), nowLine()]);
   // The months from the last to the first, without those too near the next.
   function months(room) {
     const names = [];
@@ -1864,7 +1867,7 @@ var BOARD = `
     const cells = fits(n.all);
     const dates = s.end ? dated(s.start) + "\\u00a0\u2013 " + dated(s.end) : "";
     return el("li", { "data-of-stage": s.id, "data-colour": hue(s), class: s.ended ? "ended" : null },
-      el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates"), s.late].filter((x) => x).join(". ") }, apart(
+      el("button", { type: "button", class: "stage", [s.task ? "data-task" : "data-stage"]: s.task || s.id, "aria-label": [s.name, place, n.all ? of(n.done, n) + " done" : "No items yet", more, timed.length > 0 && (dates || "No dates") + (s.open ? " " + orLater : ""), s.late].filter((x) => x).join(". ") }, apart(
         mark(s, 40, 28, 19),
         el("span", "name", apart(el("b", null, s.name), el("small", null, place))),
         !n.all ? el("span", "none", "No items yet")
@@ -1872,7 +1875,7 @@ var BOARD = `
             ? s.items.filter((x) => x.status === k).map((x) => cell(k, { title: x.name + " (" + WORDS[k] + ")" }))
             : cell(k, { style: "flex-grow:" + n[k], title: number(n[k]) + " " + WORDS[k] }, number(n[k]))))),
         el("span", "count", n.all > 0 && apart(el("b", null, of(n.done, n)), el("small", null, more.replace(/(\\d) /g, "$1\\u00a0")))),
-        timed.length > 0 && [el("span", "dates", apart(dates, tag(s.late))), track(s)])));
+        timed.length > 0 && [el("span", "dates", apart(dates, s.open ? el("span", null, apart(orLater, tag(s.late))) : tag(s.late))), track(s)])));
   }
   function detail(s, first) {
     const map = first && s.t.marks.length > 0 && app.querySelector("main .map > svg").cloneNode(true);
@@ -2004,7 +2007,9 @@ var BOARD_HELP = `
       now !== null && line("Line: today.", samples(strip("today", "50%"))),
       line("Late: the last day has passed and the stage is not done. The dashed line goes on to today.", samples(strip("over", "50%", "50%"), strip("bar begun", 0, "50%"))),
       line("Late start: the first day has passed and nothing has begun.", tag("Late start")),
-      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast.")),
+      stages.some((s) => s.open) && line("Striped end: some of the work in the stage has no date yet, so it can end later.", samples(strip("bar begun open", 0, "100%"))),
+      last && line("Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast."),
+      unsure && line("\u201COr later\u201D means that some of the work that is left has no date yet.")),
     topic("Now",
       line("Doing: being done now.", cell("doing")),
       line("Blocked: somebody wrote that it cannot go on.", cell("blocked")),
@@ -2118,13 +2123,14 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .dated .legend { grid-area: 2 / 1 / 3 / 3; }
 .narrow .months { grid-area: 1 / 3 / 3 / -1; }
 .dates { overflow-wrap: normal; }
-.dates .tag { display: table; }
+.dates > :is(.tag, :has(.tag)) { display: table; }
 .track { position: relative; align-self: stretch; display: flex; align-items: center; min-height: 20px; }
 .track .none { position: relative; padding-right: 8px; background: var(--cp-panel); }
 .track i, .months b { position: absolute; }
 .bar, .over { top: calc(50% - 6px); min-width: 3px; height: 12px; border-radius: 2px; background: var(--pale); box-shadow: inset 0 0 0 1.5px var(--own); }
 .bar.begun { background: var(--own); }
 .bar.ended { background: var(--cp-done); box-shadow: inset 0 0 0 1.5px var(--cp-line); }
+.bar.open { background-image: repeating-linear-gradient(90deg, var(--own) 0 2px, var(--cp-panel) 2px 4px); background-position: 100%; background-size: 10px; background-repeat: no-repeat; }
 .over { top: calc(50% - 1.5px); height: 0; border-top: 3px dashed var(--cp-ink); box-shadow: none; }
 .today { top: -6px; bottom: -6px; border-left: 2px solid var(--cp-ink); }
 .months { align-self: end; height: 20px; font-size: 12px; color: var(--cp-dim); }
@@ -4632,7 +4638,7 @@ function coloursOf(marks) {
 // src/progress.ts
 var KNOWN2 = {
   progress: ["format", "source", "stages", "questions", "note"],
-  stage: ["id", "name", "task", "start", "end", "items", "note"],
+  stage: ["id", "name", "task", "start", "end", "openEnd", "items", "note"],
   item: ["id", "name", "status", "after", "waits", "note"],
   question: ["id", "text", "who", "by", "blocks", "note"]
 };
@@ -4710,6 +4716,7 @@ function diagnoseProgress(raw, taskIds) {
       date(stage, key, at, who);
     }
     if (isDate(stage.start) && isDate(stage.end) && stage.end < stage.start) bad(`${at}.end`, `${who}\`end\` is before \`start\``);
+    if ("openEnd" in stage && typeof stage.openEnd !== "boolean") bad(`${at}.openEnd`, `${who}\`openEnd\` must be true or false`);
     list2(stage, "items", `${at}.items`, who, "item", (item, at2, who2) => {
       string(item, "name", `${at2}.name`, who2, true);
       if (!("status" in item)) missing(`${at2}.status`, who2, "status");

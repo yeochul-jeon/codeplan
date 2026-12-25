@@ -182,6 +182,55 @@ describe("the dates", () => {
   });
 });
 
+describe("an end that is open", () => {
+  const D = { start: "2026-11-02", end: "2026-11-20" };
+  const OPEN = { ...D, openEnd: true };
+  const END = "Planned end Nov 20";
+  const s = (id: string, status: string | null, more: object = {}) => stage(id, status ? [item(`${id}-i`, status)] : [], more);
+  test.each<[string, Any[], string | null, string[]]>([
+    ["dates everywhere", [s("a", "doing", D), s("b", "todo", D)], END, []],
+    ["openEnd false", [s("a", "doing", { ...D, openEnd: false })], END, []],
+    ["openEnd alone", [s("a", "doing", OPEN), s("b", "todo", D)], `${END} or later`, ["a"]],
+    ["openEnd of a stage that does not have the latest end", [s("a", "todo", { start: "2026-11-17", end: "2026-11-18", openEnd: true }), s("b", "doing", D)], `${END} or later`, ["a"]],
+    ["a stage without dates alone", [s("a", "doing", D), s("b", "todo")], `${END} or later`, []],
+    ["both", [s("a", "doing", OPEN), s("b", "blocked")], `${END} or later`, ["a"]],
+    ["a stage without dates and items", [s("a", "doing", D), s("b", null)], `${END} or later`, []],
+    ["openEnd of a stage without items", [s("a", null, OPEN)], `${END} or later`, ["a"]],
+    ["openEnd of a stage that is done", [s("a", "done", OPEN), s("b", "doing", D)], END, []],
+    ["a stage without dates that is done", [s("a", "done"), s("b", "doing", D)], END, []],
+    ["openEnd of a stage without dates", [s("a", "todo", { openEnd: true }), s("b", "doing", D)], `${END} or later`, []],
+    ["no dates at all", [s("a", "todo", { openEnd: true }), s("b", "doing")], null, []],
+    ["the only dates are of a stage that is done", [s("a", "done", OPEN), s("b", "todo")], null, []],
+    ["all done", [s("a", "done", OPEN), s("b", "done", D)], null, []],
+    ["blocked and waiting say nothing of the end", [stage("a", [item("x", "blocked"), item("y", "todo", { waits: "Rain" })], D)], END, []],
+  ])("%s", (_, stages, end, striped) => {
+    const v = open({ stages });
+    for (const text of [figures(v), clean(v.doc.body.querySelector("#bar .glance")!.textContent)]) expect(/Planned end.*|or later/.exec(text)?.[0] ?? null).toBe(end);
+    const has = (test: (r: El, id: string) => boolean) => v.all("[data-of-stage]").filter((r) => test(r, r.getAttribute("data-of-stage")!)).map((r) => r.getAttribute("data-of-stage"));
+    expect(has((r) => r.querySelectorAll(".bar.open").length > 0)).toEqual(striped);
+    expect(has((r) => /or later/.test(clean(r.querySelector(".dates")?.textContent ?? "")))).toEqual(striped);
+    expect(has((_r, id) => clean(label(v, id)!).includes("or later"))).toEqual(striped);
+  });
+
+  test("the marks stay as they are and follow it, and the bar has the same place and width", () => {
+    const stages = (more: object) => [
+      stage("s", [item("a", "doing")], { ...D, ...more }),
+      stage("late", [item("b", "doing")], { start: "2026-11-02", end: "2026-11-10", ...more }),
+      stage("start", [item("c")], { start: "2026-11-12", end: "2027-01-05", ...more }),
+    ];
+    const [v, w] = [open({ stages: stages({ openEnd: true }) }), open({ stages: stages({}) })];
+    expect(v.all(".dates").map((e) => clean(e.textContent))).toEqual(["Nov 2 – Nov 20 or later", "Nov 2 – Nov 10 or later Late", "Nov 12 – Jan 5, 2027 or later Late start"]);
+    expect(["s", "late", "start"].map((id) => clean(label(v, id)!).split("doing. ").pop()!.split("0 of 1 done. ").pop())).toEqual(["Nov 2 – Nov 20 or later", "Nov 2 – Nov 10 or later. Late", "Nov 12 – Jan 5, 2027 or later. Late start"]);
+    expect(tagsOf(v)).toEqual(tagsOf(w));
+    const places = (x: Viewer) => x.all(".stage .track i").map((e) => e.getAttribute("style"));
+    expect(places(v)).toEqual(places(w));
+    // The two words stay together, outside the bold day.
+    expect(v.one(".figures .rest").textContent).toContain("2027 or\u00a0later");
+    expect(v.all(".figures .rest b").map((e) => clean(e.textContent))).toContain("Jan 5, 2027");
+    expect(v.one(".dates").textContent).toContain("20 or\u00a0later");
+  });
+});
+
 describe("now", () => {
   const TASKS: MadeTask[] = [{ id: "rota", name: "Rota", status: "doing", parts: ["a"] }, { id: "pump", name: "Pump", status: "todo", parts: [] }];
   const FILE = {

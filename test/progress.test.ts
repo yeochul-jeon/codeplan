@@ -160,7 +160,7 @@ describe("the findings", () => {
     ["no stages", progressOf([])],
     ["every key", {
       format: 1, source: "", note: "n",
-      stages: [{ id: "t", name: "", task: "t", start: "2028-02-29", end: "2028-02-29", note: "n", items: [
+      stages: [{ id: "t", name: "", task: "t", start: "2028-02-29", end: "2028-02-29", openEnd: true, note: "n", items: [
         { id: "beds", name: "", status: "todo", after: [], waits: "", note: "n" }, { id: "x-1", name: "X", status: "blocked", after: ["beds", "beds", "y"], waits: "Rain" }] },
         { id: "s2", name: "S", items: [{ id: "y", name: "Y", status: "done" }] }],
       questions: [{ id: "q", text: "", who: "", by: "2026-11-12", blocks: ["y", "y"], note: "n" }],
@@ -194,6 +194,7 @@ describe("the findings", () => {
     ["only an end", withStage({ end: "2026-11-02" }), "progress.stages[0].start", `${S}\`start\` and \`end\` go together`],
     ["dates the wrong way round", withStage({ start: "2026-11-03", end: "2026-11-02" }), "progress.stages[0].end", `${S}\`end\` is before \`start\``],
     ["no items key", progressOf([without(stage("s", []), "items")]), "progress.stages[0].items", `${S}\`items\` is required`],
+    ...[null, "true", 1].map((openEnd): [string, unknown, string, string] => [`openEnd ${JSON.stringify(openEnd)}`, withStage({ openEnd }), "progress.stages[0].openEnd", `${S}\`openEnd\` must be true or false`]),
     ["items", progressOf([stage("s", {})]), "progress.stages[0].items", `${S}\`items\` must be an array`],
     ["an item", progressOf([stage("s", ["a"])]), "progress.stages[0].items[0]", `${S}an item must be an object`],
     ["item id", withItem({ id: 3 }), "progress.stages[0].items[0].id", "item id must be lowercase letters, digits and inner hyphens"],

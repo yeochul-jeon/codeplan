@@ -5,7 +5,7 @@ import { arrayOf, diagnostic, fieldChecks, isObj, validId, type Diagnostic, type
 
 export const KNOWN = {
   progress: ["format", "source", "stages", "questions", "note"],
-  stage: ["id", "name", "task", "start", "end", "items", "note"],
+  stage: ["id", "name", "task", "start", "end", "openEnd", "items", "note"],
   item: ["id", "name", "status", "after", "waits", "note"],
   question: ["id", "text", "who", "by", "blocks", "note"],
 };
@@ -96,6 +96,7 @@ export function diagnoseProgress(raw: unknown, taskIds: Set<string> | null): Dia
       date(stage, key, at, who);
     }
     if (isDate(stage.start) && isDate(stage.end) && stage.end < stage.start) bad(`${at}.end`, `${who}\`end\` is before \`start\``);
+    if ("openEnd" in stage && typeof stage.openEnd !== "boolean") bad(`${at}.openEnd`, `${who}\`openEnd\` must be true or false`);
     list(stage, "items", `${at}.items`, who, "item", (item, at, who) => {
       string(item, "name", `${at}.name`, who, true);
       if (!("status" in item)) missing(`${at}.status`, who, "status");

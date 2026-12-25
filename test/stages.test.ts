@@ -68,15 +68,17 @@ describe("the counts worked out apart from the code", () => {
     for (const s of copy.stages) for (const x of s.items) x.status = LETTERS[set.statuses![i++]!]!;
     return copy;
   };
+  // The sets with a stage that is not finished and has no dates, beside an end.
+  const OPEN = ["full", "stress", "variants/doing-0", "variants/doing-1", "variants/doing-many", "variants/blocked-many", "variants/all-todo", "waiting"];
   test("are there for twelve sets", () => expect(Object.keys(DATA.sets)).toHaveLength(12));
 
-  test.each(Object.entries(DATA.sets))("%s", (_name, set) => {
+  test.each(Object.entries(DATA.sets))("%s", (name, set) => {
     const progress = progressIn(set);
     const { cards, waiting, stages } = set.want;
     const v = open("#view=board", TALL, { parts: DATA.parts.map((p) => part(p.id, { name: p.name })), tasks: set.tasks, progress });
     const some = (n: number, word: string) => (n > 0 ? [`${n} item${n === 1 ? "" : "s"} ${word}`] : []);
     const end = cards.plannedEnd && `Planned end ${["Nov", "Dec"][Number(cards.plannedEnd.slice(5, 7)) - 11]} ${Number(cards.plannedEnd.slice(8))}`;
-    expect(figures(v)).toBe([...some(cards.doing, "doing"), ...some(cards.blocked, "blocked"), ...some(waiting, "waiting"), `${cards.done} of ${cards.total} items done`, ...(end ? [end] : [])].join(" "));
+    expect(figures(v)).toBe([...some(cards.doing, "doing"), ...some(cards.blocked, "blocked"), ...some(waiting, "waiting"), `${cards.done} of ${cards.total} items done`, ...(end ? [end + (OPEN.includes(name) ? " or later" : "")] : [])].join(" "));
 
     // Every stage once, in the order of the file, with its counts.
     expect(ids(rows(v))).toEqual(progress.stages.map((s) => s.id));

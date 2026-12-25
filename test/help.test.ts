@@ -23,7 +23,7 @@ const FULL: Made = {
   progress: {
     format: 1,
     stages: [
-      { id: "s1", name: "Stage 1", task: "one", items: items("s", "doing", "done", "todo"), ...DATES },
+      { id: "s1", name: "Stage 1", task: "one", items: items("s", "doing", "done", "todo"), ...DATES, openEnd: true },
       { id: "s2", name: "Stage 2", task: "two", items: items("t", "blocked") },
       { id: "s3", name: "Stage 3", items: items("u", ...Array<string>(400).fill("todo")) },
     ],
@@ -49,7 +49,7 @@ const said = (from: El) => from.querySelectorAll("h3, li").filter((e) => e.shown
 const halves = (v: Viewer) => Object.fromEntries(help(v).querySelectorAll("details").map((d) => [d.children[0]!.textContent, said(d)]));
 
 // Each line, with what it needs. The words are those of the specification.
-type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "bar" | "linked" | "loose" | "dates" | "today" | "end" | "asked";
+type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "bar" | "linked" | "loose" | "dates" | "today" | "striped" | "end" | "later" | "asked";
 const MAP: [Need, string][] = [
   ["tasks", "The numbers over the map"],
   ["tasks", "The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts."],
@@ -89,7 +89,9 @@ const BOARD: [Need, string][] = [
   ["today", "Line: today."],
   ["dates", "Late: the last day has passed and the stage is not done. The dashed line goes on to today."],
   ["dates", "Late start: the first day has passed and nothing has begun."],
+  ["striped", "Striped end: some of the work in the stage has no date yet, so it can end later."],
   ["end", "Planned end is the latest last day of the stages that are not done. Somebody wrote that date. It is not a forecast."],
+  ["later", "“Or later” means that some of the work that is left has no date yet."],
   ["always", "Now"],
   ["always", "Doing: being done now."],
   ["always", "Blocked: somebody wrote that it cannot go on."],
@@ -120,6 +122,9 @@ describe("the lines", () => {
     ["related, nothing planned", { parts: PARTS.map(({ planned: _, ...p }) => p), progress: progress([], { questions: [{ id: "q", text: "?" }] }) }, ["related"], ["asked"]],
     ["an external is no relation of parts", { parts: [{ ...ALONE[0]!, uses: ["db"] }], externals: [{ id: "db", name: "DB" }], progress: progress([]) }, [], []],
     ["a stuck task and an end", { parts: ALONE, tasks: [task("one", "todo")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "blocked"), ...DATES }]) }, [...TASKS, "stuck"], ["linked", "dates", "today", "end"]],
+    ["a stage without dates beside one with", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "todo"), ...DATES }, { id: "r", name: "R", items: [] }]) }, [], ["loose", "dates", "today", "end", "later"]],
+    ["an open end", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "todo"), ...DATES, openEnd: true }]) }, [], ["loose", "dates", "today", "striped", "end", "later"]],
+    ["an open end of a stage that ended", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "done"), ...DATES, openEnd: true }]) }, [], ["dates"]],
   ])("%s", (_, made, map, board) => {
     expect(halves(opened(made))).toEqual({ "The map": lines(MAP, ...map), "The board": lines(BOARD, ...board) });
   });
@@ -163,8 +168,8 @@ describe("the lines", () => {
     for (const [name, k] of [["done", "done"], ["doing", "doing"], ["blocked", "blocked"], ["to do", "todo"]] as const) expect(print(own[name]!)).toEqual(print(v.one(`.legend .cell.${k}`)));
     for (const [name, k] of [["Doing", "doing"], ["Blocked", "blocked"], ["Can start", "todo"]] as const) expect(print(own[name]!)).toEqual(print(v.one(`[data-group="${k}"] h3 .cell`)));
     const kinds = (e: El) => e.querySelectorAll("i").map((x) => x.className);
-    expect([kinds(own["Bar"]!), kinds(own["Line"]!), kinds(own["Late"]!)]).toEqual([["bar begun"], ["today"], ["over", "bar begun"]]);
-    expect(kinds(row.querySelector(".track")!)).toEqual(["bar begun", "today"]);
+    expect([kinds(own["Bar"]!), kinds(own["Line"]!), kinds(own["Late"]!), kinds(own["Striped end"]!)]).toEqual([["bar begun"], ["today"], ["over", "bar begun"], ["bar begun open"]]);
+    expect(kinds(row.querySelector(".track")!)).toEqual(["bar begun open", "today"]);
     expect([own["Late start"]!.className, own["Late start"]!.textContent]).toEqual(["tag", "Late start"]);
     const ring = (name: string) => shapes[name]!.querySelectorAll(".ring").map((e) => e.getAttribute("data-ring"));
     expect([ring("Thick ring"), ring("Uses"), ring("Used by"), ring("Faded")]).toEqual([["chosen"], ["uses"], ["used-by"], []]);
