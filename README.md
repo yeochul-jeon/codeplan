@@ -170,8 +170,8 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
   `.astro` files. For aliases it uses only the `paths` and `baseUrl` of
   `tsconfig.json` or `jsconfig.json`.
 - A scenario is stepped through by hand; there is no automatic playback.
-- The theme and the language of the help are kept per browser, not in the
-  page.
+- The theme, the language of the help and whether the list is hidden are kept
+  per browser, not in the page.
 - A file whose name contains a backslash cannot be written as a `start`.
 - `draft` reads `roots` from the config file only as plain paths, not as
   globs.

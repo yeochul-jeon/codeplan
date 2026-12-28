@@ -112,6 +112,25 @@ the word. The pane of the task says which items hold it up, and the panes of
 tasks and parts list their stages. What stuck, `Blocked` and `Waiting` mean is
 in [Progress file](progress-file.md#what-the-board-says).
 
+## Hiding the list
+
+On the map of a wide window the button `Hide list`, after the theme button,
+hides the list. The map then has the whole width of the window, and the page
+places the boxes again for that width. `Show list` shows the list again, and
+the boxes go back to where they were. In a plan without tasks `Hide list` is
+at the right end of the line with the counts. A narrow window and the board
+do not have the button.
+
+While the list is hidden, a line over the map has the buttons and, when a
+task is `doing`, the name of the plan and its goal or first sentence. The
+info pane lies over the map at the bottom right, and the map can be scrolled
+until no box is under it. The help lies over the map at the right, and closes
+when the keyboard goes to a button that is all under it.
+
+The rows of the tasks, the scenarios, `About` and the links of the plan are
+in the list alone, so show the list to use them. A scenario that is open can
+still be stepped through.
+
 ## Where the boxes are
 
 The page places the boxes when it opens and again when the window changes
@@ -233,8 +252,9 @@ A theme button beside the plan's name switches between `auto`, `light` and
 browser's local storage under `codeplan-theme`, so it is per browser, not
 in the page file. If the storage cannot be used, the page opens in `auto`
 and the button still works for that visit. The language of the help is kept
-in the same way, under `codeplan-help-language`. Nothing else is kept: what
-is chosen is in the address alone.
+in the same way, under `codeplan-help-language`, and that the list is hidden
+under `codeplan-list`. Nothing else is kept: what is chosen is in the address
+alone.
 
 Every colour on the page is one of these tokens:
 

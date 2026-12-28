@@ -171,7 +171,8 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
   파일의 import는 읽지 않습니다. 별칭은 `tsconfig.json`이나
   `jsconfig.json`의 `paths`와 `baseUrl`만 씁니다.
 - scenario는 손으로 한 step씩 넘깁니다. 자동 재생은 없습니다.
-- 테마와 도움말의 언어는 page가 아니라 브라우저마다 저장됩니다.
+- 테마, 도움말의 언어, 목록을 접었는지는 page가 아니라 브라우저마다
+  저장됩니다.
 - 이름에 역슬래시가 든 파일은 `start`로 쓸 수 없습니다.
 - `draft`는 설정 파일의 `roots`를 glob이 아니라 일반 경로로만 읽습니다.
 - page는 밖에서 아무것도 불러오지 않고 절대 경로나 시간이 들어 있지
