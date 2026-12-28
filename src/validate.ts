@@ -63,7 +63,7 @@ const ID_FORM = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 export const REFERENCE = /\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\}/g;
 
 export const KNOWN = {
-  plan: ["format", "name", "about", "parts", "externals", "scenarios", "tasks", "note"],
+  plan: ["format", "name", "about", "goal", "parts", "externals", "scenarios", "tasks", "note"],
   part: ["id", "name", "zone", "about", "start", "paths", "planned", "uses", "note"],
   use: ["to", "why", "evidence", "note"],
   external: ["id", "name", "about", "note"],
@@ -372,6 +372,7 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
   if (raw.format !== 1) emit("bad-shape", "format", "`format` must be 1");
   string(raw, "name", "name", "", true);
   text(raw, "about", "about", "", true, true);
+  text(raw, "goal", "goal", "", false, true);
   if (!("parts" in raw)) missing("parts", "", "parts");
   else if (!Array.isArray(raw.parts)) emit("bad-shape", "parts", "`parts` must be an array");
   else raw.parts.forEach((part, i) => checkPart(part, `parts[${i}]`));

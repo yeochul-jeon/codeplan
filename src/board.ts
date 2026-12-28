@@ -35,6 +35,9 @@
 //     which are 3px away. blame goes back to the items with a reason.
 //   - A time is a number of days, and at its place in the scale in per cent.
 //     The scale has every bar, and today while a stage with dates is open.
+//   - The goal of the plan is one element for both widths: beside the name in
+//     a wide window, alone over the figures in a narrow one. With the name it
+//     is one child of app, as the name alone is without a goal.
 //   - The width of a cell comes from the room for the cells, which the style
 //     sheet leaves free: the longest row that can be in one line is.
 
@@ -281,7 +284,7 @@ export const BOARD = `
     const cells = Math.min(room, Math.max(bars.length ? 169 : 120, ...bars, most * (cellWidth + 3)));
     fresh = true;
     flag(barLine, "hidden", !bars.length);
-    return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
+    return [goal ? el("div", "aim", apart(el("h1", { title }, title), el("p", { title: goal }, goal))) : el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
         groups.map(([k, , list]) => (k === "doing" || k === "blocked") && el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true))))))),
         el("div", "rest", apart(total.waiting > 0 && jump("waiting", figure("waiting")), rest())),
@@ -448,10 +451,13 @@ export const BOARD_STYLE = `
 .mark { position: relative; height: 20px; }
 .mark::after { content: ""; position: absolute; left: 16px; top: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--cp-line); }
 .mark.ended::after { border-radius: 0; background: none; transform: rotate(42deg) scale(1.5); }
-.boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .board), .narrow > h1 { display: none; }
+.boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .aim, .board), .narrow > h1, .narrow .aim h1 { display: none; }
 .wide.boarded { grid-template-rows: 40px minmax(0, 1fr); }
-.wide > h1 { padding: 0 18px; font-size: 15px; line-height: 40px; }
-:is(.wide > h1, .brief b, .narrow .ask p b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wide > :is(h1, .aim) { padding: 0 18px; font-size: 15px; line-height: 40px; }
+.wide > .aim { display: flex; gap: 16px; }
+.aim h1 { flex: none; max-width: 60%; font-size: inherit; line-height: inherit; }
+.narrow > .aim { padding: 8px 18px 2px; font-size: 15px; overflow-wrap: anywhere; }
+.wide > h1, .wide .aim > *, .brief b, .narrow .ask p b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board { padding: 4px 8px 16px; background: var(--cp-page); overflow-wrap: anywhere; --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
 .wide > .board { grid-column: 1 / -1; overflow: auto; }
 ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${c}); --pale: var(--cp-pale-${c}); }`).join("\n")}

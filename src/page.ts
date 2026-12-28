@@ -137,6 +137,7 @@ aside { padding: 14px 16px 16px; background: var(--cp-panel); }
 h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .narrow h1, aside h1 { flex: 1; }
 .goal { flex: 1; min-width: 0; font-size: 15px; }
+.goal.set { overflow-wrap: anywhere; }
 .wide main .goal { min-width: 260px; }
 .narrow .goal, aside .goal { order: 3; flex-basis: 100%; }
 .plain .goal { font-size: 18px; font-weight: 600; }

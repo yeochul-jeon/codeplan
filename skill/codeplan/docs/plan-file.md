@@ -61,6 +61,7 @@ counts files and lines for each part from its `paths`.
 | `format` | yes | The number `1`. |
 | `name` | yes | The repository's name. May be empty. |
 | `about` | yes | What this repository is. May be empty. |
+| `goal` | no | What this plan is to achieve. Empty is the same as leaving it out. |
 | `parts` | yes | The parts, as an array. May be empty. |
 | `externals` | no | Things the code uses that are not in this repository (databases, outside APIs, other repositories). Missing means `[]`. |
 | `scenarios` | no | Paths one request takes through parts and externals. Missing means `[]`. |

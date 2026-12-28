@@ -30,6 +30,7 @@ export interface MadeTask {
 export interface Made {
   name?: string;
   about?: string;
+  goal?: string;
   parts: MadePart[];
   tasks?: MadeTask[];
   externals?: { id: string; name: string }[];
@@ -48,6 +49,7 @@ export function pageOfData(made: Made): string {
     format: 1,
     name: made.name ?? "made up",
     about: made.about ?? "",
+    ...(made.goal !== undefined && { goal: made.goal }),
     parts: made.parts.map(({ lines: _, files: __, uses, ...p }) => ({ about: "", ...p, paths: [`src/${p.id}/**`], uses: (uses ?? []).map((to) => ({ to })) })),
     externals: made.externals ?? [],
     scenarios: made.scenarios ?? [],

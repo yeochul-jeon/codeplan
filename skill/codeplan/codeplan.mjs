@@ -1920,7 +1920,7 @@ var BOARD = `
     const cells = Math.min(room, Math.max(bars.length ? 169 : 120, ...bars, most * (cellWidth + 3)));
     fresh = true;
     flag(barLine, "hidden", !bars.length);
-    return [el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
+    return [goal ? el("div", "aim", apart(el("h1", { title }, title), el("p", { title: goal }, goal))) : el("h1", { title }, title), el("div", { class: "board" + (some ? " dated" : ""), style: "--cell:" + cellWidth + "px;--cells:" + cells + "px" }, apart(
       el("div", "figures", apart(
         groups.map(([k, , list]) => (k === "doing" || k === "blocked") && el("div", "lead", apart(jump(k, figure(k)), el("ul", null, apart(list.slice(0, 3).map((x) => entry(x, true))))))),
         el("div", "rest", apart(total.waiting > 0 && jump("waiting", figure("waiting")), rest())),
@@ -2080,10 +2080,13 @@ var BOARD_STYLE = `
 .mark { position: relative; height: 20px; }
 .mark::after { content: ""; position: absolute; left: 16px; top: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--cp-line); }
 .mark.ended::after { border-radius: 0; background: none; transform: rotate(42deg) scale(1.5); }
-.boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .board), .narrow > h1 { display: none; }
+.boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .aim, .board), .narrow > h1, .narrow .aim h1 { display: none; }
 .wide.boarded { grid-template-rows: 40px minmax(0, 1fr); }
-.wide > h1 { padding: 0 18px; font-size: 15px; line-height: 40px; }
-:is(.wide > h1, .brief b, .narrow .ask p b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wide > :is(h1, .aim) { padding: 0 18px; font-size: 15px; line-height: 40px; }
+.wide > .aim { display: flex; gap: 16px; }
+.aim h1 { flex: none; max-width: 60%; font-size: inherit; line-height: inherit; }
+.narrow > .aim { padding: 8px 18px 2px; font-size: 15px; overflow-wrap: anywhere; }
+.wide > h1, .wide .aim > *, .brief b, .narrow .ask p b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board { padding: 4px 8px 16px; background: var(--cp-page); overflow-wrap: anywhere; --own: var(--cp-task-none); --pale: var(--cp-pale-none); }
 .wide > .board { grid-column: 1 / -1; overflow: auto; }
 ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${c}); --pale: var(--cp-pale-${c}); }`).join("\n")}
@@ -2297,6 +2300,7 @@ ${themeButton}
   }
   const title = plan.name || "codeplan";
   document.title = title;
+  const goal = fill(plan.goal).trim();
 
   const NOTHING = { kind: "", id: "", step: 1 };
   let chosen = NOTHING;
@@ -2576,8 +2580,8 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     drawn = [innerWidth, innerHeight];
 
     const about = fill(plan.about).trim();
-    const goal = sentences(about)[0] || "";
-    const first = el("p", { class: "goal", title: goal }, goal);
+    const lead = goal || sentences(about)[0] || "";
+    const first = el("p", { class: goal ? "goal set" : "goal", title: lead }, lead);
     const top = el("div", "top", apart(el("h1", { title }, title), first, tools));
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
@@ -2621,7 +2625,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
       }
     }
     const heading = (text) => el("h3", null, text);
-    const more = about !== goal && el("p", "about-plan", about);
+    const more = (goal ? about : about !== lead) && el("p", "about-plan", about);
     aside.append(...apart(
       beside && top, el("div", { class: "pane", "aria-live": "polite" }),
       !plain && [
@@ -2969,6 +2973,7 @@ aside { padding: 14px 16px 16px; background: var(--cp-panel); }
 h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .narrow h1, aside h1 { flex: 1; }
 .goal { flex: 1; min-width: 0; font-size: 15px; }
+.goal.set { overflow-wrap: anywhere; }
 .wide main .goal { min-width: 260px; }
 .narrow .goal, aside .goal { order: 3; flex-basis: 100%; }
 .plain .goal { font-size: 18px; font-weight: 600; }
@@ -3307,7 +3312,7 @@ function diagnostic(code, at, message) {
 var ID_FORM = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 var REFERENCE = /\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\}/g;
 var KNOWN = {
-  plan: ["format", "name", "about", "parts", "externals", "scenarios", "tasks", "note"],
+  plan: ["format", "name", "about", "goal", "parts", "externals", "scenarios", "tasks", "note"],
   part: ["id", "name", "zone", "about", "start", "paths", "planned", "uses", "note"],
   use: ["to", "why", "evidence", "note"],
   external: ["id", "name", "about", "note"],
@@ -3510,6 +3515,7 @@ function diagnosePlan(prepared, facts) {
   if (raw.format !== 1) emit("bad-shape", "format", "`format` must be 1");
   string(raw, "name", "name", "", true);
   text(raw, "about", "about", "", true, true);
+  text(raw, "goal", "goal", "", false, true);
   if (!("parts" in raw)) missing("parts", "", "parts");
   else if (!Array.isArray(raw.parts)) emit("bad-shape", "parts", "`parts` must be an array");
   else raw.parts.forEach((part, i) => checkPart(part, `parts[${i}]`));

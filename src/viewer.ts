@@ -35,6 +35,9 @@
 //   - apart puts a space between elements, and rows between lines where the
 //     text has one: a copy of the page and what a screen reader says need it,
 //     and the layout does not show it.
+//   - goal is what the plan is to achieve, "" without one. It stands where the
+//     first sentence of about is without it. Only a goal breaks inside a word
+//     there: that sentence is left as it was, so that no box moves.
 //   - The help says only what can be on this page: the data tells which lines
 //     it has. Its shapes come from the functions that draw them elsewhere.
 //     helping is whether it is open; the class on the root hides what it lies
@@ -133,6 +136,7 @@ ${themeButton}
   }
   const title = plan.name || "codeplan";
   document.title = title;
+  const goal = fill(plan.goal).trim();
 
   const NOTHING = { kind: "", id: "", step: 1 };
   let chosen = NOTHING;
@@ -409,8 +413,8 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     drawn = [innerWidth, innerHeight];
 
     const about = fill(plan.about).trim();
-    const goal = sentences(about)[0] || "";
-    const first = el("p", { class: "goal", title: goal }, goal);
+    const lead = goal || sentences(about)[0] || "";
+    const first = el("p", { class: goal ? "goal set" : "goal", title: lead }, lead);
     const top = el("div", "top", apart(el("h1", { title }, title), first, tools));
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
@@ -454,7 +458,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
       }
     }
     const heading = (text) => el("h3", null, text);
-    const more = about !== goal && el("p", "about-plan", about);
+    const more = (goal ? about : about !== lead) && el("p", "about-plan", about);
     aside.append(...apart(
       beside && top, el("div", { class: "pane", "aria-live": "polite" }),
       !plain && [
