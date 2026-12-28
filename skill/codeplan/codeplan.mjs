@@ -1783,12 +1783,12 @@ var BOARD = `
     aside.style.marginTop = narrow ? "" : high;
     page.style.scrollPaddingTop = narrow ? high : "";
   }
-  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
   function dress() {
     quiet = seen === view;
     seen = view;
     for (const e of [app, bar]) e.classList.toggle("boarded", view === "board");
     for (const b of bar.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
+    foldNow(bare());
     keepFree();
     if (view === "board" && fresh) lift();
   }
@@ -1810,6 +1810,7 @@ var BOARD = `
     if (news) toStep();
     due = "";
     if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
+    clear();
   }
   function settled() {
     const still = quiet;
@@ -2025,9 +2026,6 @@ var BOARD_HELP = `
   ];
   const [aboutMap, aboutBoard] = [["The map", "지도", mapHelp], ["The board", "현황판", boardHelp]].map(([english, korean, topics]) => el("details", null, apart(told(el("summary"), english, korean), topics)));
   bar.append(help);
-  app.addEventListener("focusin", ({ target }) => {
-    if (helping && view === "board" && innerWidth >= 1366 && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
-  });
   function sortHelp() {
     const had = document.activeElement;
     const [first, second] = view === "board" ? [aboutBoard, aboutMap] : [aboutMap, aboutBoard];
@@ -2044,6 +2042,8 @@ var BOARD_STYLE = `
 #bar.right.boarded { background: var(--cp-page); }
 @media (max-width: 1439px) { #bar.right { width: 294px; } }
 .wide aside { padding-top: 0; }
+.folded aside > :is(.top, #tools) { padding-right: 384px; }
+@media (max-width: 1439px) { .folded aside > :is(.top, #tools) { padding-right: 310px; } }
 .wide .pane:first-child { border-top: 1px solid var(--cp-line); }
 .wide .pane:first-child .info { padding-top: 14px; }
 .wide.plain .pane { margin-bottom: 16px; }
@@ -2083,7 +2083,7 @@ var BOARD_STYLE = `
 .mark { position: relative; height: 20px; }
 .mark::after { content: ""; position: absolute; left: 16px; top: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--cp-line); }
 .mark.ended::after { border-radius: 0; background: none; transform: rotate(42deg) scale(1.5); }
-.boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .aim, .board), .narrow > h1, .narrow .aim h1 { display: none; }
+:is(.boarded, .folded) .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .aim, .board), .narrow > h1, .narrow .aim h1 { display: none; }
 .wide.boarded { grid-template-rows: 40px minmax(0, 1fr); }
 .wide > :is(h1, .aim) { padding: 0 18px; font-size: 15px; line-height: 40px; }
 .wide > .aim { display: flex; gap: 16px; }
@@ -2483,6 +2483,30 @@ ${also(`    const row = e.closest("[data-of-stage]");
   };
   const helpButton = el("button", { type: "button", class: "help-button", "data-role": "help", title: "Help", "aria-label": "Help", "aria-expanded": "false", "aria-controls": "help" }, "?");
   let helping = false;
+  const foldButton = el("button", { type: "button", "data-role": "fold" });
+  tools.append(" ", foldButton);
+  let folded = false;
+  try {
+    folded = localStorage.getItem("codeplan-list") === "hidden";
+  } catch (e) {}
+  const bare = () => folded && innerWidth >= 1366${also(' && view === "map"')};
+  const foldNow = (yes) => {
+    page.classList.toggle("folded", yes);
+    foldButton.textContent = folded ? "Show list" : "Hide list";
+    foldButton.setAttribute("aria-expanded", !folded);
+  };
+  foldButton.addEventListener("click", () => {
+    folded = !folded;
+    try {
+      if (folded) localStorage.setItem("codeplan-list", "hidden");
+      else localStorage.removeItem("codeplan-list");
+    } catch (e) {}
+    focusOn(foldButton);
+    kept(draw);
+    clear();
+  });
+  const shown = (e) => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
+  const seek = (key) => (bare() ? [...app.querySelectorAll(key), foldButton].find(shown) : app.querySelector(key));
   function focusOn(e) {
     if (e) e.focus({ preventScroll: true });
   }
@@ -2493,7 +2517,7 @@ ${also(`    const row = e.closest("[data-of-stage]");
 ${also('    const row = key && keys(had, "");\n')}    change();
     if (!key || document.activeElement === had) return;
     const now = app.querySelectorAll(key);
-    const next = now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
+    const next = bare() || had === foldButton ? [now[nth], ...now, foldButton, themeButton].find(shown) : now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
     if (helping && document.activeElement === document.body) focusOn(help);
   }
@@ -2518,6 +2542,7 @@ ${also(BOARD)}
   const numbered = tasks.find((t) => t.number);
   const later = parts.some((p) => p.planned);
   const related = parts.some((p) => p.usedBy.length);
+  const foldLine = line("Hide list gives the map the whole width. The details of what you click are then at the bottom right.", "Hide list를 누르면 목록이 접히고 지도가 넓어집니다. 그때 누른 것의 설명은 오른쪽 아래에 나옵니다.");
   const mapHelp = [
     tasked && topic("The numbers over the map", "지도 위의 숫자",
       line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.", "첫 묶음은 작업(task)의 수입니다. 작은 네모가 붙은 묶음(now, next, done, outside)은 부분(part)의 수입니다.")${also(`,
@@ -2544,7 +2569,7 @@ ${also(BOARD)}
       tasked && line("Click a task to see its parts.", "작업을 누르면 그 작업의 부분이 보입니다."),
       scenarios.length > 0 && line("Click a scenario to go through its steps.", "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다."),
       [plan, ...parts, ...tasks].some((x) => x.links && x.links.length) && line("Click a link to open it in a new tab.", "링크를 누르면 새 탭에서 열립니다."),
-      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.")),
+      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다."), foldLine),
   ];
   const closeHelp = told(el("button", { type: "button", "data-role": "close-help" }), "Close", "닫기");
   const languageButton = told(el("button", { type: "button", "data-role": "help-language" }), "한국어", "English");
@@ -2578,8 +2603,14 @@ ${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
 ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     keepFree();
     focusOn(to);
+    if (yes || !bare()) return;
+    showStep();
+    clear();
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
+  app.addEventListener("focusin", ({ target }) => {
+    if (helping && (${board ? 'bare() ? target.closest("main") : view === "board" && innerWidth >= 1366' : 'bare() && target.closest("main")'}) && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
+  });
   closeHelp.addEventListener("click", () => turnHelp(false));
 
   function draw() {
@@ -2594,14 +2625,16 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     const scrolled = [...app.children].map((e) => e.scrollTop);
     const down = scrollY;
     drawn = [innerWidth, innerHeight];
+    foldNow(!narrow && folded);
+    flag(foldLine, "hidden", narrow);
 
+    const beside = doing.length > 0 && !narrow;
     const about = fill(plan.about).trim();
     const lead = goal || sentences(about)[0] || "";
     const first = el("p", { class: goal ? "goal set" : "goal", title: lead }, lead);
-    const top = el("div", "top", apart(el("h1", { title }, title), first, tools));
+    const top = el("div", "top", apart(el("h1", { title }, title), first, (beside || narrow || !folded) && tools));
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
-    const beside = doing.length > 0 && !narrow;
     const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" }, !beside && top);
 
     const held = parts.filter((p) => p.state !== "outside").length;
@@ -2643,7 +2676,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
     const heading = (text) => el("h3", null, text);
     const more = (goal ? about : about !== lead) && el("p", "about-plan", about);
     aside.append(...apart(
-      beside && top, el("div", { class: "pane", "aria-live": "polite" }),
+      beside ? top : !narrow && folded && tools, el("div", { class: "pane", "aria-live": "polite" }),
       !plain && [
         rest.length > 0 && [heading(rest.length + " more doing"), rest.map(taskRow)],
         !doing.length && heading("0 doing"),
@@ -2666,7 +2699,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
     else {
       const units = parts.reduce((s, p) => s + weightOf(p.lines), 0);
       const head = headOf({ zones });
-      const free = innerHeight - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
+      const free = innerHeight - (folded ? 40 : 0) - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
       const H0 = narrow ? Math.max(innerHeight * 0.7, units * 8200 / W + zones.length * (head + 24)) : Math.max(Math.floor(free), units * 7600 / W);
       const places = place({ zones: data.zones, parts: parts.map((p) => ({ id: p.id, name: p.name, lines: p.lines, planned: p.planned, tasks: p.tasks.length })), tasks: tasks.length, W, H0: Math.round(H0), wide: !narrow });
       at = places.parts;
@@ -2815,14 +2848,41 @@ ${also("    light();\n")}    keepFree();
   }
   function keepFree() {
     const pane = app.querySelector(".info");
-    const low = innerWidth >= 1366 ? "" : helping ? "46vh" : pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
+    const high = pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
+    const low = innerWidth >= 1366 ? "" : helping ? "46vh" : high;
+    app.querySelector("main").style.paddingBottom = bare() && high && !helping ? "calc(" + high + " + 20px)" : "";
     app.style.paddingBottom = low;
     page.style.scrollPaddingBottom = low;
   }
+  function reveal(top, bottom, low) {
+    const main = app.querySelector("main");
+    const high = main.getBoundingClientRect().top;
+    if (bottom - top > low - high || top < high) main.scrollTop += Math.floor(top - high);
+    else if (bottom > low) main.scrollTop += Math.ceil(bottom - low);
+  }
+  function showStep() {
+    const number = app.querySelector(".steps [aria-current]");
+    if (!number) return;
+    const pane = !helping && app.querySelector(".info");
+    const low = pane ? pane.getBoundingClientRect().top : innerHeight;
+    const [n, box] = [number, number.closest(".card")].map((e) => e.getBoundingClientRect());
+    const top = Math.min(n.top, box.top);
+    const bottom = Math.max(n.bottom, box.bottom);
+    if (bottom - top > low - app.querySelector("main").getBoundingClientRect().top) reveal(n.top, n.bottom, low);
+    else reveal(top, bottom, low);
+  }
   function toStep() {
-${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
+${also("    if (settled()) return;\n")}    if (bare()) return showStep();
+    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
     const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
     if (now) now.scrollIntoView({ block: "nearest" });
+  }
+  function clear() {
+    const e = document.activeElement;
+    const pane = !helping && bare() && app.querySelector(".info");
+    if (!pane || chosen.kind === "scenario" || !app.querySelector("main").contains(e)) return;
+    const [r, p] = [e, pane].map((x) => x.getBoundingClientRect());
+    if (r.right > p.left && r.bottom > p.top && r.top < p.bottom) reveal(r.top, r.bottom, p.top);
   }
   function choose(kind, id, step = 1) {
     const other = chosen.kind !== kind || chosen.id !== id;
@@ -2831,12 +2891,13 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
     kept(show);
     if (other && kind && innerWidth >= 1366) app.${board ? 'querySelector("aside")' : "lastChild"}.scrollTop = 0;
     toStep();
+    clear();
   }
   function end() {
     const { kind, id } = chosen;
     if (!kind${also(' || (kind === "stage" && view === "map")')}) return;
     choose("");
-    focusOn(app.querySelector(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
+    focusOn(seek(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
   }
   function step(by) {
     const to = chosen.step + by;
@@ -2855,7 +2916,8 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
       const id = said(k);
       if (id) {
         choose(kind, id);
-        return focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+        focusOn(seek("button[data-" + kind + '="' + id + '"]'));
+        return clear();
       }
     }
     if (said("at")) step(said("at") - chosen.step);
@@ -2880,7 +2942,10 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
   window.addEventListener("resize", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) kept(draw);
+      if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) {
+        kept(draw);
+        clear();
+      }
 ${also("      else relift();\n")}    }, 150);
   });
   window.addEventListener("hashchange", () => {
@@ -2889,6 +2954,7 @@ ${also("      else relift();\n")}    }, 150);
 ${also("    turn();\n")}    if (chosen.kind === kind && chosen.id === id && chosen.step === step) return;
     kept(show);
     toStep();
+    clear();
   });
   readFragment();
   draw();
@@ -3003,8 +3069,23 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 #tools button, .walk button, .head [data-role] { border: 1px solid var(--cp-line); border-radius: 4px; padding: 3px 9px; font-size: 13px; }
 .help-button { flex: none; min-width: 30px; padding: 3px 0; border: 1px solid var(--cp-line); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
 #tools { white-space: nowrap; }
+.narrow [data-role="fold"] { display: none; }
+.wide.plain main .top { position: relative; }
+.wide.plain main [data-role="fold"] { position: absolute; right: 0; top: calc(100% + 5px); }
+.wide aside h1 { max-width: 100%; overflow-wrap: break-word; }
+.wide aside #tools { margin-left: auto; }
 #tools .help-button { margin-right: 3px; padding: 3px 0; line-height: inherit; }
 .help-button[aria-expanded="true"] { background: var(--cp-ink); color: var(--cp-panel); }
+.folded .wide { grid-template: 40px minmax(0, 1fr) / minmax(0, 1fr); }
+.folded main { grid-area: 2 / 1; }
+.folded .wide aside { display: contents; }
+.folded aside > :not(.top, #tools, .pane) { display: none; }
+.folded aside > :is(.top, #tools) { grid-area: 1 / 1; display: flex; flex-wrap: nowrap; align-items: center; margin: 0; padding: 0 18px; border: 0; background: var(--cp-panel); }
+.folded aside > #tools { gap: 4px; }
+.folded aside .top #tools { margin: 0; }
+.folded .wide .pane { position: absolute; margin: 0; }
+.folded aside .top > :is(h1, .goal) { flex: 0 1 auto; order: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folded .wide aside .top > h1 { flex: none; max-width: 40%; }
 .wide .slot { display: flex; align-items: center; }
 .slot .top { flex: 1; }
 .slot :is(h1, .goal) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3159,13 +3240,16 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .info ol { margin-top: 10px; }
 .info li button[data-at] { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; width: 100%; padding: 2px 6px 2px 0; border-radius: 4px; }
 .info [aria-current] { background: var(--cp-done); font-weight: 700; }
-.narrow .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; padding: 14px 16px; background: var(--cp-panel); border-top: 3px solid var(--cp-ink); }
+:is(.narrow, .folded) .info { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 46vh; overflow: auto; padding: 14px 16px; background: var(--cp-panel); border-top: 3px solid var(--cp-ink); }
+.folded .wide .info { left: auto; width: 368px; margin: 0; border-bottom: 0; border-left: 1px solid var(--cp-line); }
+@media (max-width: 1439px) { .folded .wide .info { width: 294px; } }
 
 #help { display: none; position: fixed; z-index: 5; right: 0; bottom: 0; width: 368px; height: 100vh; overflow: auto; padding: 0 16px 16px; border-top: 1px solid var(--cp-line); background: var(--cp-panel); font-size: 13px; overflow-wrap: anywhere; }
 .helped #help { display: block; }
-.helped .wide aside, .helped .narrow .info { visibility: hidden; }
+.helped:not(.folded) .wide aside, .helped :is(.narrow, .wide) .info { visibility: hidden; }
 @media (max-width: 1439px) { #help { width: 294px; } }
 @media (max-width: 1365px) { #help { width: 100%; height: auto; max-height: 46vh; border-top: 3px solid var(--cp-ink); } }
+.folded #help { height: calc(100vh - 40px); }
 #help:focus-visible { outline-offset: -3px; }
 #help .head { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; margin: 0 -16px; padding: 10px 16px 8px; white-space: nowrap; background: var(--cp-panel); }
 #help[lang="ko"] { word-break: keep-all; }

@@ -61,7 +61,7 @@ const halves = (v: Viewer) => {
 };
 
 // Each line, with what it needs. The words are those of the specification.
-type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "link" | "bar" | "linked" | "loose" | "dates" | "today" | "striped" | "end" | "later" | "asked";
+type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "link" | "wide" | "bar" | "linked" | "loose" | "dates" | "today" | "striped" | "end" | "later" | "asked";
 const MAP: [Need, string][] = [
   ["tasks", "The numbers over the map"],
   ["tasks", "The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts."],
@@ -85,6 +85,7 @@ const MAP: [Need, string][] = [
   ["scenario", "Click a scenario to go through its steps."],
   ["link", "Click a link to open it in a new tab."],
   ["always", "Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first."],
+  ["wide", "Hide list gives the map the whole width. The details of what you click are then at the bottom right."],
 ];
 const BOARD: [Need, string][] = [
   ["always", "Items"],
@@ -143,6 +144,7 @@ const KOREAN: Record<string, string> = {
   "Click a scenario to go through its steps.": "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다.",
   "Click a link to open it in a new tab.": "링크를 누르면 새 탭에서 열립니다.",
   "Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.": "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.",
+  "Hide list gives the map the whole width. The details of what you click are then at the bottom right.": "Hide list를 누르면 목록이 접히고 지도가 넓어집니다. 그때 누른 것의 설명은 오른쪽 아래에 나옵니다.",
   "Items": "일(item)",
   "The board counts items, the smaller pieces of work. The map counts tasks and parts.": "현황판은 더 작은 단위인 일(item)을 셉니다. 지도는 작업(task)과 부분(part)을 셉니다.",
   "Each row is a stage, and each small square in it is one item.": "한 줄이 단계(stage) 하나이고, 그 안의 작은 네모 하나가 일 하나입니다.",
@@ -200,7 +202,7 @@ describe("the lines", () => {
     ["links that are empty", { parts: [{ ...ALONE[0]!, links: [] }], tasks: [{ ...task("one", "doing"), links: [] }], links: [], progress: LINKED }, TASKS, ["linked"]],
     ["an open end of a stage that ended", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "done"), ...DATES, openEnd: true }]) }, [], ["dates"]],
   ])("%s", (_, made, map, board) => {
-    expect(halves(opened(made))).toEqual({ "The map": lines(MAP, ...map), "The board": lines(BOARD, ...board) });
+    expect(halves(opened(made))).toEqual({ "The map": lines(MAP, "wide", ...map), "The board": lines(BOARD, ...board) });
   });
 
   test("the bar in place of the cells is said of while a stage has one", () => {
@@ -214,11 +216,24 @@ describe("the lines", () => {
     }
   });
 
+  test("the button for the list is said of while the window is wide, in either view and with the list or without", () => {
+    for (const progress of [undefined, LINKED]) for (const hash of ["", "#view=board"]) for (const stored of ["", "hidden"]) {
+      const v = openViewer(pageOfData({ parts: ALONE, tasks: [task("one", "doing")], ...(progress && { progress }) }), hash, new Map([["codeplan-list", stored]]), WIDE, fakeWidth, "2026-11-16");
+      button(v).click();
+      for (const [width, wide] of [[1366, true], [1365, false], [320, false], [1440, true]] as const) {
+        v.resize(width, 900);
+        v.wait(150);
+        const all = help(v).querySelectorAll("h3, li").filter((e) => !e.hasAttribute("hidden")).map((e) => plain(e.textContent));
+        expect(all.some((text) => text.startsWith("Hide list gives")), `${width} ${hash} ${stored}`).toBe(wide);
+      }
+    }
+  });
+
   test("without a progress file only the map, not folded, and no word of the board", () => {
     for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario", "link"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
       const v = opened(made);
       expect(help(v).querySelectorAll("details")).toEqual([]);
-      expect(said(help(v))).toEqual(lines(MAP, ...has));
+      expect(said(help(v))).toEqual(lines(MAP, "wide", ...has));
       const page = readFileSync(pageOfData(made), "utf8");
       expect(page).not.toMatch(/\bBoard\b|\bstuck\b|\bBlocked\b|\bWaiting\b|smaller pieces of work|data-view/);
     }
@@ -346,7 +361,7 @@ describe("the language", () => {
 
   test("without a progress file the lines of the map alone, and no Korean of the board in the page", () => {
     for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario", "link"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
-      expect(said(help(at(made, new Map(), "ko")))).toEqual(lines(MAP, ...has).map(korean));
+      expect(said(help(at(made, new Map(), "ko")))).toEqual(lines(MAP, "wide", ...has).map(korean));
       const page = readFileSync(pageOfData(made), "utf8");
       const mapOnly = MAP.filter(([need]) => need !== "file" && need !== "stuck").map(([, text]) => text);
       for (const [english, text] of Object.entries(KOREAN)) expect(page.includes(`"${text}"`), text).toBe(["Help", "Close", ...mapOnly].includes(english));
@@ -391,7 +406,8 @@ describe.each(PAGES)("the button and the window: %s", (_, made) => {
       expect(["type", "title", "aria-label", "aria-expanded", "aria-controls"].map((k) => b.getAttribute(k))).toEqual(["button", "Help", "Help", "false", "help"]);
       expect(b.textContent).toBe("?");
       const buttons = v.doc.body.querySelectorAll("button").filter((e) => e.closest("#bar, #tools") && !e.closest("#help"));
-      expect(buttons.map((e) => e.textContent)).toEqual(board ? ["Map", "Board", "?", "auto"] : ["?", "auto"]);
+      expect(buttons.map((e) => e.textContent)).toEqual([...(board ? ["Map", "Board", "?", "auto"] : ["?", "auto"]), "Hide list"]);
+      expect(buttons.at(-1)!.shown).toBe(size === WIDE);
       expect([help(v).name, help(v).getAttribute("aria-label"), isOpen(v)]).toEqual(["section", "Help", false]);
       b.click();
       if (board) go(v, "board");

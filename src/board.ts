@@ -149,12 +149,12 @@ export const BOARD = `
     aside.style.marginTop = narrow ? "" : high;
     page.style.scrollPaddingTop = narrow ? high : "";
   }
-  const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
   function dress() {
     quiet = seen === view;
     seen = view;
     for (const e of [app, bar]) e.classList.toggle("boarded", view === "board");
     for (const b of bar.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.getAttribute("data-view") === view);
+    foldNow(bare());
     keepFree();
     if (view === "board" && fresh) lift();
   }
@@ -176,6 +176,7 @@ export const BOARD = `
     if (news) toStep();
     due = "";
     if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
+    clear();
   }
   function settled() {
     const still = quiet;
@@ -358,9 +359,7 @@ export const BOARD = `
 
 // The help of the board, and what puts the help of the view that is seen over
 // the other. barLine is there while a stage has a bar in place of its cells,
-// which the width of the window decides. On the board of a wide window the
-// help closes when the focus goes to what it covers whole. It is as high as
-// the board, so the left sides tell, also before the board has scrolled there.
+// which the width of the window decides.
 export const BOARD_HELP = `
   const linked = stages.find((s) => s.t.number);
   const loose = stages.find((s) => !s.t.number && !s.ended);
@@ -397,9 +396,6 @@ export const BOARD_HELP = `
   ];
   const [aboutMap, aboutBoard] = [["The map", "지도", mapHelp], ["The board", "현황판", boardHelp]].map(([english, korean, topics]) => el("details", null, apart(told(el("summary"), english, korean), topics)));
   bar.append(help);
-  app.addEventListener("focusin", ({ target }) => {
-    if (helping && view === "board" && innerWidth >= 1366 && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
-  });
   function sortHelp() {
     const had = document.activeElement;
     const [first, second] = view === "board" ? [aboutBoard, aboutMap] : [aboutMap, aboutBoard];
@@ -417,6 +413,8 @@ export const BOARD_STYLE = `
 #bar.right.boarded { background: var(--cp-page); }
 @media (max-width: 1439px) { #bar.right { width: 294px; } }
 .wide aside { padding-top: 0; }
+.folded aside > :is(.top, #tools) { padding-right: 384px; }
+@media (max-width: 1439px) { .folded aside > :is(.top, #tools) { padding-right: 310px; } }
 .wide .pane:first-child { border-top: 1px solid var(--cp-line); }
 .wide .pane:first-child .info { padding-top: 14px; }
 .wide.plain .pane { margin-bottom: 16px; }
@@ -456,7 +454,7 @@ export const BOARD_STYLE = `
 .mark { position: relative; height: 20px; }
 .mark::after { content: ""; position: absolute; left: 16px; top: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--cp-line); }
 .mark.ended::after { border-radius: 0; background: none; transform: rotate(42deg) scale(1.5); }
-.boarded .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .aim, .board), .narrow > h1, .narrow .aim h1 { display: none; }
+:is(.boarded, .folded) .glance, .boarded > :is(main, aside), #app:not(.boarded) > :is(h1, .aim, .board), .narrow > h1, .narrow .aim h1 { display: none; }
 .wide.boarded { grid-template-rows: 40px minmax(0, 1fr); }
 .wide > :is(h1, .aim) { padding: 0 18px; font-size: 15px; line-height: 40px; }
 .wide > .aim { display: flex; gap: 16px; }

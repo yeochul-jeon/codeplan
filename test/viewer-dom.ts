@@ -356,6 +356,12 @@ export class FakeDocument {
   // Where the help begins, and what a test puts at a place of its own.
   helpAt = () => 0;
   lefts = new Map<El, number>();
+  // The window, and whether the map is seen without the list beside it: then
+  // what is in the window has its real place there (see bareBox).
+  size = () => ({ width: 0, height: 0 });
+  get bare() {
+    return this.documentElement.matches(".folded");
+  }
   contentHeight = 340;
   emptied = () => {};
   pen = {
@@ -517,7 +523,8 @@ export function openViewer(
     }),
   };
   const wide = () => context.innerWidth >= 1366;
-  doc.widthOf = (el) => (el.name === "main" ? context.innerWidth - (wide() ? (context.innerWidth >= 1440 ? 368 : 294) : 0) : 0);
+  doc.size = () => ({ width: context.innerWidth, height: context.innerHeight });
+  doc.widthOf = (el) => (el.name === "main" ? context.innerWidth - (wide() && !doc.bare ? (context.innerWidth >= 1440 ? 368 : 294) : 0) : 0);
   doc.helpAt = () => (wide() ? context.innerWidth - 368 : 0);
   // The map is under the line of the headline and the summary.
   doc.topOf = (el) => (el.getAttribute("data-role") === "map" ? 108 : 0);
@@ -608,7 +615,41 @@ const visibility = (el: El) => inherited(el.doc.rules, el, "visibility") ?? "vis
 
 // The place of an element on the page, for those that the viewer asks for: a
 // part's button, what is in it, a zone's name and the map itself.
-function boxOf(el: El): { x: number; y: number; w: number; h: number } {
+type Box = { x: number; y: number; w: number; h: number };
+function boxOf(el: El): Box {
+  return (el.doc.bare && bareBox(el)) || plainBox(el);
+}
+// Without the list: main under a line of 40, the map 108 lower and moved by
+// what main is scrolled, the info pane and the help at the right.
+function bareBox(el: El): Box | null {
+  const { width, height } = el.doc.size();
+  const side = width >= 1440 ? 368 : 294;
+  if (el.name === "main") return { x: 0, y: 40, w: width, h: height - 40 };
+  if (el.matches("#help")) return { x: width - side, y: 40, w: side, h: height - 40 };
+  if (el.matches(".info")) {
+    const h = Math.min(height * 0.46, el.doc.contentHeight + 3);
+    return { x: width - side, y: height - h, w: side, h };
+  }
+  const main = el.closest("main");
+  if (!main) return null;
+  const head = el.closest('[data-role="headline"] .row');
+  if (head) return { x: 18, y: 47 - main.scrollTop, w: 400, h: 60 };
+  const map = el.closest('[data-role="map"]');
+  if (!map) return null;
+  const at = { x: 18, y: 148 - main.scrollTop };
+  if (el === map) return { ...at, w: width - 34, h: Number.parseFloat(map.style["height"] ?? "0") };
+  // The number of a step, in the first row of its box.
+  const row = el.closest(".steps");
+  if (row) {
+    const card = boxOf(row.closest(".card")!);
+    const [, side, out, top] = /^(left|right):(-?[\d.]+)px;top:(-?[\d.]+)px/.exec(row.getAttribute("style")!)!;
+    return { x: side === "left" ? card.x + Number(out) : card.x + card.w - Number(out) - 26, y: card.y + Number(top), w: 26, h: 24 };
+  }
+  const own = plainBox(el);
+  // What is in a box has its place from that of the box, which has moved.
+  return el.closest(".card") && !el.matches(".card") ? own : { ...own, x: own.x + at.x, y: own.y + at.y };
+}
+function plainBox(el: El): Box {
   const left = el.matches("#help") ? el.doc.helpAt() : el.doc.lefts.get(el);
   if (left !== undefined) return { x: left, y: 60, w: 368, h: 40 };
   // The rows of the board: 40 each, and 20 more for each item when open.

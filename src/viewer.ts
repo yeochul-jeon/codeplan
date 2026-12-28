@@ -52,6 +52,21 @@
 //     told keeps both texts of an element and speak puts one of them in, so
 //     a change of the language leaves the elements, and what is unfolded or
 //     has the focus, as they are.
+//   - folded is what the reader picked with the button after the theme, kept
+//     in the browser. bare is whether the map is seen without its list now: in
+//     a wide window, and not on the board. The class on the root says it to the
+//     style sheet, which leaves of the list the name and the buttons, as a row
+//     over the map, and the info pane, over the map at the bottom right. No
+//     element has another parent for it but the buttons.
+//   - Without the list reveal scrolls the map by the least that brings what is
+//     between two heights into sight over the pane: for showStep the box of the
+//     step with its number, or the number alone when both do not fit; for clear
+//     what has the focus, when the pane lies over it.
+//   - seek is the button for a thing that can be seen; without the list there
+//     may be none, and then the button that brings it back has the focus.
+//   - The help over a map or a board closes when the focus goes to what it
+//     covers whole. The left sides tell: main and the board are as high as the
+//     help, so this is right also before they have scrolled there.
 //   - With a progress file the page has a second view: board.ts has its
 //     code, and also puts in the calls of it. Without one nothing of it is
 //     in the page.
@@ -315,6 +330,30 @@ ${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[dat
   };
   const helpButton = el("button", { type: "button", class: "help-button", "data-role": "help", title: "Help", "aria-label": "Help", "aria-expanded": "false", "aria-controls": "help" }, "?");
   let helping = false;
+  const foldButton = el("button", { type: "button", "data-role": "fold" });
+  tools.append(" ", foldButton);
+  let folded = false;
+  try {
+    folded = localStorage.getItem("codeplan-list") === "hidden";
+  } catch (e) {}
+  const bare = () => folded && innerWidth >= 1366${also(' && view === "map"')};
+  const foldNow = (yes) => {
+    page.classList.toggle("folded", yes);
+    foldButton.textContent = folded ? "Show list" : "Hide list";
+    foldButton.setAttribute("aria-expanded", !folded);
+  };
+  foldButton.addEventListener("click", () => {
+    folded = !folded;
+    try {
+      if (folded) localStorage.setItem("codeplan-list", "hidden");
+      else localStorage.removeItem("codeplan-list");
+    } catch (e) {}
+    focusOn(foldButton);
+    kept(draw);
+    clear();
+  });
+  const shown = (e) => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
+  const seek = (key) => (bare() ? [...app.querySelectorAll(key), foldButton].find(shown) : app.querySelector(key));
   function focusOn(e) {
     if (e) e.focus({ preventScroll: true });
   }
@@ -325,7 +364,7 @@ ${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[dat
 ${also('    const row = key && keys(had, "");\n')}    change();
     if (!key || document.activeElement === had) return;
     const now = app.querySelectorAll(key);
-    const next = now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
+    const next = bare() || had === foldButton ? [now[nth], ...now, foldButton, themeButton].find(shown) : now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
     if (helping && document.activeElement === document.body) focusOn(help);
   }
@@ -350,6 +389,7 @@ ${also(BOARD)}
   const numbered = tasks.find((t) => t.number);
   const later = parts.some((p) => p.planned);
   const related = parts.some((p) => p.usedBy.length);
+  const foldLine = line("Hide list gives the map the whole width. The details of what you click are then at the bottom right.", "Hide list를 누르면 목록이 접히고 지도가 넓어집니다. 그때 누른 것의 설명은 오른쪽 아래에 나옵니다.");
   const mapHelp = [
     tasked && topic("The numbers over the map", "지도 위의 숫자",
       line("The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts.", "첫 묶음은 작업(task)의 수입니다. 작은 네모가 붙은 묶음(now, next, done, outside)은 부분(part)의 수입니다.")${also(`,
@@ -376,7 +416,7 @@ ${also(BOARD)}
       tasked && line("Click a task to see its parts.", "작업을 누르면 그 작업의 부분이 보입니다."),
       scenarios.length > 0 && line("Click a scenario to go through its steps.", "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다."),
       [plan, ...parts, ...tasks].some((x) => x.links && x.links.length) && line("Click a link to open it in a new tab.", "링크를 누르면 새 탭에서 열립니다."),
-      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.")),
+      line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다."), foldLine),
   ];
   const closeHelp = told(el("button", { type: "button", "data-role": "close-help" }), "Close", "닫기");
   const languageButton = told(el("button", { type: "button", "data-role": "help-language" }), "한국어", "English");
@@ -410,8 +450,14 @@ ${board ? BOARD_HELP : `  tools.prepend(helpButton, " ");
 ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     keepFree();
     focusOn(to);
+    if (yes || !bare()) return;
+    showStep();
+    clear();
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
+  app.addEventListener("focusin", ({ target }) => {
+    if (helping && (${board ? 'bare() ? target.closest("main") : view === "board" && innerWidth >= 1366' : 'bare() && target.closest("main")'}) && target.getBoundingClientRect().left >= help.getBoundingClientRect().left) turnHelp(false, target);
+  });
   closeHelp.addEventListener("click", () => turnHelp(false));
 
   function draw() {
@@ -426,14 +472,16 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     const scrolled = [...app.children].map((e) => e.scrollTop);
     const down = scrollY;
     drawn = [innerWidth, innerHeight];
+    foldNow(!narrow && folded);
+    flag(foldLine, "hidden", narrow);
 
+    const beside = doing.length > 0 && !narrow;
     const about = fill(plan.about).trim();
     const lead = goal || sentences(about)[0] || "";
     const first = el("p", { class: goal ? "goal set" : "goal", title: lead }, lead);
-    const top = el("div", "top", apart(el("h1", { title }, title), first, tools));
+    const top = el("div", "top", apart(el("h1", { title }, title), first, (beside || narrow || !folded) && tools));
     const some = Math.min(tasks.length, tiny ? 4 : 8);
     const room = narrow ? Math.max(84, Math.ceil(some / (tiny ? 1 : 2)) * 37 - 5 + (tiny && some > 1 ? 28 : 0)) : 70;
-    const beside = doing.length > 0 && !narrow;
     const slot = plain ? top : el("div", { class: "slot", "data-role": "headline", style: "height:" + (room + (narrow ? 72 : 0)) + "px" }, !beside && top);
 
     const held = parts.filter((p) => p.state !== "outside").length;
@@ -475,7 +523,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
     const heading = (text) => el("h3", null, text);
     const more = (goal ? about : about !== lead) && el("p", "about-plan", about);
     aside.append(...apart(
-      beside && top, el("div", { class: "pane", "aria-live": "polite" }),
+      beside ? top : !narrow && folded && tools, el("div", { class: "pane", "aria-live": "polite" }),
       !plain && [
         rest.length > 0 && [heading(rest.length + " more doing"), rest.map(taskRow)],
         !doing.length && heading("0 doing"),
@@ -498,7 +546,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
     else {
       const units = parts.reduce((s, p) => s + weightOf(p.lines), 0);
       const head = headOf({ zones });
-      const free = innerHeight - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
+      const free = innerHeight - (folded ? 40 : 0) - (map.getBoundingClientRect().top - main.getBoundingClientRect().top) - (plain ? 14 : 5) - (counts.length ? 23 : 0);
       const H0 = narrow ? Math.max(innerHeight * 0.7, units * 8200 / W + zones.length * (head + 24)) : Math.max(Math.floor(free), units * 7600 / W);
       const places = place({ zones: data.zones, parts: parts.map((p) => ({ id: p.id, name: p.name, lines: p.lines, planned: p.planned, tasks: p.tasks.length })), tasks: tasks.length, W, H0: Math.round(H0), wide: !narrow });
       at = places.parts;
@@ -647,14 +695,41 @@ ${also("    light();\n")}    keepFree();
   }
   function keepFree() {
     const pane = app.querySelector(".info");
-    const low = innerWidth >= 1366 ? "" : helping ? "46vh" : pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
+    const high = pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
+    const low = innerWidth >= 1366 ? "" : helping ? "46vh" : high;
+    app.querySelector("main").style.paddingBottom = bare() && high && !helping ? "calc(" + high + " + 20px)" : "";
     app.style.paddingBottom = low;
     page.style.scrollPaddingBottom = low;
   }
+  function reveal(top, bottom, low) {
+    const main = app.querySelector("main");
+    const high = main.getBoundingClientRect().top;
+    if (bottom - top > low - high || top < high) main.scrollTop += Math.floor(top - high);
+    else if (bottom > low) main.scrollTop += Math.ceil(bottom - low);
+  }
+  function showStep() {
+    const number = app.querySelector(".steps [aria-current]");
+    if (!number) return;
+    const pane = !helping && app.querySelector(".info");
+    const low = pane ? pane.getBoundingClientRect().top : innerHeight;
+    const [n, box] = [number, number.closest(".card")].map((e) => e.getBoundingClientRect());
+    const top = Math.min(n.top, box.top);
+    const bottom = Math.max(n.bottom, box.bottom);
+    if (bottom - top > low - app.querySelector("main").getBoundingClientRect().top) reveal(n.top, n.bottom, low);
+    else reveal(top, bottom, low);
+  }
   function toStep() {
-${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
+${also("    if (settled()) return;\n")}    if (bare()) return showStep();
+    const steps = chosen.kind === "scenario" ? things.scenario[chosen.id].steps : [];
     const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
     if (now) now.scrollIntoView({ block: "nearest" });
+  }
+  function clear() {
+    const e = document.activeElement;
+    const pane = !helping && bare() && app.querySelector(".info");
+    if (!pane || chosen.kind === "scenario" || !app.querySelector("main").contains(e)) return;
+    const [r, p] = [e, pane].map((x) => x.getBoundingClientRect());
+    if (r.right > p.left && r.bottom > p.top && r.top < p.bottom) reveal(r.top, r.bottom, p.top);
   }
   function choose(kind, id, step = 1) {
     const other = chosen.kind !== kind || chosen.id !== id;
@@ -663,12 +738,13 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
     kept(show);
     if (other && kind && innerWidth >= 1366) app.${board ? 'querySelector("aside")' : "lastChild"}.scrollTop = 0;
     toStep();
+    clear();
   }
   function end() {
     const { kind, id } = chosen;
     if (!kind${also(' || (kind === "stage" && view === "map")')}) return;
     choose("");
-    focusOn(app.querySelector(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
+    focusOn(seek(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
   }
   function step(by) {
     const to = chosen.step + by;
@@ -687,7 +763,8 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
       const id = said(k);
       if (id) {
         choose(kind, id);
-        return focusOn(app.querySelector("button[data-" + kind + '="' + id + '"]'));
+        focusOn(seek("button[data-" + kind + '="' + id + '"]'));
+        return clear();
       }
     }
     if (said("at")) step(said("at") - chosen.step);
@@ -712,7 +789,10 @@ ${also("    if (settled()) return;\n")}    const steps = chosen.kind === "scenar
   window.addEventListener("resize", () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) kept(draw);
+      if (innerWidth !== drawn[0] || (innerWidth >= 1366 && innerHeight !== drawn[1])) {
+        kept(draw);
+        clear();
+      }
 ${also("      else relift();\n")}    }, 150);
   });
   window.addEventListener("hashchange", () => {
@@ -721,6 +801,7 @@ ${also("      else relift();\n")}    }, 150);
 ${also("    turn();\n")}    if (chosen.kind === kind && chosen.id === id && chosen.step === step) return;
     kept(show);
     toStep();
+    clear();
   });
   readFragment();
   draw();
