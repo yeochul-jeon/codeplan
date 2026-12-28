@@ -69,6 +69,13 @@ describe("names in the code and in the docs", () => {
     const all = DOCS.flatMap((f) => [...read(f).matchAll(/--cp-[a-z0-9-]+/g)].map((m) => m[0]));
     for (const token of all) expect(tokens).toContain(token);
   });
+  test("what the page keeps in the browser", () => {
+    const page = read(pageOfData({ parts: [], progress: { format: 1, stages: [] } }));
+    const kept = [...page.matchAll(/localStorage\.\w+\("([^"]+)"/g)].map((m) => m[1]!);
+    expect(kept.length).toBeGreaterThan(0);
+    // The names of the page file and the tool have a dot in them.
+    expect(sorted([...doc("page.md").matchAll(/`(codeplan-[a-z-]+)`/g)].map((m) => m[1]!))).toEqual(sorted(kept));
+  });
   test("the states that the help on the page explains", () => {
     const page = pageOfData({ parts: [{ id: "a", name: "A", lines: 1, files: 1 }], tasks: [{ id: "t", name: "T", status: "done", parts: ["a"] }] });
     const help = openViewer(page).doc.body.querySelector("#help")!;
