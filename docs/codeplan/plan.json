@@ -76,7 +76,7 @@
         {
           "to": "settings",
           "why": "to check the form of a path in an evidence or a start",
-          "evidence": ["src/stamp.ts:69#b17d74a1", "src/validate.ts:488#7cf460fa"]
+          "evidence": ["src/stamp.ts:69#b17d74a1", "src/validate.ts:524#7cf460fa"]
         },
         {
           "to": "counting",
