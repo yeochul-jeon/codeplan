@@ -1885,9 +1885,11 @@ var BOARD = `
       map.querySelector(".rings").removeAttribute("class");
       for (const e of map.querySelectorAll("*")) for (const k of ["of", "by", "for", "zone", "ring"]) e.removeAttribute("data-" + k);
     }
+    const links = first && linksOf("h3", "task " + s.task, s.t.links);
     return el("div", "detail", apart(
       map && el("button", { type: "button", "data-view": "map" }, el("span", "map", map), el("b", null, "Show on the map")),
-      el("ul", null, apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")")))))))));
+      el("ul", null, apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")"))))))),
+      links && el("div", "more", apart(links))));
   }
   const entry = (x, brief) => el("li", null, el("button", { type: "button", class: brief ? "brief" : "entry", "data-item": x.id, "data-colour": hue(x.stage), title: brief ? x.name : null }, apart(
     mark(x.stage, 30, 20, 14),
@@ -1937,6 +1939,7 @@ var BOARD = `
         asked.length > 0 && el("section", { class: "decide", tabindex: "-1", "aria-label": "To decide" }, apart(
           el("h2", null, "To decide " + number(asked.length)),
           five("questions", asked.map((q) => el("li", "question", apart(el("b", null, q.name), whose(q), (q.blocks || []).length > 0 && el("small", null, "Holds up: " + [...new Set(q.blocks)].map((id) => item[id].name).join("; "))))), open))))),
+      plan.links && plan.links.length > 0 && el("section", { "aria-label": "Links" }, apart(linksOf("h2", "plan", plan.links))),
       source && el("p", "source", "Progress data: " + source)))];
   }
   function lift() {
@@ -2164,6 +2167,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .stage .track { grid-area: 2 / 3 / 3 / -1; }
 .now > p { margin-top: 8px; font-size: 19px; font-weight: 600; }
 .below { display: grid; gap: 8px; margin-top: 8px; }
+.board > .below + section { margin-top: 8px; padding-top: 7px; }
 .decide h2 { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
 .wide .below { grid-template-columns: minmax(0, 3.5fr) minmax(0, 1fr); }
 .wide .now:last-child { grid-column: 1 / -1; }
@@ -2208,10 +2212,12 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .detail .ring { stroke-width: 14; }
 .detail .map, .detail button b { display: block; margin-top: 4px; }
 .detail button b { text-decoration: underline; text-underline-offset: 3px; }
-.detail ul { flex: 1 1 200px; columns: 3 260px; column-gap: 24px; }
-.detail li { display: flex; gap: 9px; padding: 2px 0; font-size: 13px; }
+.detail > ul { flex: 1 1 200px; columns: 3 260px; column-gap: 24px; }
+.detail > ul li { display: flex; gap: 9px; padding: 2px 0; font-size: 13px; }
 .detail li .cell { margin-top: 2px; }
 .detail li b { font-weight: 500; }
+.detail .more { flex: 1 1 100%; font-size: 13px; }
+.detail h3 { margin-top: 0; font-size: inherit; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .source { margin-top: 14px; font-size: 12px; color: var(--cp-dim); }
 `;
@@ -2262,7 +2268,7 @@ ${themeButton}
   const found = by(data.tasks);
   const tasks = (plan.tasks || [])
     .filter((t) => found[t.id])
-    .map((t) => ({ ...found[t.id], name: called(t), status: t.status, doing: t.status === "doing", makes: new Set(t.makes).size }))
+    .map((t) => ({ ...found[t.id], name: called(t), status: t.status, doing: t.status === "doing", makes: new Set(t.makes).size, links: t.links }))
     .sort((a, b) => (a.number || 1e9) - (b.number || 1e9));
   const measured = by(data.measure.parts);
   const states = by(data.parts);
@@ -2278,6 +2284,7 @@ ${themeButton}
       open: mine.filter((t) => t.number),
       uses: [...new Set((p.uses || []).map((u) => u.to))].filter((id) => id !== p.id),
       usedBy: [],
+      links: p.links,
     };
   });
   const things = { part: by(parts), task: by(tasks), scenario: by((plan.scenarios || []).map((s) => ({ ...s, name: called(s), steps: s.steps || [] }))) };
@@ -2457,7 +2464,15 @@ ${also("        stopAt(t, c, f),\n")}        title && el("span", { class: "title
       state === "next" && box("i next", 2.4, 2.4, 17.2, 11.2, 1), state === "outside" && box("i outside", 1.2, 1.2, 19.6, 13.6, 2),
       state === "done" && el("path", { class: "check", d: "M6.5 8.3l3 3 6-6.5" }));
 
-  const keys = (e) => {
+  const linksOf = (tag, from, list = []) => list.length > 0 && [
+    el(tag, null, "Links"),
+    el("ul", "links", apart(list.map(({ name, url }, i) => {
+      const { href, host } = new URL(url);
+      return el("li", null, el("a", { href, title: url, target: "_blank", rel: "noopener noreferrer", "data-link": from + " " + i },
+        name.trim() ? [el("bdi", null, name), " ", el("bdi", "host", host)] : el("bdi", null, href)));
+    })))];
+  const keys = (e, link = e.getAttribute("data-link")) => {
+    if (link) return '[data-link="' + link + '"]';
 ${also(`    const row = e.closest("[data-of-stage]");
     if (row) return '[data-of-stage="' + row.getAttribute("data-of-stage") + '"] button';
 `)}    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"${also(', "open", "item", "jump"')}]) {
@@ -2475,10 +2490,10 @@ ${also(`    const row = e.closest("[data-of-stage]");
     const had = document.activeElement;
     const key = had && app.contains(had) ? keys(had) : "";
     const nth = key ? [...app.querySelectorAll(key)].indexOf(had) : 0;
-    change();
+${also('    const row = key && keys(had, "");\n')}    change();
     if (!key || document.activeElement === had) return;
     const now = app.querySelectorAll(key);
-    const next = now[nth] || now[0];
+    const next = now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
     if (helping && document.activeElement === document.body) focusOn(help);
   }
@@ -2528,6 +2543,7 @@ ${also(BOARD)}
       later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by.", "상자 안쪽의 점선은 planned이고, 상자 바깥쪽의 점선 테두리는 Used by입니다."),
       tasked && line("Click a task to see its parts.", "작업을 누르면 그 작업의 부분이 보입니다."),
       scenarios.length > 0 && line("Click a scenario to go through its steps.", "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다."),
+      [plan, ...parts, ...tasks].some((x) => x.links && x.links.length) && line("Click a link to open it in a new tab.", "링크를 누르면 새 탭에서 열립니다."),
       line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.")),
   ];
   const closeHelp = told(el("button", { type: "button", "data-role": "close-help" }), "Close", "닫기");
@@ -2643,6 +2659,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
         plain && el("ol", "told", apart(s.steps.map((x, i) => el("li", null, apart(el("span", "stamp", i + 1), el("span", null, el("b", null, names[x.at]), " " + fill(x.does))))))),
       ])],
       !plain && more && [heading("About"), more],
+      linksOf("h3", "plan", plan.links),
     ));
 
     if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
@@ -2715,7 +2732,8 @@ ${also('        list("stuck", "Stuck: nothing left can go on", blame(thing)),\n'
         el("ol", null, apart(steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, apart(el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))))),
       ];
     }
-${also('    if (chosen.kind !== "scenario") body.push(list("", "Stages", stagesOf(thing)));\n')}    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
+    if (chosen.kind !== "scenario") body.push(linksOf("h4", chosen.kind + " " + thing.id, thing.links)${also(', list("", "Stages", stagesOf(thing))')});
+    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
   }
 
   const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));
@@ -3108,7 +3126,10 @@ aside .row + .row { margin-top: 1px; }
 .scenario[aria-pressed="true"] { font-weight: 700; }
 .scenario, .link { text-decoration: underline; text-decoration-color: var(--cp-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
 
-.about-plan { overflow-wrap: anywhere; }
+.about-plan, .links { overflow-wrap: anywhere; }
+.links li { margin-top: 3px; }
+.links a { color: var(--cp-ink); text-underline-offset: 3px; }
+.links .host { color: var(--cp-dim); }
 .plain .about-plan { font-size: 21px; line-height: 1.3; font-weight: 600; }
 .plain h3 { margin-top: 22px; }
 .structure { display: grid; grid-template-columns: 14px 1fr auto; gap: 9px; align-items: baseline; margin: 5px 0; overflow-wrap: anywhere; }
@@ -3312,15 +3333,20 @@ function diagnostic(code, at, message) {
 var ID_FORM = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 var REFERENCE = /\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\}/g;
 var KNOWN = {
-  plan: ["format", "name", "about", "goal", "parts", "externals", "scenarios", "tasks", "note"],
-  part: ["id", "name", "zone", "about", "start", "paths", "planned", "uses", "note"],
+  plan: ["format", "name", "about", "goal", "parts", "externals", "scenarios", "tasks", "links", "note"],
+  part: ["id", "name", "zone", "about", "start", "paths", "planned", "uses", "links", "note"],
   use: ["to", "why", "evidence", "note"],
   external: ["id", "name", "about", "note"],
   scenario: ["id", "name", "steps", "note"],
   step: ["at", "does", "note"],
-  task: ["id", "name", "status", "parts", "makes", "note"]
+  task: ["id", "name", "status", "parts", "makes", "links", "note"],
+  link: ["name", "url", "note"]
 };
 var STATUSES = ["todo", "doing", "done"];
+function isWebAddress(url) {
+  const host = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1];
+  return host !== void 0 && !host.includes("@") && !/[\\\p{White_Space}\p{Cc}\p{Cf}]/u.test(url) && URL.canParse(url);
+}
 var isStatus = (v) => STATUSES.includes(v);
 var isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var validId = (v) => typeof v === "string" && ID_FORM.test(v);
@@ -3534,7 +3560,31 @@ function diagnosePlan(prepared, facts) {
   } else {
     arrayOf(raw.tasks).forEach((task, i) => checkTask(task, `tasks[${i}]`));
   }
+  checkLinks(raw, "links", "");
   rest(raw, "", "", KNOWN.plan);
+  function checkLinks(owner, at, who) {
+    if (!("links" in owner)) return;
+    if (!Array.isArray(owner.links)) {
+      emit("bad-shape", at, `${who}\`links\` must be an array`);
+      return;
+    }
+    owner.links.forEach((link, i) => {
+      const lat = `${at}[${i}]`;
+      if (!isObj2(link)) {
+        emit("bad-shape", lat, `${who}a link must be an object`);
+        return;
+      }
+      string(link, "name", `${lat}.name`, who, true);
+      if (string(link, "url", `${lat}.url`, who, true) && !isWebAddress(link.url)) {
+        emit(
+          "bad-shape",
+          `${lat}.url`,
+          `${who}\`url\` must be a full http:// or https:// address, with no space, backslash or hidden character, and no @ before the path`
+        );
+      }
+      rest(link, lat, who, KNOWN.link);
+    });
+  }
   function checkTask(task, at) {
     if (!isObj2(task)) {
       emit("bad-shape", at, "a task must be an object");
@@ -3600,6 +3650,7 @@ function diagnosePlan(prepared, facts) {
         }
       });
     }
+    checkLinks(task, `${at}.links`, who);
     rest(task, at, who, KNOWN.task);
   }
   function checkPart(part, at) {
@@ -3724,6 +3775,7 @@ function diagnosePlan(prepared, facts) {
         });
       }
     }
+    checkLinks(part, `${at}.links`, who);
     rest(part, at, who, KNOWN.part);
   }
   function checkExternal(external, at) {

@@ -20,6 +20,7 @@ const FULL: Made = {
   parts: PARTS,
   tasks: [task("one", "doing"), task("two", "todo", ["b"]), task("old", "done", ["c"])],
   scenarios: [{ id: "go", name: "Go", steps: [{ at: "a", does: "" }] }],
+  links: [{ name: "Work plan", url: "https://wiki.example/plan" }],
   progress: {
     format: 1,
     stages: [
@@ -60,7 +61,7 @@ const halves = (v: Viewer) => {
 };
 
 // Each line, with what it needs. The words are those of the specification.
-type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "bar" | "linked" | "loose" | "dates" | "today" | "striped" | "end" | "later" | "asked";
+type Need = "always" | "tasks" | "file" | "planned" | "open" | "stuck" | "related" | "both" | "scenario" | "link" | "bar" | "linked" | "loose" | "dates" | "today" | "striped" | "end" | "later" | "asked";
 const MAP: [Need, string][] = [
   ["tasks", "The numbers over the map"],
   ["tasks", "The first group counts tasks. The group with the small boxes (now, next, done, outside) counts parts."],
@@ -82,6 +83,7 @@ const MAP: [Need, string][] = [
   ["both", "A dashed line inside a box means planned. A dashed ring outside a box means used by."],
   ["tasks", "Click a task to see its parts."],
   ["scenario", "Click a scenario to go through its steps."],
+  ["link", "Click a link to open it in a new tab."],
   ["always", "Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first."],
 ];
 const BOARD: [Need, string][] = [
@@ -139,6 +141,7 @@ const KOREAN: Record<string, string> = {
   "A dashed line inside a box means planned. A dashed ring outside a box means used by.": "상자 안쪽의 점선은 planned이고, 상자 바깥쪽의 점선 테두리는 Used by입니다.",
   "Click a task to see its parts.": "작업을 누르면 그 작업의 부분이 보입니다.",
   "Click a scenario to go through its steps.": "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다.",
+  "Click a link to open it in a new tab.": "링크를 누르면 새 탭에서 열립니다.",
   "Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.": "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.",
   "Items": "일(item)",
   "The board counts items, the smaller pieces of work. The map counts tasks and parts.": "현황판은 더 작은 단위인 일(item)을 셉니다. 지도는 작업(task)과 부분(part)을 셉니다.",
@@ -177,6 +180,7 @@ describe("the lines", () => {
   });
 
   const TASKS = ["tasks", "open", "file"] as Need[];
+  const LINKS = [{ name: "Notes", url: "https://notes.example/" }];
   const LINKED = progress([{ id: "s", name: "S", task: "one", items: items("s", "doing") }]);
   test.each<[string, Made, Need[], Need[]]>([
     ["no tasks", { parts: ALONE, progress: progress([]) }, [], []],
@@ -190,6 +194,10 @@ describe("the lines", () => {
     ["a stuck task and an end", { parts: ALONE, tasks: [task("one", "todo")], progress: progress([{ id: "s", name: "S", task: "one", items: items("s", "blocked"), ...DATES }]) }, [...TASKS, "stuck"], ["linked", "dates", "today", "end"]],
     ["a stage without dates beside one with", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "todo"), ...DATES }, { id: "r", name: "R", items: [] }]) }, [], ["loose", "dates", "today", "end", "later"]],
     ["an open end", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "todo"), ...DATES, openEnd: true }]) }, [], ["loose", "dates", "today", "striped", "end", "later"]],
+    ["a link of the plan", { parts: ALONE, links: LINKS, progress: progress([]) }, ["link"], []],
+    ["a link of a part", { parts: [{ ...ALONE[0]!, links: LINKS }], progress: progress([]) }, ["link"], []],
+    ["a link of a task", { parts: ALONE, tasks: [{ ...task("one", "doing"), links: LINKS }], progress: LINKED }, [...TASKS, "link"], ["linked"]],
+    ["links that are empty", { parts: [{ ...ALONE[0]!, links: [] }], tasks: [{ ...task("one", "doing"), links: [] }], links: [], progress: LINKED }, TASKS, ["linked"]],
     ["an open end of a stage that ended", { parts: ALONE, progress: progress([{ id: "s", name: "S", items: items("s", "done"), ...DATES, openEnd: true }]) }, [], ["dates"]],
   ])("%s", (_, made, map, board) => {
     expect(halves(opened(made))).toEqual({ "The map": lines(MAP, ...map), "The board": lines(BOARD, ...board) });
@@ -207,7 +215,7 @@ describe("the lines", () => {
   });
 
   test("without a progress file only the map, not folded, and no word of the board", () => {
-    for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
+    for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario", "link"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
       const v = opened(made);
       expect(help(v).querySelectorAll("details")).toEqual([]);
       expect(said(help(v))).toEqual(lines(MAP, ...has));
@@ -337,7 +345,7 @@ describe("the language", () => {
   });
 
   test("without a progress file the lines of the map alone, and no Korean of the board in the page", () => {
-    for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
+    for (const [made, has] of [[without(FULL, "progress"), ["tasks", "open", "planned", "related", "both", "scenario", "link"]], [{ parts: ALONE }, []]] as [Made, Need[]][]) {
       expect(said(help(at(made, new Map(), "ko")))).toEqual(lines(MAP, ...has).map(korean));
       const page = readFileSync(pageOfData(made), "utf8");
       const mapOnly = MAP.filter(([need]) => need !== "file" && need !== "stuck").map(([, text]) => text);

@@ -24,9 +24,9 @@ const sha = (text: string | Buffer) => createHash("sha256").update(text).digest(
 // Each page of this version. A change of the map, of its help or of its
 // styles changes them; a change of the board does not.
 const PAGES: Record<string, string> = {
-  bare: "72daee633ec88686a5964e0c30470e95c1faed7a6256cf38311c02cc1dd0b541",
-  quiet: "2a94300612189f68798bd5c25aafe2cec7cdfd11f2c456b8c933b2b8282bc94a",
-  noisy: "fba46e32575fb3573e220416c3501a7918fe9d417338ab623d0750cb279a1215",
+  bare: "64a494b48c147b2fe854406ed27e7faa0478b04de6d8cfcb005fb86272b5ec23",
+  quiet: "82e5da6b1c7bc37c79715206fd50c56701262dadf301e2c68c4c2d7ddf93b6a9",
+  noisy: "26fa2f12dc2bf5e1efff98f083e657a705602b01a2dae8dd0744c566dcc46f60",
 };
 
 describe("what stays as in e2e37b1 without a progress file", () => {

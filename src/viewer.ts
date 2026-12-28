@@ -21,7 +21,12 @@
 //   - kept runs a change that may remove the element with the focus and gives
 //     the focus to the element that stands for the same thing, or to the
 //     other step button when that one can no longer be used.
-//   - keys(e) is a selector for what a button stands for.
+//   - keys(e) is a selector for what a button or a link stands for. A link
+//     that is folded away with its stage gives the focus to the row of that.
+//   - linksOf makes a heading and the links under it. from is where they are
+//     written: a link is known by that and by its place there.
+//   - A link shows the host that the browser goes to: the address and the host
+//     come from the same reading of what is written.
 //   - A part's face is drawn in one svg behind the buttons: o is a rectangle
 //     for the line, i the one inside it for the area. A rectangle with
 //     data-of belongs to that part and, with data-by, to that task.
@@ -98,7 +103,7 @@ ${themeButton}
   const found = by(data.tasks);
   const tasks = (plan.tasks || [])
     .filter((t) => found[t.id])
-    .map((t) => ({ ...found[t.id], name: called(t), status: t.status, doing: t.status === "doing", makes: new Set(t.makes).size }))
+    .map((t) => ({ ...found[t.id], name: called(t), status: t.status, doing: t.status === "doing", makes: new Set(t.makes).size, links: t.links }))
     .sort((a, b) => (a.number || 1e9) - (b.number || 1e9));
   const measured = by(data.measure.parts);
   const states = by(data.parts);
@@ -114,6 +119,7 @@ ${themeButton}
       open: mine.filter((t) => t.number),
       uses: [...new Set((p.uses || []).map((u) => u.to))].filter((id) => id !== p.id),
       usedBy: [],
+      links: p.links,
     };
   });
   const things = { part: by(parts), task: by(tasks), scenario: by((plan.scenarios || []).map((s) => ({ ...s, name: called(s), steps: s.steps || [] }))) };
@@ -292,7 +298,15 @@ ${also("        stopAt(t, c, f),\n")}        title && el("span", { class: "title
       state === "next" && box("i next", 2.4, 2.4, 17.2, 11.2, 1), state === "outside" && box("i outside", 1.2, 1.2, 19.6, 13.6, 2),
       state === "done" && el("path", { class: "check", d: "M6.5 8.3l3 3 6-6.5" }));
 
-  const keys = (e) => {
+  const linksOf = (tag, from, list = []) => list.length > 0 && [
+    el(tag, null, "Links"),
+    el("ul", "links", apart(list.map(({ name, url }, i) => {
+      const { href, host } = new URL(url);
+      return el("li", null, el("a", { href, title: url, target: "_blank", rel: "noopener noreferrer", "data-link": from + " " + i },
+        name.trim() ? [el("bdi", null, name), " ", el("bdi", "host", host)] : el("bdi", null, href)));
+    })))];
+  const keys = (e, link = e.getAttribute("data-link")) => {
+    if (link) return '[data-link="' + link + '"]';
 ${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[data-of-stage="' + row.getAttribute("data-of-stage") + '"] button';\n`)}    for (const k of ["part", "task", "scenario", "go", "go-task", "at", "role"${also(', "open", "item", "jump"')}]) {
       const value = e.getAttribute("data-" + k);
       if (value) return "button[data-" + k + '="' + value + '"]';
@@ -308,10 +322,10 @@ ${also(`    const row = e.closest("[data-of-stage]");\n    if (row) return '[dat
     const had = document.activeElement;
     const key = had && app.contains(had) ? keys(had) : "";
     const nth = key ? [...app.querySelectorAll(key)].indexOf(had) : 0;
-    change();
+${also('    const row = key && keys(had, "");\n')}    change();
     if (!key || document.activeElement === had) return;
     const now = app.querySelectorAll(key);
-    const next = now[nth] || now[0];
+    const next = now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
     focusOn(next && next.disabled ? app.querySelector('[data-role="prev"]:enabled, [data-role="next"]:enabled') : next);
     if (helping && document.activeElement === document.body) focusOn(help);
   }
@@ -361,6 +375,7 @@ ${also(BOARD)}
       later && related && line("A dashed line inside a box means planned. A dashed ring outside a box means used by.", "상자 안쪽의 점선은 planned이고, 상자 바깥쪽의 점선 테두리는 Used by입니다."),
       tasked && line("Click a task to see its parts.", "작업을 누르면 그 작업의 부분이 보입니다."),
       scenarios.length > 0 && line("Click a scenario to go through its steps.", "시나리오를 누르면 그 과정을 순서대로 하나씩 볼 수 있습니다."),
+      [plan, ...parts, ...tasks].some((x) => x.links && x.links.length) && line("Click a link to open it in a new tab.", "링크를 누르면 새 탭에서 열립니다."),
       line("Click the same thing again, or press Esc, to end. While this help is open, Esc closes the help first.", "누른 것을 다시 누르거나 Esc를 누르면 선택이 풀립니다. 도움말이 열려 있을 때 Esc를 누르면 도움말이 먼저 닫힙니다.")),
   ];
   const closeHelp = told(el("button", { type: "button", "data-role": "close-help" }), "Close", "닫기");
@@ -476,6 +491,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
         plain && el("ol", "told", apart(s.steps.map((x, i) => el("li", null, apart(el("span", "stamp", i + 1), el("span", null, el("b", null, names[x.at]), " " + fill(x.does))))))),
       ])],
       !plain && more && [heading("About"), more],
+      linksOf("h3", "plan", plan.links),
     ));
 
     if (parts.length === 0) map.append(el("p", null, "This plan has no parts."), el("svg", { width: 0, height: 0 }, el("g", "rings")));
@@ -548,7 +564,8 @@ ${also('        list("stuck", "Stuck: nothing left can go on", blame(thing)),\n'
         el("ol", null, apart(steps.map((s, i) => el("li", null, el("button", { type: "button", "data-at": i + 1, "aria-current": i + 1 === chosen.step ? "step" : null }, apart(el("span", "stamp", i + 1), el("span", null, names[s.at], !part[s.at] && [" ", outside()]))))))),
       ];
     }
-${also('    if (chosen.kind !== "scenario") body.push(list("", "Stages", stagesOf(thing)));\n')}    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
+    if (chosen.kind !== "scenario") body.push(linksOf("h4", chosen.kind + " " + thing.id, thing.links)${also(', list("", "Stages", stagesOf(thing))')});
+    return el("div", { class: "info", role: "region", "aria-label": "Details", "data-role": "info" }, apart(el("div", "head", apart(el("h2", null, head), button({ "data-role": "close" }, "Close"))), body));
   }
 
   const flag = (e, name, yes) => (yes ? e.setAttribute(name, "") : e.removeAttribute(name));

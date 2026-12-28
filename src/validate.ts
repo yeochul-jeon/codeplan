@@ -63,17 +63,25 @@ const ID_FORM = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 export const REFERENCE = /\{([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\}/g;
 
 export const KNOWN = {
-  plan: ["format", "name", "about", "goal", "parts", "externals", "scenarios", "tasks", "note"],
-  part: ["id", "name", "zone", "about", "start", "paths", "planned", "uses", "note"],
+  plan: ["format", "name", "about", "goal", "parts", "externals", "scenarios", "tasks", "links", "note"],
+  part: ["id", "name", "zone", "about", "start", "paths", "planned", "uses", "links", "note"],
   use: ["to", "why", "evidence", "note"],
   external: ["id", "name", "about", "note"],
   scenario: ["id", "name", "steps", "note"],
   step: ["at", "does", "note"],
-  task: ["id", "name", "status", "parts", "makes", "note"],
+  task: ["id", "name", "status", "parts", "makes", "links", "note"],
+  link: ["name", "url", "note"],
 };
 
 export const STATUSES = ["todo", "doing", "done"] as const;
 export type Status = (typeof STATUSES)[number];
+
+// A full http or https address: with a host as it is written, no @ in it, and
+// nothing that new URL drops or changes without a word.
+function isWebAddress(url: string): boolean {
+  const host = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1];
+  return host !== undefined && !host.includes("@") && !/[\\\p{White_Space}\p{Cc}\p{Cf}]/u.test(url) && URL.canParse(url);
+}
 const isStatus = (v: unknown): v is Status => STATUSES.includes(v as Status);
 
 export type Obj = Record<string, unknown>;
@@ -391,7 +399,33 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
   } else {
     arrayOf(raw.tasks).forEach((task, i) => checkTask(task, `tasks[${i}]`));
   }
+  checkLinks(raw, "links", "");
   rest(raw, "", "", KNOWN.plan);
+
+  function checkLinks(owner: Obj, at: string, who: string): void {
+    if (!("links" in owner)) return;
+    if (!Array.isArray(owner.links)) {
+      emit("bad-shape", at, `${who}\`links\` must be an array`);
+      return;
+    }
+    owner.links.forEach((link, i) => {
+      const lat = `${at}[${i}]`;
+      if (!isObj(link)) {
+        emit("bad-shape", lat, `${who}a link must be an object`);
+        return;
+      }
+      string(link, "name", `${lat}.name`, who, true);
+      // The address is not in the message: there may be a secret in it.
+      if (string(link, "url", `${lat}.url`, who, true) && !isWebAddress(link.url as string)) {
+        emit(
+          "bad-shape",
+          `${lat}.url`,
+          `${who}\`url\` must be a full http:// or https:// address, with no space, backslash or hidden character, and no @ before the path`,
+        );
+      }
+      rest(link, lat, who, KNOWN.link);
+    });
+  }
 
   function checkTask(task: unknown, at: string): void {
     if (!isObj(task)) {
@@ -463,6 +497,7 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
         }
       });
     }
+    checkLinks(task, `${at}.links`, who);
     rest(task, at, who, KNOWN.task);
   }
 
@@ -613,6 +648,7 @@ export function diagnosePlan(prepared: PreparedPlan, facts: MeasuredFacts): Diag
         });
       }
     }
+    checkLinks(part, `${at}.links`, who);
     rest(part, at, who, KNOWN.part);
   }
 

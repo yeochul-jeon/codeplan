@@ -38,6 +38,8 @@
 //   - The goal of the plan is one element for both widths: beside the name in
 //     a wide window, alone over the figures in a narrow one. With the name it
 //     is one child of app, as the name alone is without a goal.
+//   - The links of a task are under the items of its first stage that is open,
+//     those of the plan over the source.
 //   - The width of a cell comes from the room for the cells, which the style
 //     sheet leaves free: the longest row that can be in one line is.
 
@@ -249,9 +251,11 @@ export const BOARD = `
       map.querySelector(".rings").removeAttribute("class");
       for (const e of map.querySelectorAll("*")) for (const k of ["of", "by", "for", "zone", "ring"]) e.removeAttribute("data-" + k);
     }
+    const links = first && linksOf("h3", "task " + s.task, s.t.links);
     return el("div", "detail", apart(
       map && el("button", { type: "button", "data-view": "map" }, el("span", "map", map), el("b", null, "Show on the map")),
-      el("ul", null, apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")")))))))));
+      el("ul", null, apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")"))))))),
+      links && el("div", "more", apart(links))));
   }
   const entry = (x, brief) => el("li", null, el("button", { type: "button", class: brief ? "brief" : "entry", "data-item": x.id, "data-colour": hue(x.stage), title: brief ? x.name : null }, apart(
     mark(x.stage, 30, 20, 14),
@@ -301,6 +305,7 @@ export const BOARD = `
         asked.length > 0 && el("section", { class: "decide", tabindex: "-1", "aria-label": "To decide" }, apart(
           el("h2", null, "To decide " + number(asked.length)),
           five("questions", asked.map((q) => el("li", "question", apart(el("b", null, q.name), whose(q), (q.blocks || []).length > 0 && el("small", null, "Holds up: " + [...new Set(q.blocks)].map((id) => item[id].name).join("; "))))), open))))),
+      plan.links && plan.links.length > 0 && el("section", { "aria-label": "Links" }, apart(linksOf("h2", "plan", plan.links))),
       source && el("p", "source", "Progress data: " + source)))];
   }
   function lift() {
@@ -535,6 +540,7 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .narrow .stage .track { grid-area: 2 / 3 / 3 / -1; }
 .now > p { margin-top: 8px; font-size: 19px; font-weight: 600; }
 .below { display: grid; gap: 8px; margin-top: 8px; }
+.board > .below + section { margin-top: 8px; padding-top: 7px; }
 .decide h2 { padding-bottom: 5px; border-bottom: 2px solid var(--cp-ink); }
 .wide .below { grid-template-columns: minmax(0, 3.5fr) minmax(0, 1fr); }
 .wide .now:last-child { grid-column: 1 / -1; }
@@ -579,10 +585,12 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .detail .ring { stroke-width: 14; }
 .detail .map, .detail button b { display: block; margin-top: 4px; }
 .detail button b { text-decoration: underline; text-underline-offset: 3px; }
-.detail ul { flex: 1 1 200px; columns: 3 260px; column-gap: 24px; }
-.detail li { display: flex; gap: 9px; padding: 2px 0; font-size: 13px; }
+.detail > ul { flex: 1 1 200px; columns: 3 260px; column-gap: 24px; }
+.detail > ul li { display: flex; gap: 9px; padding: 2px 0; font-size: 13px; }
 .detail li .cell { margin-top: 2px; }
 .detail li b { font-weight: 500; }
+.detail .more { flex: 1 1 100%; font-size: 13px; }
+.detail h3 { margin-top: 0; font-size: inherit; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .source { margin-top: 14px; font-size: 12px; color: var(--cp-dim); }
 `;

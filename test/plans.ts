@@ -8,6 +8,10 @@ import { pageHtml } from "../src/page.js";
 import type { PlanTask } from "../src/validate.js";
 import { tempDir } from "./helpers.js";
 
+export interface Link {
+  name: string;
+  url: string;
+}
 export interface MadePart {
   id: string;
   name: string;
@@ -17,6 +21,7 @@ export interface MadePart {
   lines: number;
   files: number;
   uses?: string[];
+  links?: Link[];
 }
 export interface MadeTask {
   id: string;
@@ -26,6 +31,7 @@ export interface MadeTask {
   // The files the task makes; those in missing are not there.
   makes?: string[];
   missing?: string[];
+  links?: Link[];
 }
 export interface Made {
   name?: string;
@@ -35,6 +41,7 @@ export interface Made {
   tasks?: MadeTask[];
   externals?: { id: string; name: string }[];
   scenarios?: { id: string; name: string; steps: { at: string; does: string }[] }[];
+  links?: Link[];
   orphans?: number;
   unwatched?: number;
   // The value of a progress file. The statuses in tasks are not counted from it.
@@ -54,6 +61,7 @@ export function pageOfData(made: Made): string {
     externals: made.externals ?? [],
     scenarios: made.scenarios ?? [],
     tasks: tasks.map(({ missing: _, ...t }) => t),
+    ...(made.links !== undefined && { links: made.links }),
   };
   const read = tasks.map((t) => ({ id: t.id, status: t.status, parts: t.parts, makes: t.makes ?? [], missing: t.missing ?? [] })) as unknown as PlanTask[];
   const file = join(tempDir(), "page.html");

@@ -247,11 +247,11 @@ export class El {
     const full = { target: this, ...event };
     for (let e: El | null = this; e; e = e.parentNode) for (const fn of e.listeners.get(type) ?? []) fn(full);
   }
-  // A click of the user: a button takes the focus, one that is disabled or
+  // A click of the user: a button or a link takes the focus, one that is disabled or
   // hidden with visibility nothing.
   click() {
     if (this.disabled || visibility(this) === "hidden") return;
-    if (this.name === "button") this.focus();
+    if (this.name === "button" || this.name === "a") this.focus();
     this.dispatch("click");
   }
   // Whether the style sheet leaves it and all around it a place.
@@ -498,7 +498,7 @@ export function openViewer(
   doc.emptied = () => void (scroll.y = 0);
   doc.scrolled = () => scroll.y;
   const context = {
-    document: doc, window, location, history, localStorage,
+    document: doc, window, location, history, localStorage, URL,
     ...(language !== undefined && { navigator: { language: language ?? undefined } }),
     getComputedStyle: (el: El) => ({ visibility: visibility(el) }),
     innerWidth: size.width, innerHeight: size.height,

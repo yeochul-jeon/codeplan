@@ -272,7 +272,10 @@ aside .row + .row { margin-top: 1px; }
 .scenario[aria-pressed="true"] { font-weight: 700; }
 .scenario, .link { text-decoration: underline; text-decoration-color: var(--cp-line); text-underline-offset: 3px; overflow-wrap: anywhere; }
 
-.about-plan { overflow-wrap: anywhere; }
+.about-plan, .links { overflow-wrap: anywhere; }
+.links li { margin-top: 3px; }
+.links a { color: var(--cp-ink); text-underline-offset: 3px; }
+.links .host { color: var(--cp-dim); }
 .plain .about-plan { font-size: 21px; line-height: 1.3; font-weight: 600; }
 .plain h3 { margin-top: 22px; }
 .structure { display: grid; grid-template-columns: 14px 1fr auto; gap: 9px; align-items: baseline; margin: 5px 0; overflow-wrap: anywhere; }

@@ -66,6 +66,7 @@ counts files and lines for each part from its `paths`.
 | `externals` | no | Things the code uses that are not in this repository (databases, outside APIs, other repositories). Missing means `[]`. |
 | `scenarios` | no | Paths one request takes through parts and externals. Missing means `[]`. |
 | `tasks` | no | Units of work, each with its status. Missing means `[]`. |
+| `links` | no | Addresses outside the repository for the whole plan, each with a name (see below). Missing means `[]`. |
 | `note` | no | A note for people. |
 
 ### Part
@@ -80,6 +81,7 @@ counts files and lines for each part from its `paths`.
 | `paths` | yes | One or more globs: the files this part owns. |
 | `planned` | no | `true` for a part whose code is not written yet (see below). `false` is the same as leaving it out. |
 | `uses` | no | The parts and externals this part uses. Missing means `[]`. |
+| `links` | no | Addresses outside the repository for this part, each with a name (see below). Missing means `[]`. |
 | `note` | no | A note for people. |
 
 A planned part lets the plan come before the code. It needs `paths` like
@@ -97,6 +99,14 @@ remove `planned` in the change that adds the code. The tool never changes
 | `to` | yes | The id of a part or an external. |
 | `why` | no | What it is used for. |
 | `evidence` | no | An array of strings, each written as `file:line` or `file:line#stamp`: a path from the repository root, a colon, a line number of 1 or more, and optionally `#` and the [stamp](#stamps) of that line. `check` looks whether the file is there and has that many lines and, with a stamp, whether the line has the stamp, and says so in an info line when not (see [diagnostics](diagnostics.md)). Without a stamp it does not read the line. |
+| `note` | no | A note for people. |
+
+### An element of `links`
+
+| Field | Required | What to write |
+|---|---|---|
+| `name` | yes | The name shown on the page. May be empty; the page then shows the address. |
+| `url` | yes | The full address, beginning with `http://` or `https://`. |
 | `note` | no | A note for people. |
 
 ### External
@@ -128,6 +138,7 @@ remove `planned` in the change that adds the code. The tool never changes
 | `status` | yes, but see below | `todo`, `doing` or `done`, in exactly these letters. |
 | `parts` | no | The ids of the parts the task works on. Missing means `[]`. An id written twice counts once. |
 | `makes` | no | The files the task is to make, as paths from the repository root. Missing means `[]`. A path written twice counts once. |
+| `links` | no | Addresses outside the repository for this task, each with a name (see below). Missing means `[]`. |
 | `note` | no | A note for people. |
 
 A task is a unit of work that people write down with its status. One task
