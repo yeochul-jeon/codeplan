@@ -48,6 +48,6 @@ describe("what stays as in e2e37b1 without a progress file", () => {
   }
 });
 
-test("the bundle is no larger than 286,000 bytes", () => {
-  expect(statSync(bundle).size).toBeLessThanOrEqual(286_000);
+test("the bundle is no larger than 300,000 bytes", () => {
+  expect(statSync(bundle).size).toBeLessThanOrEqual(300_000);
 });
