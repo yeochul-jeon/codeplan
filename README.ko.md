@@ -14,9 +14,9 @@ part와 그 part를 쓰는 part를, task를 고르면 만들 파일 가운데
 
 계획에는 두 가지 내용이 있습니다. 사람이 쓰는 것: 저장소를 part로 나눈
 것과 각 part의 이름과 설명, 어느 part가 어느 part를 쓰는지, part가 쓰는
-바깥 시스템(external), 요청 하나를 part를 거쳐 따라가는 scenario, 그리고
-task(상태와 만들 파일을 적은 일 단위). 도구가
-세는 것: 각 part가 가진 파일과 줄 수이며, 계획 파일의 glob 패턴으로
+바깥 시스템(external), 요청 하나를 part를 거쳐 따라가는 scenario,
+task(상태와 만들 파일을 적은 일 단위), 이 계획의 목표, 저장소 밖의 문서로
+가는 링크. 도구가 세는 것: 각 part가 가진 파일과 줄 수이며, 계획 파일의 glob 패턴으로
 셉니다. 이 둘로 codeplan은 HTML page 하나를 씁니다. 이 page는 part를
 그리고, 읽는 사람이 scenario를 한 step씩 넘겨 볼 수 있게 합니다.
 
@@ -171,7 +171,7 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
   파일의 import는 읽지 않습니다. 별칭은 `tsconfig.json`이나
   `jsconfig.json`의 `paths`와 `baseUrl`만 씁니다.
 - scenario는 손으로 한 step씩 넘깁니다. 자동 재생은 없습니다.
-- 테마 선택은 page가 아니라 브라우저마다 저장됩니다.
+- 테마와 도움말의 언어는 page가 아니라 브라우저마다 저장됩니다.
 - 이름에 역슬래시가 든 파일은 `start`로 쓸 수 없습니다.
 - `draft`는 설정 파일의 `roots`를 glob이 아니라 일반 경로로만 읽습니다.
 - page는 밖에서 아무것도 불러오지 않고 절대 경로나 시간이 들어 있지
@@ -180,6 +180,9 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
   다르게 쓰므로, `update`를 한 번 돌릴 때까지 `check`가 page마다 outdated로
   알립니다. 높이 그림, 확대·축소, part 사이의 선은 이제 page에 없습니다.
   part를 고르면 무엇을 쓰는지 보입니다.
+- 전에 쓰던 `codeplan.mjs`는 계획 파일의 `goal`과 `links`를 모릅니다. 이
+  키가 있으면 오류로 알리고 종료 코드 2로 끝납니다. 새 도구를 먼저 복사한
+  다음 적으십시오.
 - page는 상자를 브라우저에서 놓으므로, 글꼴이나 창 크기가 다르면 상자의
   자리가 다를 수 있습니다.
 - 어느 part도 쓰지 않고, 어느 step의 자리도 아니고, 어느 글에도 나오지

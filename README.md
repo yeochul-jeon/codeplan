@@ -13,8 +13,9 @@ pull request, or without CI, from a pre-push hook or on a schedule.
 The plan has two kinds of content. Written by people: the repository split
 into parts, with a name and a description for each, which parts use which,
 the outside systems they use (externals), scenarios that follow one
-request through the parts, and tasks: units of work with a status and the
-files each is to make. Counted by the tool: the files and lines each
+request through the parts, tasks (units of work with a status and the
+files each is to make), the goal of the plan, and links to pages outside
+the repository. Counted by the tool: the files and lines each
 part owns, from glob patterns in the plan file. From both, codeplan writes a
 single HTML page that draws the parts and lets a reader step through a
 scenario.
@@ -169,7 +170,8 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
   `.astro` files. For aliases it uses only the `paths` and `baseUrl` of
   `tsconfig.json` or `jsconfig.json`.
 - A scenario is stepped through by hand; there is no automatic playback.
-- The theme choice is kept per browser, not in the page.
+- The theme and the language of the help are kept per browser, not in the
+  page.
 - A file whose name contains a backslash cannot be written as a `start`.
 - `draft` reads `roots` from the config file only as plain paths, not as
   globs.
@@ -179,6 +181,9 @@ cp -R /path/to/codeplan/skill/codeplan ~/.claude/skills/codeplan
   as outdated until you run `update` once. The raised picture, zooming and
   the lines between parts are no longer on the page; choose a part to see
   what it uses.
+- An older `codeplan.mjs` does not know `goal` and `links` in the plan file:
+  it reports them as errors and exits with 2. Copy the new tool before you
+  write them.
 - The page places the boxes in the browser, so another font or window size
   can show them in other places.
 - An external that no part uses, no step is at and no text names is not on

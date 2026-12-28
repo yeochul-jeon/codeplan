@@ -168,6 +168,9 @@ words in `does`, or a scenario of its own.
 Each field is described in [plan file](docs/plan-file.md). What to put in
 each:
 
+- `goal`: what the work in this plan is to achieve, in a sentence or two;
+  `about` says what the repository is. Write only what the person said or
+  what is written in the repository. When neither says it, ask the person.
 - Part `name`: what the people working on the code call this part. The page
   shows the id when it is empty.
 - Part `about`: what the part is and why it is separate from its neighbours,
@@ -197,6 +200,10 @@ each:
   root, not globs). The page shows for each task how many of the files in
   `makes` are there. A task that only changes files that are already there
   has no `makes`, only its `status`.
+- `links`: addresses outside the repository, each with a `name` and a `url`,
+  on the top level, on a part or on a task. Write only addresses the person
+  gave you, and none with a password, a key or a token in it: everybody who
+  gets the page can read them.
 - `note`: a note for people anywhere; the tool keeps it and does not read it.
 
 Write a use only when the code shows it: an import, a call, a client, a
@@ -414,6 +421,9 @@ Copy the new `codeplan.mjs` over `docs/codeplan/codeplan.mjs`, run `update`,
 then `check`, and commit both the tool and the page. A new version may draw
 the page differently, so until `update` runs, `check` reports the page as out
 of date even when the plan file and the code did not change.
+
+Copy the new `codeplan.mjs` before you write `goal` or `links`; an older one
+reports them as errors and exits with 2.
 
 ```sh
 cp "${CLAUDE_SKILL_DIR}/codeplan.mjs" docs/codeplan/codeplan.mjs

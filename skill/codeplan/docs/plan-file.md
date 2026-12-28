@@ -1,14 +1,15 @@
 # Plan file
 
 The plan file is `<home>/plan.json` (by default `docs/codeplan/plan.json`).
-People write its names, descriptions, `uses`, scenarios and tasks; the tool
-counts files and lines for each part from its `paths`.
+People write its names, descriptions, goal, `uses`, scenarios, tasks and
+links; the tool counts files and lines for each part from its `paths`.
 
 ```json
 {
   "format": 1,
   "name": "shop",
   "about": "The web shop. {cart} sends orders to {pay}, which records them in {ledger}.",
+  "goal": "Customers get their money back without a call to the shop.",
   "parts": [
     {
       "id": "cart",
@@ -28,6 +29,7 @@ counts files and lines for each part from its `paths`.
       "about": "Charges cards and writes each charge to {ledger}.",
       "paths": ["src/pay/**"],
       "uses": [{ "to": "ledger" }],
+      "links": [{ "name": "Card provider manual", "url": "https://provider.example/manual" }],
       "note": "Card details never reach this repository."
     }
   ],
@@ -46,8 +48,18 @@ counts files and lines for each part from its `paths`.
     }
   ],
   "tasks": [
-    { "id": "refunds", "name": "Refunds", "status": "doing", "parts": ["pay"], "makes": ["src/pay/refund.ts"] },
+    {
+      "id": "refunds",
+      "name": "Refunds",
+      "status": "doing",
+      "parts": ["pay"],
+      "makes": ["src/pay/refund.ts"],
+      "links": [{ "name": "Refund rules", "url": "https://docs.example/refund-rules" }]
+    },
     { "id": "basket-total", "name": "Basket total", "status": "done", "parts": ["cart"], "makes": ["src/cart/checkout.ts"] }
+  ],
+  "links": [
+    { "name": "Release schedule", "url": "https://wiki.example/shop/schedule" }
   ]
 }
 ```
@@ -167,6 +179,40 @@ Tasks change nothing else: not the watch set, not which part owns a file,
 not the counts of a part. On the page, how many tasks there are and which
 parts they are on can move the boxes; their status and names do not.
 
+## Goal
+
+`about` says what the repository is. `goal` says what the work in this plan
+is to achieve. When the plan changes, change `goal` and leave `about` as it
+is. A goal that is empty or has only spaces is the same as none. Where the
+page shows it is in [page](page.md#what-it-draws).
+
+## Links
+
+`links` can be on the top level, on a part and on a task, for what is outside
+the repository: a schedule, a manual, an order. The page shows them in the
+written order. A link that is there twice is shown twice.
+
+- `name` and `url` are both required. When `name` is empty, the page shows
+  the address.
+- `url` begins with `http://` or `https://` and has a host after it.
+- `url` has no `@` before the path: `https://shop.example@wiki.example` goes
+  to `wiki.example`.
+- `url` has no space, no backslash and no hidden character, such as a tab, a
+  line break or a zero-width space.
+
+`wiki.example/schedule`, `../schedule.md` and `https://buyer@wiki.example`
+are errors. A file in the repository cannot be a link. `check` does not look
+whether an address answers, and no command opens one.
+
+The names and addresses of links are in the page as they are written, so when
+you share the page outside, the addresses of your inside pages go with it.
+
+## Older versions of codeplan.mjs
+
+A `codeplan.mjs` from before `goal` and `links` does not know these keys. It
+reports each of them as an error and exits with 2. Copy the new
+`codeplan.mjs` first, and then write them.
+
 ## Rules
 
 - An id is not empty, uses only lowercase ASCII letters, digits and
@@ -180,7 +226,8 @@ parts they are on can move the boxes; their status and names do not.
 - `start` and each path in `makes` follow the path form in
   [config](config.md#path-values). A file name with a backslash cannot be
   written as a `start`.
-- Text fields (`name`, `about`, `why`, `does`, `zone`) may be empty.
+- Text fields (`name`, `about`, `goal`, `why`, `does`, `zone`) may be empty.
+  The `name` of a link may be empty too; its `url` may not.
 - An unknown key is an error, except `note`, which any object may have. The
   tool keeps `note` but does not read it.
 - There are no fields for position, size, shape or colour. The page works
@@ -221,10 +268,10 @@ array of strings.
 
 ## References in text
 
-In `about` (top level, part, external), `why` and `does`, `{id}` names a part
-or external. The page shows the name in its place.
+In `about` (top level, part, external), `goal`, `why` and `does`, `{id}`
+names a part or external. The page shows the name in its place.
 Only `{` + an id + `}` is a reference; other braces are plain text. Braces in
-`name`, `zone` and `note` are never references.
+`name`, `zone`, `note` and the `url` of a link are never references.
 
 ## When a key appears twice
 

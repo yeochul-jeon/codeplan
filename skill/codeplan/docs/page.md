@@ -16,17 +16,21 @@ pixels the list is under the map.
 
 - Over the map: the names of the tasks that are `doing`, in large letters,
   and from two tasks on their number, as in `2 tasks doing`.
-  When there is no such task, the name of the plan and the first sentence of
-  its `about` are there. The line below has the number of tasks with each
-  status and of parts in each state.
+  When there is no such task, the name of the plan and its `goal` are there,
+  or the first sentence of its `about` when it has no goal. Otherwise these
+  are at the top of the list, or under the names of the tasks in a narrow
+  window. The line below has the number of tasks with each status and of
+  parts in each state.
 - On the map: an area for each `zone`, with its name and line count, and in
   it a box for each part. The zones with the most lines come first.
 - Under the map: the total line and file counts (in a plan without tasks
   they are over the map), the number of orphan and of unwatched files when
   there are any, and the numbers of the open tasks with no place on the map.
 - In the list: the tasks, the scenarios, and the whole `about` of the plan
-  when it is longer than its first sentence. What you choose is shown there
-  too, in the info pane.
+  when it is longer than its first sentence. In a plan with a goal the whole
+  `about` is always there, unless it is empty. The links of the plan are at
+  the end, under `Links`. What you choose is shown in the list too, in the
+  info pane.
 
 A box has the name of the part, or the id when the name is empty, and its
 line and file counts; a narrow box has the line count alone. Where there is
@@ -37,6 +41,11 @@ above the rest of the name. A planned part has a dashed border and the word
 `planned` in place of the counts where there is room. A name that does not
 fit ends in `…`; the info pane has all of it. Text from the plan file is
 always shown as text, never as HTML.
+
+A link shows its name and after it the host it goes to. When the name is
+empty, the address is there in place of both. A click opens the address in a
+new tab and leaves the page as it is. Before the click the page asks for
+nothing at that address.
 
 An external has no box. Its name is shown where a part uses it, where a step
 of a scenario is at it, and where a text names it. An external that none of
@@ -79,6 +88,7 @@ two buttons are not there and the page is the map.
 
 The board has, from the top:
 
+- the goal of the plan when it has one, in a wide window beside the name;
 - the numbers of items by status and the number of questions. A number with
   a list on the board goes to it. When a list starts below the window, its
   first entries are beside the number;
@@ -88,11 +98,13 @@ The board has, from the top:
   stage can end later;
 - `Now`: the items that are doing, blocked, waiting, or can start. Click one
   to go to its stage;
-- `To decide`: the questions.
+- `To decide`: the questions;
+- `Links`: the links of the plan, when it has some.
 
 Click a row to open its items, and again to close them. For a stage of a
-task this is choosing the task, on the map too. What is chosen stays when the
-view changes.
+task this is choosing the task, on the map too. The links of the task are
+then under the items, in the first of its stages. What is chosen stays when
+the view changes.
 
 On the map, a black mark with a white bar is on each task that is `stuck`: on
 its boxes and at its number. The line of the states then has the mark with
@@ -111,12 +123,12 @@ boxes.
 
 The places come from the parts with their zones, names and line counts, from
 which parts are planned, from the number of tasks, in all and on each part,
-and from the window. In a plan without tasks the name of the plan and the
-first sentence of its `about` count too in a wide window: when they take
-more lines, the map can get less height. The status and the name of a task
-move no box, and neither do `uses`, externals and scenarios. The widths of
-the letters count too, so two computers with different fonts can show the
-boxes in slightly different places.
+and from the window. In a plan without tasks the name of the plan and its
+goal, or the first sentence of its `about`, count too in a wide window: when
+they take more lines, the map can get less height. The status and the name
+of a task move no box, and neither do `uses`, externals, scenarios and links.
+The widths of the letters count too, so two computers with different fonts
+can show the boxes in slightly different places.
 
 ## Tasks
 
@@ -161,13 +173,13 @@ choice. While the help is open, Esc closes the help and the choice stays;
 the next Esc ends it.
 
 - A part: the pane has its counts, its state, its `about`, what it uses,
-  what uses it, and its tasks. On the map, a solid ring is around each part
-  it uses and a dashed one around each part that uses it. Where both are
-  true the ring is solid. The headings of the two lists say which ring is
+  what uses it, its tasks and its links. On the map, a solid ring is around
+  each part it uses and a dashed one around each part that uses it. Where
+  both are true the ring is solid. The headings of the two lists say which ring is
   theirs, when the map has one. A use of itself is left out, and a repeated use is
   shown once.
 - A task: the pane has its status, `<n> of <m> files` for the paths in
-  `makes`, the files that are not there yet, and its parts.
+  `makes`, the files that are not there yet, its parts and its links.
 - A scenario: see the next section.
 
 The names of parts and tasks in the pane are buttons that choose them. The
@@ -220,8 +232,9 @@ A theme button beside the plan's name switches between `auto`, `light` and
 `dark`. `auto` follows the system setting. The choice is kept in the
 browser's local storage under `codeplan-theme`, so it is per browser, not
 in the page file. If the storage cannot be used, the page opens in `auto`
-and the button still works for that visit. Nothing else is kept: what is
-chosen is in the address alone.
+and the button still works for that visit. The language of the help is kept
+in the same way, under `codeplan-help-language`. Nothing else is kept: what
+is chosen is in the address alone.
 
 Every colour on the page is one of these tokens:
 
