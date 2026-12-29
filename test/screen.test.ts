@@ -227,7 +227,7 @@ test("the numbers of the steps are over no text of another box in the known maps
       }
     }
   }
-}, 20000);
+});
 
 describe("made-up plans drawn", () => {
   // Every text in its box; every part, zone area, number and check once.
@@ -313,7 +313,7 @@ test("the numbers of tasks are 21 pixels high or more in a wide window and 18 in
   expect(lowest(1366)).toBeGreaterThanOrEqual(21);
   expect(lowest(700)).toBeGreaterThanOrEqual(18);
   expect(lowest(320)).toBeGreaterThanOrEqual(18);
-}, 20000);
+});
 
 test("the strokes of a number of any height have a width of 0 or more", () => {
   const made: Made = { parts: [part("a")], tasks: [task("t", "todo", ["a"]), task("d", "doing", ["a"]), ...Array.from({ length: 5 }, (_, i) => task(`h${i}`, "todo", []))] };
