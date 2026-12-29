@@ -38,7 +38,13 @@ const has = (v: Viewer) => v.doc.activeElement;
 const isBare = (v: Viewer) => v.doc.documentElement.matches(".folded");
 const rect = (e: El) => e.getBoundingClientRect();
 const main = (v: Viewer) => v.one("main");
-const room = (v: Viewer) => main(v).style["paddingBottom"] ?? "";
+// The room at the end of the map. The browser keeps the same free when it
+// scrolls to what gets the focus, so that Tab brings no box under the pane.
+const room = (v: Viewer) => {
+  const { paddingBottom = "", scrollPaddingBottom = "" } = main(v).style;
+  expect(scrollPaddingBottom).toBe(paddingBottom);
+  return paddingBottom;
+};
 const kept = (v: Viewer) => [...(v.storage as Map<string, string>)];
 const over = (a: El, b: El) => {
   const [p, q] = [rect(a), rect(b)];
@@ -106,10 +112,12 @@ describe("the button", () => {
     }
   });
 
-  test("in the list the longest word of the name keeps whole, and the buttons go under it when they must", () => {
+  test("in the list the buttons go under a name that has no room beside them in one line", () => {
     const rules = rulesOf(readFileSync(pageOfData(planOf(1)), "utf8"));
     const v = open(planOf(1), new Map());
-    expect(["overflow-wrap", "max-width"].map((k) => won(rules, v.one("aside h1"), k))).toEqual(["break-word", "100%"]);
+    // The name asks for its whole width, so the buttons wrap before it does.
+    expect(["flex", "overflow-wrap", "max-width"].map((k) => won(rules, v.one("aside h1"), k))).toEqual(["1 1 auto", "break-word", "100%"]);
+    expect(won(rules, v.one("aside .top"), "flex-wrap")).toBe("wrap");
     expect(won(rules, v.one("#tools"), "margin-left")).toBe("auto");
   });
 });
@@ -151,10 +159,8 @@ describe("the map", () => {
     v.one("aside").scrollTop = 90;
     for (const bare of [true, false]) {
       fold(v).click();
-      expect([isBare(v), v.state().pressed, main(v).scrollTop, v.one("aside").scrollTop]).toEqual([bare, ["part p0"], 120, bare ? v.one("aside").scrollTop : 0]);
+      expect([isBare(v), v.state().pressed, main(v).scrollTop, v.one("aside").scrollTop]).toEqual([bare, ["part p0"], 120, 0]);
       expect(["done", "used-by"].map((k) => v.one(`details[data-list="${k}"]`).hasAttribute("open"))).toEqual([true, true]);
-      // There is no list to scroll while it is hidden.
-      v.one("aside").scrollTop = 0;
     }
   });
 });
@@ -240,6 +246,10 @@ describe("the info pane over the map", () => {
     // It makes no row of the grid.
     expect(won(rules, v.one(".pane"), "position")).toBe("absolute");
     expect(page).toContain("@media (max-width: 1439px) { .folded .wide .info { width: 294px; } }");
+    // The buttons of the views are as wide, and the line ends 16 before them.
+    const file = readFileSync(pageOfData(planOf(1, true)), "utf8");
+    expect(file).toContain("\n.folded aside > :is(.top, #tools) { padding-right: 384px; }\n@media (max-width: 1439px) { .folded aside > :is(.top, #tools) { padding-right: 310px; } }\n");
+    expect(file).toContain("@media (max-width: 1439px) { #bar.right { width: 294px; } }");
     fold(v).click();
     expect([get("position"), won(rules, v.one(".pane"), "position")]).toEqual([undefined, undefined]);
   });
@@ -343,6 +353,25 @@ describe("a step", () => {
     const v = open(big, HIDDEN(), "#scenario=go&step=2", 1440, 700);
     expect(rect(v.card("p11")).height).toBeGreaterThan(free(v)[1] - 40);
     inSight(v, number(v));
+  });
+
+  test("is looked for again after the board when the map was drawn again there, and else the map is where it was", () => {
+    const v = open(planOf(1, true), HIDDEN(), "#scenario=go&step=2", 1440, 1100);
+    const away = (then: () => void) => {
+      main(v).scrollTop = 0;
+      view(v, "board").click();
+      then();
+      view(v, "map").click();
+      return main(v).scrollTop;
+    };
+    expect(away(() => {})).toBe(0);
+    expect(away(() => size(v, 1440, 700))).toBeGreaterThan(0);
+    inSight(v, v.card("p11"), number(v));
+    expect(away(() => {})).toBe(0);
+    // With the list the map stays where it was, as before.
+    fold(v).click();
+    v.doc.scrolls.length = 0;
+    expect([away(() => size(v, 1440, 800)), v.doc.scrolls]).toEqual([0, []]);
   });
 
   test("closing the help is no new choice for the board", () => {
@@ -477,7 +506,7 @@ describe("what has the focus under the pane", () => {
     }
   });
 
-  test("comes out also when the help closes, the list goes, the view is back, the size changes and the address does", () => {
+  test("comes out also when the view is back, the size changes and the address does", () => {
     const start = (hash: string, storage: Storage = HIDDEN()) => {
       const v = open(planOf(1, true), storage, hash);
       const p = parted(open(planOf(1, true))).under[0]!;
@@ -497,6 +526,117 @@ describe("what has the focus under the pane", () => {
     back.v.one("[data-stage]").focus();
     back.v.navigate("#part=p0");
     clear(back);
+  });
+
+  // Small parts, some of which the help and the pane cover whole.
+  const MANY = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, zone: `z${i % 4}`, lines: 9000, files: 1 }));
+  const many = (file = false) => planOf(1, file, { parts: MANY, scenarios: [{ id: "go", name: "Go", steps: ["p0", "p39"].map((at) => ({ at, does: "" })) }] });
+
+  test.each(["#part=p0", "#scenario=go&step=1", "#scenario=go&step=2"])("comes out when it has closed the help, also with a scenario: %s", (hash) => {
+    const v = open(many(), HIDDEN(), hash);
+    main(v).scrollTop = 0;
+    const under = MANY.filter(({ id }) => rect(v.card(id)).left >= 1440 - 368 && over(v.card(id), v.one(".info")));
+    expect(under.length).toBeGreaterThan(0);
+    for (const { id } of under) {
+      main(v).scrollTop = 0;
+      question(v).click();
+      v.card(id).focus();
+      expect([help(v).shown, has(v), over(v.card(id), v.one(".info"))], id).toEqual([false, v.card(id), false]);
+      // By the least: the box is right over the pane.
+      expect(rect(v.one(".info")).top - rect(v.card(id)).bottom, id).toBeLessThan(1);
+    }
+    // Closed in another way, it is the step that is looked for.
+    if (hash.startsWith("#part")) return;
+    main(v).scrollTop = 5000;
+    question(v).click();
+    v.press("Escape");
+    const now = rect(v.one(".steps [aria-current]").closest(".card")!);
+    expect([has(v), now.top >= 40, now.bottom <= rect(v.one(".info")).top]).toEqual([question(v), true, true]);
+  });
+
+  test("is the button when the list goes or comes, which nothing covers", () => {
+    const v = open(planOf(1), new Map(), "#part=p0");
+    for (const bare of [true, false, true]) {
+      v.card("p1").focus();
+      main(v).scrollTop = 200;
+      fold(v).click();
+      expect([isBare(v), has(v), main(v).scrollTop, fold(v).closest("main")]).toEqual([bare, fold(v), 200, null]);
+    }
+  });
+
+  test("comes out from under the line and from outside the window, also when nothing is chosen any more", () => {
+    const v = open(many(), HIDDEN(), "", 1440, 500);
+    const seen = (id: string) => rect(v.card(id)).top >= 40 && rect(v.card(id)).bottom <= 500;
+    // At the left of the pane, so that it covers none of these.
+    const left = MANY.filter(({ id }) => rect(v.card(id)).right <= 1440 - 368).filter((_, i) => i % 6 === 0);
+    const at = (id: string, y: number) => {
+      main(v).scrollTop = 0;
+      main(v).scrollTop = rect(v.card(id)).top - y;
+    };
+    let tried = 0;
+    for (const { id } of left) for (const end of [() => v.press("Escape"), () => v.click('[data-role="close"]'), () => v.click(`[data-part="${id}"]`)]) {
+      const { height } = rect(v.card(id));
+      // Partly under the line, and partly below the window.
+      for (const [y, edge] of [[20, "top"], [500 - height + 20, "bottom"]] as const) {
+        at(id, y);
+        if (rect(v.card(id)).top !== y) continue;
+        tried++;
+        v.click(`[data-part="${id}"]`);
+        expect(rect(v.card(id))[edge], id).toBe(edge === "top" ? 40 : 500);
+        at(id, y);
+        end();
+        expect([has(v), v.state().pressed], id).toEqual([v.card(id), []]);
+        expect(rect(v.card(id))[edge], id).toBe(edge === "top" ? 40 : 500);
+      }
+      // All of it in sight: nothing moves.
+      at(id, 60);
+      const down = main(v).scrollTop;
+      v.click(`[data-part="${id}"]`);
+      expect(main(v).scrollTop, id).toBe(down);
+      end();
+      expect([seen(id), main(v).scrollTop], id).toEqual([true, down]);
+    }
+    expect(tried).toBeGreaterThan(9);
+    // What the reader has scrolled out of the window comes back with its end.
+    v.click('[data-part="p0"]');
+    main(v).scrollTop = 5000;
+    v.press("Escape");
+    expect(seen("p0")).toBe(true);
+  });
+
+  test("in the pane is in sight after the page is drawn again, and the pane is scrolled as it was", () => {
+    const pane = (v: Viewer) => v.one(".info");
+    for (const file of [false, true]) {
+      const v = open(planOf(1, file, { parts: PARTS.map((p, i) => ({ ...p, links: i ? [] : Array.from({ length: 9 }, (_, k) => ({ name: `L${k}`, url: "https://wiki.example/" })) })) }), HIDDEN(), "#part=p0", 1439);
+      v.doc.contentHeight = 3000;
+      const low = () => v.all(".info a")[4]!;
+      const inPane = (e: El) => rect(e).top >= rect(pane(v)).top && rect(e).bottom <= rect(pane(v)).bottom;
+      low().focus();
+      pane(v).scrollTop = rect(low()).top - rect(pane(v)).top - 150;
+      expect([pane(v).scrollTop > 100, inPane(low())]).toEqual([true, true]);
+      for (const redraw of [() => size(v, 1440), () => size(v, 1440, 901), ...(file ? [() => {
+        v.navigate("#part=p0&view=board");
+        size(v, 1440, 850);
+        v.one("[data-stage]").focus();
+        v.navigate("#part=p0");
+      }] : [])]) {
+        const [down, link] = [pane(v).scrollTop, low()];
+        redraw();
+        expect([low() === link, has(v) === low(), pane(v).scrollTop, inPane(low())]).toEqual([false, true, down, true]);
+      }
+      // The lines break elsewhere in a wider pane, so the link is higher.
+      size(v, 1439);
+      v.one(".info a").focus();
+      const first = v.one(".info a");
+      pane(v).scrollTop += rect(first).top - rect(pane(v)).top - 20;
+      expect(inPane(first)).toBe(true);
+      v.doc.contentHeight = 2400;
+      size(v, 1440);
+      expect([has(v), inPane(v.one(".info a"))]).toEqual([v.one(".info a"), true]);
+      // Another choice begins at the top.
+      v.click('[data-part="p1"]');
+      expect(pane(v).scrollTop).toBe(0);
+    }
   });
 
   test("with a scenario only the step moves the map", () => {

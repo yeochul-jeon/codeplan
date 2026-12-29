@@ -16,6 +16,9 @@
 //     the focus when the board opened, and like a selector for it, for when
 //     the page was drawn again since then. stood is where the heading of the
 //     stages was: names that came or went over it do not move the rows.
+//     mapped is the drawing that the map was left with: when it has been drawn
+//     again since then, a step over the pane is looked for once more. read is
+//     where the pane over the map was scrolled.
 //   - A stage that is not linked to a task is a fourth thing that can be
 //     chosen. The functions of the map take it for nothing chosen.
 //     After such a choice the list beside the map starts at the info pane.
@@ -54,6 +57,8 @@ export const BOARD = `
   let like = "";
   let tall = 0;
   let stood = 0;
+  let mapped;
+  let read;
   const downs = {};
   const { source, questions = [] } = data.progress;
   const clock = new Date();
@@ -162,6 +167,7 @@ export const BOARD = `
   function turn() {
     if (view === seen) return;
     if (seen === "board") stood = stands();
+    else [mapped, read] = [drawn, (app.querySelector(".info") || {}).scrollTop];
     const had = document.activeElement;
     downs[seen] = [scrollY, ...[...app.children].map((e) => e.scrollTop)];
     if (view === "board") like = app.contains(had) ? keys((opener = had)) : "";
@@ -173,7 +179,8 @@ export const BOARD = `
     if (news) tops[1] = 0;
     [...app.children].forEach((e, i) => { e.scrollTop = tops[i] || 0; });
     scrollTo(0, view === "board" && down ? down + stands() - stood : down);
-    if (news) toStep();
+    if (bare() && !news && read) app.querySelector(".info").scrollTop = read;
+    if (news || (bare() && mapped !== drawn)) toStep();
     due = "";
     if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
     clear();

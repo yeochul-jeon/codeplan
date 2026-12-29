@@ -116,7 +116,7 @@ export class El {
   title = "";
   style: Record<string, string> = {};
   listeners = new Map<string, ((event: unknown) => void)[]>();
-  scrollTop = 0;
+  private down = 0;
   constructor(
     readonly name: string,
     readonly doc: FakeDocument,
@@ -287,6 +287,19 @@ export class El {
     // What is not shown has no size and no place.
     const { x, y, w, h } = this.shown ? boxOf(this) : { x: 0, y: 0, w: 0, h: 0 };
     return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h };
+  }
+  // As in a browser, what is not shown, or has no box of its own, is not
+  // scrolled. The info pane over the map ends with its content.
+  private get scrolls() {
+    return this.shown && !(this.name === "aside" && this.doc.bare);
+  }
+  get scrollTop() {
+    return this.scrolls ? this.down : 0;
+  }
+  set scrollTop(to: number) {
+    if (!this.scrolls) return;
+    const end = this.doc.bare && this.matches(".info") ? this.doc.contentHeight + 3 - boxOf(this).h : Infinity;
+    this.down = Math.max(0, Math.min(to, end));
   }
   get clientWidth() {
     return this.shown ? this.doc.widthOf(this) : 0;
@@ -620,7 +633,8 @@ function boxOf(el: El): Box {
   return (el.doc.bare && bareBox(el)) || plainBox(el);
 }
 // Without the list: main under a line of 40, the map 108 lower and moved by
-// what main is scrolled, the info pane and the help at the right.
+// what main is scrolled, the info pane and what is in it, and the help at the
+// right.
 function bareBox(el: El): Box | null {
   const { width, height } = el.doc.size();
   const side = width >= 1440 ? 368 : 294;
@@ -629,6 +643,13 @@ function bareBox(el: El): Box | null {
   if (el.matches(".info")) {
     const h = Math.min(height * 0.46, el.doc.contentHeight + 3);
     return { x: width - side, y: height - h, w: side, h };
+  }
+  // What takes the focus in the pane: one under the other, as high as fits.
+  const pane = el.closest(".info");
+  if (pane) {
+    const [at, all] = [boxOf(pane), pane.querySelectorAll("button, summary, a")];
+    const h = el.doc.contentHeight / all.length;
+    return { x: at.x + 16, y: at.y + 3 + all.indexOf(el) * h - pane.scrollTop, w: 200, h };
   }
   const main = el.closest("main");
   if (!main) return null;

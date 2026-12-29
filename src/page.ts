@@ -152,7 +152,7 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .narrow [data-role="fold"] { display: none; }
 .wide.plain main .top { position: relative; }
 .wide.plain main [data-role="fold"] { position: absolute; right: 0; top: calc(100% + 5px); }
-.wide aside h1 { max-width: 100%; overflow-wrap: break-word; }
+.wide aside h1 { flex: 1 1 auto; max-width: 100%; overflow-wrap: break-word; }
 .wide aside #tools { margin-left: auto; }
 #tools .help-button { margin-right: 3px; padding: 3px 0; line-height: inherit; }
 .help-button[aria-expanded="true"] { background: var(--cp-ink); color: var(--cp-panel); }

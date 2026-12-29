@@ -1688,6 +1688,8 @@ var BOARD = `
   let like = "";
   let tall = 0;
   let stood = 0;
+  let mapped;
+  let read;
   const downs = {};
   const { source, questions = [] } = data.progress;
   const clock = new Date();
@@ -1796,6 +1798,7 @@ var BOARD = `
   function turn() {
     if (view === seen) return;
     if (seen === "board") stood = stands();
+    else [mapped, read] = [drawn, (app.querySelector(".info") || {}).scrollTop];
     const had = document.activeElement;
     downs[seen] = [scrollY, ...[...app.children].map((e) => e.scrollTop)];
     if (view === "board") like = app.contains(had) ? keys((opener = had)) : "";
@@ -1807,7 +1810,8 @@ var BOARD = `
     if (news) tops[1] = 0;
     [...app.children].forEach((e, i) => { e.scrollTop = tops[i] || 0; });
     scrollTo(0, view === "board" && down ? down + stands() - stood : down);
-    if (news) toStep();
+    if (bare() && !news && read) app.querySelector(".info").scrollTop = read;
+    if (news || (bare() && mapped !== drawn)) toStep();
     due = "";
     if (had !== document.body && !shown(had)) focusOn([...(like ? [opener, ...app.querySelectorAll(like)] : []), bar.querySelector('[aria-pressed="true"]')].find(shown));
     clear();
@@ -2503,7 +2507,6 @@ ${also(`    const row = e.closest("[data-of-stage]");
     } catch (e) {}
     focusOn(foldButton);
     kept(draw);
-    clear();
   });
   const shown = (e) => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
   const seek = (key) => (bare() ? [...app.querySelectorAll(key), foldButton].find(shown) : app.querySelector(key));
@@ -2604,8 +2607,8 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     keepFree();
     focusOn(to);
     if (yes || !bare()) return;
-    showStep();
-    clear();
+    if (to === helpButton) showStep();
+    else clear(true);
   }
   helpButton.addEventListener("click", () => turnHelp(!helping));
   app.addEventListener("focusin", ({ target }) => {
@@ -2624,6 +2627,8 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     const open = new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list")));
     const scrolled = [...app.children].map((e) => e.scrollTop);
     const down = scrollY;
+    const pane = app.querySelector(".info");
+    const read = pane && pane.scrollTop;
     drawn = [innerWidth, innerHeight];
     foldNow(!narrow && folded);
     flag(foldLine, "hidden", narrow);
@@ -2718,6 +2723,7 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
     show(open);
 ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
     scrollTo(0, down);
+    if (bare() && read) app.querySelector(".info").scrollTop = read;
     toStep();
   }
 
@@ -2850,15 +2856,15 @@ ${also("    light();\n")}    keepFree();
     const pane = app.querySelector(".info");
     const high = pane ? "min(46vh, " + (pane.scrollHeight + pane.offsetHeight - pane.clientHeight) + "px)" : "";
     const low = innerWidth >= 1366 ? "" : helping ? "46vh" : high;
-    app.querySelector("main").style.paddingBottom = bare() && high && !helping ? "calc(" + high + " + 20px)" : "";
+    const { style } = app.querySelector("main");
+    style.paddingBottom = style.scrollPaddingBottom = bare() && high && !helping ? "calc(" + high + " + 20px)" : "";
     app.style.paddingBottom = low;
     page.style.scrollPaddingBottom = low;
   }
-  function reveal(top, bottom, low) {
-    const main = app.querySelector("main");
-    const high = main.getBoundingClientRect().top;
-    if (bottom - top > low - high || top < high) main.scrollTop += Math.floor(top - high);
-    else if (bottom > low) main.scrollTop += Math.ceil(bottom - low);
+  function reveal(top, bottom, low, inside = app.querySelector("main")) {
+    const high = inside.getBoundingClientRect().top;
+    if (bottom - top > low - high || top < high) inside.scrollTop += Math.floor(top - high);
+    else if (bottom > low) inside.scrollTop += Math.ceil(bottom - low);
   }
   function showStep() {
     const number = app.querySelector(".steps [aria-current]");
@@ -2877,12 +2883,15 @@ ${also("    if (settled()) return;\n")}    if (bare()) return showStep();
     const now = steps.length ? app.querySelector('.card[data-part="' + steps[chosen.step - 1].at + '"]') : null;
     if (now) now.scrollIntoView({ block: "nearest" });
   }
-  function clear() {
+  function clear(first) {
+    if (!bare()) return;
     const e = document.activeElement;
-    const pane = !helping && bare() && app.querySelector(".info");
-    if (!pane || chosen.kind === "scenario" || !app.querySelector("main").contains(e)) return;
-    const [r, p] = [e, pane].map((x) => x.getBoundingClientRect());
-    if (r.right > p.left && r.bottom > p.top && r.top < p.bottom) reveal(r.top, r.bottom, p.top);
+    const pane = !helping && app.querySelector(".info");
+    const r = e.getBoundingClientRect();
+    if (pane && pane.contains(e)) return reveal(r.top - 8, r.bottom + 8, innerHeight, pane);
+    if ((chosen.kind === "scenario" && !first) || !app.querySelector("main").contains(e)) return;
+    const p = pane && pane.getBoundingClientRect();
+    reveal(r.top, r.bottom, p && r.right > p.left ? p.top : innerHeight);
   }
   function choose(kind, id, step = 1) {
     const other = chosen.kind !== kind || chosen.id !== id;
@@ -2891,13 +2900,13 @@ ${also("    if (settled()) return;\n")}    if (bare()) return showStep();
     kept(show);
     if (other && kind && innerWidth >= 1366) app.${board ? 'querySelector("aside")' : "lastChild"}.scrollTop = 0;
     toStep();
-    clear();
   }
   function end() {
     const { kind, id } = chosen;
     if (!kind${also(' || (kind === "stage" && view === "map")')}) return;
     choose("");
     focusOn(seek(${also(`(view === "board" ? ".board " : "") + `)}"button[data-" + kind + '="' + id + '"]'));
+    clear();
   }
   function step(by) {
     const to = chosen.step + by;
@@ -2910,7 +2919,10 @@ ${also("    if (settled()) return;\n")}    if (bare()) return showStep();
     const said = (k) => button.getAttribute("data-" + k);
     for (const kind of ["part", "task", "scenario"${also(', "stage"')}]) {
       const id = said(kind);
-      if (id) return chosen.kind === kind && chosen.id === id ? choose("") : choose(kind, id);
+      if (id) {
+        chosen.kind === kind && chosen.id === id ? choose("") : choose(kind, id);
+        return clear();
+      }
     }
     for (const [k, kind] of [["go", "part"], ["go-task", "task"]]) {
       const id = said(k);
@@ -3072,7 +3084,7 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .narrow [data-role="fold"] { display: none; }
 .wide.plain main .top { position: relative; }
 .wide.plain main [data-role="fold"] { position: absolute; right: 0; top: calc(100% + 5px); }
-.wide aside h1 { max-width: 100%; overflow-wrap: break-word; }
+.wide aside h1 { flex: 1 1 auto; max-width: 100%; overflow-wrap: break-word; }
 .wide aside #tools { margin-left: auto; }
 #tools .help-button { margin-right: 3px; padding: 3px 0; line-height: inherit; }
 .help-button[aria-expanded="true"] { background: var(--cp-ink); color: var(--cp-panel); }
