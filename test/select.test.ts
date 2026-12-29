@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { pageOfData, type Made, type MadePart } from "./plans.js";
-import { openViewer, rulesOf, won, type Viewer } from "./viewer-dom.js";
+import { inherited, openViewer, rulesOf, won, type Viewer } from "./viewer-dom.js";
 
 const part = (id: string, more: Partial<MadePart> = {}): MadePart => ({ id, name: id.toUpperCase(), lines: 500, files: 3, zone: "core", ...more });
 // a uses b, c and the external; b uses a; d uses a. e stands alone.
@@ -144,6 +144,25 @@ describe("the info pane", () => {
     const v = open("#part=a");
     for (const mod of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) v.press("Escape", mod);
     expect(v.state().pressed).toEqual(["part a"]);
+  });
+
+  // The stand-in lays nothing out: these are the rules that keep Close in one
+  // line, as wide as its word, and break the name, also inside a word.
+  test("a long name breaks in its own column, and Close stays in one line, with a progress file and without", () => {
+    const name = `${"a long name ".repeat(12)}${"x".repeat(120)}`;
+    const made: Made = { parts: [part("a", { name })], tasks: [{ id: "one", name, status: "todo", parts: ["a"] }], scenarios: [{ id: "go", name, steps: [{ at: "a", does: "asks" }] }] };
+    const progress = { format: 1, stages: [{ id: "s", name, items: [{ id: "i", name: "Item", status: "todo", task: "one" }] }] };
+    for (const [plan, hashes] of [[made, ["#part=a", "#task=one", "#scenario=go"]], [{ ...made, progress }, ["#part=a", "#task=one", "#scenario=go", "#stage=s"]]] as const) {
+      const rules = rulesOf(readFileSync(pageOfData(plan), "utf8"));
+      for (const hash of hashes) for (const width of [1440, 1366, 360]) {
+        const v = open(hash, { width, height: 900 }, plan);
+        const [head, title, close] = [v.one(".info .head"), v.one(".info h2"), v.one('.info [data-role="close"]')];
+        expect([title.textContent, close.textContent], hash).toEqual([name, "Close"]);
+        expect([won(rules, head, "display"), won(rules, head, "flex-wrap")]).toEqual(["flex", undefined]);
+        expect(["white-space", "overflow-wrap"].map((k) => inherited(rules, title, k))).toEqual([undefined, "anywhere"]);
+        expect(["white-space", "min-width", "overflow"].map((k) => won(rules, close, k)), `${hash} ${width}`).toEqual(["nowrap", undefined, undefined]);
+      }
+    }
   });
 
   test("in a narrow window the height of the pane is kept free at the end of the page", () => {

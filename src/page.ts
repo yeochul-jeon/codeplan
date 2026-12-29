@@ -304,6 +304,7 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .wide .pane:first-child .info { padding-top: 0; }
 .wide.plain .info { margin-bottom: 16px; }
 .info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+.info .head button { white-space: nowrap; }
 .info h2 { font-size: 20px; line-height: 1.2; }
 .info p { margin-top: 6px; }
 .info h4, .info summary { font-size: 13px; margin: 10px 0 0; }

@@ -2079,7 +2079,6 @@ var BOARD_STYLE = `
 .key { display: flex; flex-wrap: wrap; align-content: start; min-width: 0; height: 24px; margin-left: -16px; overflow: hidden; }
 .key::before { content: "\\200b"; }
 .key span { margin-left: 16px; }
-.info .head button { white-space: nowrap; }
 .cell.done { background: var(--cp-done); }
 .cell.done::after, .mark.ended::after { content: ""; position: absolute; inset: 0 0 3px; margin: auto; width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
 .cells .cell::after { width: min(6px, calc(var(--cell) * .42)); height: min(9px, calc(var(--cell) * .7)); }
@@ -3239,6 +3238,7 @@ ${[1, 2, 3, 4].map((c) => `.structure[data-colour="${c}"] i { background: var(--
 .wide .pane:first-child .info { padding-top: 0; }
 .wide.plain .info { margin-bottom: 16px; }
 .info .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+.info .head button { white-space: nowrap; }
 .info h2 { font-size: 20px; line-height: 1.2; }
 .info p { margin-top: 6px; }
 .info h4, .info summary { font-size: 13px; margin: 10px 0 0; }
