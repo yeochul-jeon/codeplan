@@ -2490,6 +2490,7 @@ ${also(`    const row = e.closest("[data-of-stage]");
   const foldButton = el("button", { type: "button", "data-role": "fold" });
   tools.append(" ", foldButton);
   let folded = false;
+  let paneOf;
   try {
     folded = localStorage.getItem("codeplan-list") === "hidden";
   } catch (e) {}
@@ -2517,7 +2518,10 @@ ${also(`    const row = e.closest("[data-of-stage]");
     const had = document.activeElement;
     const key = had && app.contains(had) ? keys(had) : "";
     const nth = key ? [...app.querySelectorAll(key)].indexOf(had) : 0;
+    const read = (app.querySelector(".info") || {}).scrollTop;
+    const was = paneOf;
 ${also('    const row = key && keys(had, "");\n')}    change();
+    if (bare() && read && was === paneOf) app.querySelector(".info").scrollTop = read;
     if (!key || document.activeElement === had) return;
     const now = app.querySelectorAll(key);
     const next = bare() || had === foldButton ? [now[nth], ...now, foldButton, themeButton].find(shown) : now[nth] || now[0]${also(" || (row && app.querySelector(row))")};
@@ -2627,8 +2631,6 @@ ${also("    if (yes) sortHelp();\n")}    help.scrollTop = 0;
     const open = new Set([...app.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-list")));
     const scrolled = [...app.children].map((e) => e.scrollTop);
     const down = scrollY;
-    const pane = app.querySelector(".info");
-    const read = pane && pane.scrollTop;
     drawn = [innerWidth, innerHeight];
     foldNow(!narrow && folded);
     flag(foldLine, "hidden", narrow);
@@ -2723,7 +2725,6 @@ ${also("    measure(narrow, aside);\n")}    const W = main.clientWidth - (narrow
     show(open);
 ${also("    dress();\n")}    [...app.children].forEach((e, i) => { e.scrollTop = scrolled[i] || 0; });
     scrollTo(0, down);
-    if (bare() && read) app.querySelector(".info").scrollTop = read;
     toStep();
   }
 
@@ -2850,6 +2851,7 @@ ${also('        list("stuck", "Stuck: nothing left can go on", blame(thing)),\n'
     if (kind === "task" && thing.status === "done") app.querySelector('[data-list="done"]').setAttribute("open", "");
     const pane = app.querySelector(".pane");
     pane.replaceChildren(...(kind ? [info(open)] : []));
+    paneOf = kind && kind + " " + id;
 ${also("    light();\n")}    keepFree();
   }
   function keepFree() {
@@ -2911,6 +2913,7 @@ ${also("    if (settled()) return;\n")}    if (bare()) return showStep();
   function step(by) {
     const to = chosen.step + by;
     if (chosen.kind === "scenario" && to >= 1 && to <= things.scenario[chosen.id].steps.length) choose("scenario", chosen.id, to);
+    clear();
   }
 
   app.addEventListener("click", (event) => {

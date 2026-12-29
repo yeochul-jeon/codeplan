@@ -374,6 +374,41 @@ describe("a step", () => {
     expect([away(() => size(v, 1440, 800)), v.doc.scrolls]).toEqual([0, []]);
   });
 
+  test("that is pressed low in the pane stays in sight there, by button, key and address; another scenario begins at the top", () => {
+    const steps = Array.from({ length: 12 }, (_, i) => ({ at: PARTS[i]!.id, does: "" }));
+    const long = planOf(1, false, { scenarios: [{ id: "go", name: "Go", steps }, { id: "on", name: "On", steps }] });
+    const v = open(long, HIDDEN(), "#scenario=go&step=1");
+    v.doc.contentHeight = 1500;
+    const pane = () => v.one(".info");
+    const button = (k: number) => v.one(`.info [data-at="${k}"]`);
+    const inPane = (e: El) => rect(e).top >= rect(pane()).top && rect(e).bottom <= rect(pane()).bottom;
+    const put = (k: number) => (pane().scrollTop += rect(button(k)).top - rect(pane()).top - 100);
+    const look = (k: number, down: number) => expect([v.state().step.split("/")[0], has(v) === button(9), inPane(button(9)), pane().scrollTop]).toEqual([String(k), true, true, down]);
+    const down = put(9);
+    expect(down).toBeGreaterThan(300);
+    button(9).click();
+    look(9, down);
+    v.press("ArrowLeft");
+    look(8, down);
+    v.navigate("#scenario=go&step=7");
+    look(7, down);
+    // The text of a step has more lines: what has the focus is looked for.
+    pane().scrollTop = 0;
+    button(9).focus();
+    v.press("ArrowRight");
+    expect([has(v) === button(9), inPane(button(9))]).toEqual([true, true]);
+    v.navigate("#scenario=on&step=7");
+    v.doc.activeElement = v.doc.body;
+    put(9);
+    v.navigate("#scenario=go&step=7");
+    expect(pane().scrollTop).toBe(0);
+    // A narrow window is as before.
+    size(v, 1300);
+    pane().scrollTop = 200;
+    button(9).click();
+    expect([v.state().step.split("/")[0], pane().scrollTop]).toEqual(["9", 0]);
+  });
+
   test("closing the help is no new choice for the board", () => {
     const linked = { format: 1, stages: [{ ...PROGRESS.stages[0]!, task: "t0" }] };
     const v = open(planOf(1, false, { progress: linked }), HIDDEN(), "#task=t0");
