@@ -255,8 +255,7 @@ export const BOARD = `
     const links = first && linksOf("h3", "task " + s.task, s.t.links);
     return el("div", "detail", apart(
       map && el("button", { type: "button", "data-view": "map" }, el("span", "map", map), el("b", null, "Show on the map")),
-      el("ul", null, apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")"))))))),
-      links && el("div", "more", apart(links))));
+      el("div", null, apart(s.items.length > 0 && el("ul", "items", apart(s.items.map((x) => el("li", null, cell(x.status, { "aria-hidden": "true" }), el("span", null, apart(el("b", null, x.name), x.waits && el("small", null, "Waits for: " + x.waits), el("span", "said", "(" + WORDS[x.status] + ")"))))))), links))));
   }
   const entry = (x, brief) => el("li", null, el("button", { type: "button", class: brief ? "brief" : "entry", "data-item": x.id, "data-colour": hue(x.stage), title: brief ? x.name : null }, apart(
     mark(x.stage, 30, 20, 14),
@@ -583,12 +582,13 @@ ${[1, 2, 3, 4].map((c) => `.board [data-colour="${c}"] { --own: var(--cp-task-${
 .detail .ring { stroke-width: 14; }
 .detail .map, .detail button b { display: block; margin-top: 4px; }
 .detail button b { text-decoration: underline; text-underline-offset: 3px; }
-.detail > ul { flex: 1 1 200px; columns: 3 260px; column-gap: 24px; }
-.detail > ul li { display: flex; gap: 9px; padding: 2px 0; font-size: 13px; }
+.detail > div { flex: 1 1 200px; font-size: 13px; }
+.items { columns: 3 260px; column-gap: 24px; }
+.items li { display: flex; gap: 9px; padding: 2px 0; }
 .detail li .cell { margin-top: 2px; }
 .detail li b { font-weight: 500; }
-.detail .more { flex: 1 1 100%; font-size: 13px; }
 .detail h3 { margin-top: 0; font-size: inherit; }
+.items + h3 { margin-top: 12px; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .source { margin-top: 14px; font-size: 12px; color: var(--cp-dim); }
 `;

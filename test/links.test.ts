@@ -197,11 +197,19 @@ describe("where the links are", () => {
     expect(opened("#stage=s0")).toEqual([["s0", [], 0]]);
     expect(opened("#part=shed")).toEqual([]);
     const v = open(MADE, "#task=oil&view=board");
-    const more = v.one(".detail").children.at(-1)!;
-    expect(more.children.map((e) => e.name)).toEqual(["h3", "ul"]);
+    // In one column with the items, beside the small map and not under it.
+    const [map, column] = v.one(".detail").children;
+    expect([map!.getAttribute("data-view"), v.one(".detail").children.length]).toEqual(["map", 2]);
+    expect(column!.children.map((e) => [e.name, e.className])).toEqual([["ul", "items"], ["h3", ""], ["ul", "links"]]);
     const rules = rulesOf(readFileSync(pageOfData(MADE), "utf8"));
-    expect([won(rules, more, "flex"), won(rules, more.children[1]!, "columns")]).toEqual(["1 1 100%", undefined]);
-    expect(won(rules, v.one(".detail > ul"), "columns")).toBe("3 260px");
+    expect([won(rules, column!, "flex"), ...column!.children.map((e) => won(rules, e, "columns"))]).toEqual(["1 1 200px", "3 260px", undefined, undefined]);
+    expect(won(rules, column!.children[1]!, "margin-top")).toBe("12px");
+    // Without a small map, and without items, where they begin at the top.
+    const whole = (made: Made, hash: string) => open(made, hash + "&view=board").one(".detail").children.map((e) => e.children.map((c) => c.className || c.name));
+    expect(whole(MADE, "#task=far")).toEqual([["h3", "links"]]);
+    const none = { ...MADE, progress: { ...PROGRESS, stages: PROGRESS.stages.map((s) => ({ ...s, items: [] })) } };
+    expect(whole(none, "#task=oil")[1]).toEqual(["h3", "links"]);
+    expect(won(rules, open(none, "#task=oil&view=board").one(".detail h3"), "margin-top")).toBe("0");
   });
 
   test("without links, or with none in the array, the word is nowhere and nothing is added", () => {
@@ -210,7 +218,7 @@ describe("where the links are", () => {
       const [empty, without] = [open(none([]), hash), open(none(undefined), hash)];
       expect(empty.app.textContent).toBe(without.app.textContent);
       expect(empty.all("*").length).toBe(without.all("*").length);
-      expect([without.all("a"), without.app.textContent.includes("Links"), without.all(".more")]).toEqual([[], false, []]);
+      expect([without.all("a"), without.app.textContent.includes("Links"), without.all(".links")]).toEqual([[], false, []]);
     }
   });
 
