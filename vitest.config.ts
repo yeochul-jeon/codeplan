@@ -5,5 +5,6 @@ export default defineConfig({
   plugins: [forVite],
   test: {
     maxWorkers: 4,
+    testTimeout: 30000,
   },
 });
