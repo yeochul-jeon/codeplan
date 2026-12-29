@@ -449,10 +449,16 @@ export const BOARD_STYLE = `
 .badge { position: relative; }
 .badge .stop { right: -4px; top: -4px; width: 12px; height: 12px; }
 .head .stop { right: -2px; }
-.states:has(.key) { align-items: baseline; min-width: 0; }
-.key { display: flex; flex-wrap: wrap; align-content: start; min-width: 0; height: 24px; margin-left: -16px; overflow: hidden; }
+.states:has(.key) { flex: 1 1 auto; align-items: baseline; min-width: 0; }
+.key { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-content: start; width: 0; min-width: 0; height: 24px; margin-left: -16px; overflow: hidden; }
 .key::before { content: "\\200b"; }
 .key span { margin-left: 16px; }
+.narrow .key span { margin-right: 16px; }
+@media (max-width: 481px) {
+  .states:has(.key) { overflow: hidden; }
+  .key { flex: 0 1 auto; width: auto; margin-bottom: -24px; }
+  .narrow .key span { margin-right: 0; }
+}
 .cell.done { background: var(--cp-done); }
 .cell.done::after, .mark.ended::after { content: ""; position: absolute; inset: 0 0 3px; margin: auto; width: 6px; height: 9px; border: solid var(--cp-dim); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
 .cells .cell::after { width: min(6px, calc(var(--cell) * .42)); height: min(9px, calc(var(--cell) * .7)); }

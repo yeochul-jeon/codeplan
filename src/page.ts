@@ -109,7 +109,10 @@ const taskRules = (colour: string, key: string) => `
 // Every colour is a token. In a wide window the page is two columns that
 // scroll each on its own; in a narrow one it is one column and the info pane
 // is at the foot of the window. What is over the map has a height that does
-// not depend on the status of a task.
+// not depend on the status of a task, but for the summary of a narrow window:
+// its states go to a line of their own when their numbers leave no room. They
+// may reach into the padding at the right, as far as the window goes, and
+// below 482 they have 50 for two lines of 26, and more for a third.
 const STYLE = `
 ${THEME_STYLE}
 :root { ${tokens(PAGE_COLOURS.light)} }
@@ -198,13 +201,14 @@ h1 { font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .tasks b { font-size: 22px; }
 .tasks > * { margin-right: 9px; }
 .tasks i { font-size: 14px; color: var(--cp-dim); }
-.states { display: flex; gap: 16px; }
+.states { display: flex; gap: 0 16px; }
 .sample { width: 22px; height: 16px; margin-right: 7px; vertical-align: -2px; }
-.narrow.tasked .summary { display: grid; height: 54px; grid-template: 28px 26px / auto 1fr; gap: 0 16px; }
-.narrow .tasks { grid-column: 1 / -1; }
+.narrow.tasked .summary { flex-wrap: wrap; height: auto; gap: 0 16px; padding-right: 0; }
+.narrow .tasks { flex: 1 1 100%; height: 28px; }
+.narrow .states { flex-wrap: wrap; align-content: start; min-height: 26px; }
 @media (max-width: 481px) {
-  .narrow.tasked .summary { height: 102px; grid-template: 28px 24px 50px / 1fr; }
-  .states { flex-wrap: wrap; gap: 0 14px; }
+  .narrow.tasked .summary { display: grid; grid-template: 28px 24px auto / 1fr; padding-right: 16px; }
+  .narrow .states { gap: 0 14px; min-height: 52px; margin-bottom: -2px; }
 }
 
 .map { position: relative; }

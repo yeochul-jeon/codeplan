@@ -31,6 +31,50 @@ describe("over the map", () => {
     expect(look(v.one(".summary"), "margin", "background")).toEqual(["7px 0 9px", undefined]);
   });
 
+  // The stand-in lays nothing out: these are the rules that let the states of
+  // a narrow window go to a line of their own when the line is too short, with
+  // the height of what is there, and keep the wide window at one line.
+  test("in a narrow window the summary is as high as its lines, and the states break; in a wide one it is one line", () => {
+    const stuck = { ...PROGRESS, stages: [{ id: "s", name: "Stage", task: "t0", items: [{ id: "i", name: "Item", status: "blocked" }] }] };
+    for (const progress of [undefined, stuck]) {
+      const made = { parts: PARTS, tasks: tasks("todo"), ...(progress && { progress }) };
+      const narrow = open(made, "", NARROW);
+      const [line, first, states] = [".summary", ".tasks", ".states"].map((s) => narrow.v.one(s)) as [El, El, El];
+      expect(narrow.look(line, "display", "flex-wrap", "height", "gap", "padding-right")).toEqual(["flex", "wrap", "auto", "0 16px", "0"]);
+      expect(narrow.look(first, "flex", "height")).toEqual(["1 1 100%", "28px"]);
+      expect(narrow.look(states, "flex-wrap", "gap", "min-height")).toEqual(["wrap", "0 16px", "26px"]);
+      const wide = open(made);
+      expect(wide.look(wide.v.one(".summary"), "flex-wrap", "height", "padding-right")).toEqual(["nowrap", "24px", undefined]);
+      expect(wide.look(wide.v.one(".states"), "flex-wrap", "min-height")).toEqual([undefined, undefined]);
+      // The word stuck asks for no room, so it makes no line; what is left is its.
+      for (const { v, look } of [narrow, wide]) {
+        expect(v.all(".key")).toHaveLength(progress ? 1 : 0);
+        if (progress) expect(look(v.one(".key"), "width", "flex", "height", "overflow")).toEqual(["0", "1 1 auto", "24px", "hidden"]);
+      }
+      const css = readFileSync(pageOfData(made), "utf8");
+      expect(css).toContain("grid-template: 28px 24px auto / 1fr; padding-right: 16px; }");
+      expect(css).toContain("  .narrow .states { gap: 0 14px; min-height: 52px; margin-bottom: -2px; }");
+      expect(css.includes(".states:has(.key) { flex: 1 1 auto; ")).toBe(!!progress);
+      expect(css.includes("@media (max-width: 481px) {\n  .states:has(.key) { overflow: hidden; }\n  .key { flex: 0 1 auto; width: auto; margin-bottom: -24px; }\n")).toBe(!!progress);
+    }
+  });
+
+  test("the summary stays as it is while something is chosen, a step is walked, or the theme changes", () => {
+    const made: Made = { parts: PARTS, tasks: tasks("doing", "todo"), scenarios: [{ id: "go", name: "Go", steps: [{ at: "a", does: "asks" }, { at: "b", does: "writes" }] }] };
+    for (const width of [1440, 700, 545, 482, 481, 320]) {
+      const { v } = open(made, "", { width, height: 900 });
+      const print = (e: El): unknown => [e.name, [...e.attrs], e.children.map(print), e.textContent];
+      const seen = () => JSON.stringify([v.app.className, print(v.one(".summary"))]);
+      const first = seen();
+      for (const hash of ["#part=a", "#task=t1", "#scenario=go&step=1", "#scenario=go&step=2", ""]) {
+        v.navigate(hash);
+        expect(seen(), `${width} ${hash}`).toBe(first);
+      }
+      v.one("#tools button").click();
+      expect(seen(), `${width} theme`).toBe(first);
+    }
+  });
+
   test("two tasks or more: their number and `tasks doing`, in one line only when all is in one column", () => {
     for (const [width, wide, high] of [[1440, "min-content", "center"], [320, "auto", "baseline"]] as const) {
       const { v, look } = open({ parts: PARTS, tasks: tasks("doing", "doing") }, "", { width, height: 900 });
